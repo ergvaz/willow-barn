@@ -1,5 +1,5 @@
 /**
- * Reply Vow: real reply engine for ONE venue (Willow Barn test). Version 4: reads venue preferences from setup.html.
+ * Reply Vow: real reply engine for ONE venue (Willow Barn test). Version 6: reads venue preferences from setup.html, including how couples book.
  * Runs free inside Google Apps Script.
  *
  *  1. A couple fills the form (this script's page, or the demo site posting to it).
@@ -159,6 +159,7 @@ function applyPrefs() {
   SETTINGS.APPROVE = SETTINGS.APPROVAL_MODE ? 'first' : 'none'; SETTINGS.TOUR_APPROVAL = false;
   SETTINGS.TOUR_NOTICE_H = 12; SETTINGS.TOURS_PER_DAY = 99; SETTINGS.PRICE = 'start';
   SETTINGS.EVENT = { minDays: 0, maxMonths: 0, days: [0, 1, 2, 3, 4, 5, 6], blocked: [] };
+  SETTINGS.BOOK = { style: ['slots'], sched: '', book: '' };
   SETTINGS.ALERTS = { hot: true, all: false, reply: true, tour: true, summary: -1 }; SETTINGS.NEVER = [];
   if (!P.sentAt) return;
   if (b.venue) VENUE.name = b.venue; if (b.phone) VENUE.phone = b.phone; if (b.address) VENUE.address = b.address;
@@ -167,7 +168,9 @@ function applyPrefs() {
   Object.keys(SETTINGS.AI).forEach(k => { if (ai[k] !== undefined && ai[k] !== '') SETTINGS.AI[k] = ai[k]; });
   const firstWeek = ap.week1 && (Date.now() - new Date(P.sentAt).getTime()) < 7 * DAY;
   SETTINGS.APPROVE = firstWeek ? 'all' : (ap.msgs || SETTINGS.APPROVE);
-  SETTINGS.TOUR_APPROVAL = ap.tours === 'owner';
+  const bsx = Array.isArray(t.bookStyle) ? t.bookStyle.filter(x => ['request', 'slots', 'online'].indexOf(x) >= 0) : [];
+  SETTINGS.BOOK = { style: bsx.length ? bsx : ['slots'], sched: fixUrl(t.schedLink), book: fixUrl(t.bookLink) };
+  SETTINGS.TOUR_APPROVAL = ap.tours === 'owner' || (bsx.indexOf('request') >= 0 && bsx.indexOf('slots') < 0);
   if (Array.isArray(t.slots)) VENUE.tourTimes = t.slots.map(x => [Number(x[0]), Number(x[1])]);
   if (t.len) { VENUE.tourMinutes = Number(t.len); VENUE.tourLength = 'about ' + (t.len >= 60 ? (t.len / 60) + (t.len === 60 ? ' hour' : ' hours') : t.len + ' minutes'); }
   if (t.notice) SETTINGS.TOUR_NOTICE_H = Number(t.notice);
@@ -183,6 +186,23 @@ function applyPrefs() {
   if (/^#[0-9a-f]{6}$/i.test(L.accent || '')) VENUE.colors.accent = L.accent;
 }
 function mix(hex, a) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(255 - (255 - v) * a)); return '#' + c.map(v => ('0' + v.toString(16)).slice(-2)).join(''); }
+
+/* How this venue books: our tour times, their scheduling link, and/or their online booking page. */
+function fixUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u) ? u : ''; }
+function bookHas(k) { return ((SETTINGS.BOOK || {}).style || ['slots']).indexOf(k) >= 0; }
+function useOurTimes() { const B = SETTINGS.BOOK || {}; return bookHas('request') || (bookHas('slots') && !B.sched); }
+function schedLink() { const B = SETTINGS.BOOK || {}; return bookHas('slots') && B.sched ? B.sched : ''; }
+function bookLink() { const B = SETTINGS.BOOK || {}; return bookHas('online') && B.book ? B.book : ''; }
+function offerSlots(n) { return useOurTimes() ? tourSlots(n) : []; }
+function canTour() { return useOurTimes() || !!schedLink(); }
+/* What the writer should say about next steps, matching the buttons we add. */
+function nextStepNote() {
+  const x = [];
+  if (useOurTimes()) x.push(SETTINGS.TOUR_APPROVAL ? 'tour time buttons are added below (the owner confirms each tour)' : 'tour time buttons are added below');
+  else if (schedLink()) x.push('a "Pick a tour time" button with our scheduling link is added below');
+  if (bookLink()) x.push('a "Book your date online" button is added below');
+  return x.length ? x.join(', and ') + '.' : 'there are no buttons, so invite them to reply with good times to visit.';
+}
 
 /* Extra writing rules built from the venue's choices. */
 function rules() {
@@ -272,7 +292,7 @@ function submitInquiry(d) {
     const row = findLead(lead.id);
     const html = emailHtml({
       pre: facts.status === 'open' ? 'Good news: your date is open.' : 'Thanks for reaching out to ' + VENUE.name + '.',
-      body, name: lead.name, slots: tourSlots(3), leadId: lead.id, slotIntro: 'Pick a tour time and it goes straight on our calendar:'
+      body, name: lead.name, slots: offerSlots(3), leadId: lead.id, links: true, slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
     });
     if (SETTINGS.APPROVE !== 'none') {
       const dr = sendMail(lead.email, lead.subject, textVersion(lead.name, body), html, null, true);
@@ -325,7 +345,7 @@ const RULES = [
 function claudeFirst(lead, facts) {
   return askClaude(`You write the first email reply for ${VENUE.name}, a wedding and event venue, as ${VENUE.owner}.\n${rules()}\n` +
     `Write 70 to 140 words in 2 or 3 short paragraphs. If availability says taken or flexible, offer the listed dates. ` +
-    `Answer any question they asked. End with this one question: ${VENUE.planQuestion} Tour buttons are added below your text.\n\nVENUE FACTS:\n${venueFacts()}`,
+    `Answer any question they asked. End with this one question: ${VENUE.planQuestion} Below your text ${nextStepNote()}\n\nVENUE FACTS:\n${venueFacts()}`,
     'NEW INQUIRY:\n' + JSON.stringify({ name: lead.name, partner: lead.partner, eventType: lead.type,
       requestedDate: lead.date ? fmtDate(lead.date) : 'flexible', guests: lead.guests, budget: lead.budget, message: lead.message }) +
     '\n\nAVAILABILITY (computed, always correct):\n' + JSON.stringify(facts));
@@ -345,7 +365,10 @@ function templateFirst(lead, f) {
   const extra = faqAnswers(lead.message);
   if (f.status === 'open' && !f.fitsBudget) extra.push(`If budget matters, weekday and off-season dates start at ${money(f.cheapest)} with everything included.`);
   if (extra.length) p2 += ' ' + extra.join(' ');
-  P.push(p2, `Quick question so I can plan your visit: ${VENUE.planQuestion}`);
+  P.push(p2);
+  if (!canTour() && bookLink()) P.push(`When you're ready, you can hold your date online with the button below. Quick question in the meantime: ${VENUE.planQuestion}`);
+  else if (!canTour()) P.push(`Reply with a few days that work for a visit and I'll set it up. Quick question in the meantime: ${VENUE.planQuestion}`);
+  else P.push(`Quick question so I can plan your visit: ${VENUE.planQuestion}`);
   return P.join('\n\n');
 }
 
@@ -363,8 +386,8 @@ function answerReply(l, text) {
 
   let body = askClaude(`You answer a couple's email reply for ${VENUE.name}, a wedding and event venue, as ${VENUE.owner}.\n${rules()}\n` +
     `Write 30 to 110 words. ACTION tells you what already happened: "cancel" = their tour was cancelled, say so kindly and that they can rebook any time; ` +
-    `"move" = they want a different tour time, new time buttons are added below; "lost" = they chose another venue, thank them warmly, no selling; ` +
-    `"answer" = just answer their message${offer ? ' and invite them to pick a tour time below' : ''}.\n\nVENUE FACTS:\n${venueFacts()}`,
+    `"move" = they want a different tour time, ${useOurTimes() ? 'new time buttons are added below' : schedLink() ? 'a button to our scheduling link is added below' : 'ask which days work for them'}; "lost" = they chose another venue, thank them warmly, no selling; ` +
+    `"answer" = just answer their message${offer ? '; below your text ' + nextStepNote() : ''}.\n\nVENUE FACTS:\n${venueFacts()}`,
     'COUPLE: ' + JSON.stringify({ name: l.name, requestedDate: l.date ? fmtDate(l.date) : 'flexible', guests: l.guests,
       tour: hasTour ? fmtTime(Number(l.tourAt)) : 'none' }) + '\nACTION: ' + action + '\n\nTHEIR NEW MESSAGE:\n' + text);
   let by = 'Claude';
@@ -372,10 +395,10 @@ function answerReply(l, text) {
     by = 'Template';
     const fa = faqAnswers(text);
     if (action === 'cancel') body = `No problem at all, your tour on ${fmtTime(Number(l.tourAt))} is cancelled. Whenever you're ready, just reply here and we'll find a new time.`;
-    else if (action === 'move') body = `Of course! Here are the next open tour times. Tap the one that works and I'll move your visit.`;
+    else if (action === 'move') body = useOurTimes() ? `Of course! Here are the next open tour times. Tap the one that works and I'll move your visit.` : schedLink() ? `Of course! Use the button below to pick a new time that works.` : `Of course! Which days work best for you? I'll find a new time.`;
     else if (action === 'lost') body = `Thank you so much for letting me know, and congratulations! I hope your day is everything you're dreaming of.`;
-    else if (fa.length) body = fa.join(' ') + (offer ? '\n\nThe best way to picture your day is to walk it. Tap a tour time below.' : '');
-    else body = `Thank you for your note! I'm reading it now and will get back to you personally today.` + (offer ? ' In the meantime, you can grab a tour time below.' : '');
+    else if (fa.length) body = fa.join(' ') + (offer ? (canTour() ? '\n\nThe best way to picture your day is to walk it. Tap a tour time below.' : bookLink() ? '\n\nWhenever you\'re ready, you can hold your date with the button below.' : '') : '');
+    else body = `Thank you for your note! I'm reading it now and will get back to you personally today.` + (offer && canTour() ? ' In the meantime, you can grab a tour time below.' : '');
   }
   return { body, action, offer, by };
 }
@@ -524,7 +547,7 @@ function tick() {
     if (l.status === 'Inquiry') {
       const n = Number(l.followups) || 0, age = (now - new Date(l.created).getTime()) / DAY;
       if (n < SETTINGS.FOLLOWUP_DAYS.length && age >= SETTINGS.FOLLOWUP_DAYS[n]) {
-        threadSend(row, VENUE.followups[n], { slots: tourSlots(3), pre: VENUE.followups[n] });
+        threadSend(row, VENUE.followups[n], { slots: offerSlots(3), links: true, pre: VENUE.followups[n] });
         update(row, { followups: n + 1, lastNote: 'Follow-up ' + (n + 1) + ' sent' });
       } else if (n >= SETTINGS.FOLLOWUP_DAYS.length && age >= SETTINGS.FOLLOWUP_DAYS[SETTINGS.FOLLOWUP_DAYS.length - 1] + 4) {
         update(row, { status: 'Cold', lastNote: 'No answer after follow-ups' });
@@ -551,7 +574,7 @@ function checkReplies(row) {
     update(row, { status: 'Inquiry', tourAt: '', eventId: '', remind24: '', remind2: '', followups: SETTINGS.FOLLOWUP_DAYS.length });
   } else if (a.action === 'lost') update(row, { status: 'Lost' });
   else if (l.status === 'Inquiry') update(row, { followups: SETTINGS.FOLLOWUP_DAYS.length }); // they're talking: stop auto nudges
-  threadSend(row, a.body, { slots: a.offer ? tourSlots(3) : [], pre: a.body.slice(0, 90) });
+  threadSend(row, a.body, { slots: a.offer ? offerSlots(3) : [], links: a.offer, pre: a.body.slice(0, 90) });
   update(row, { lastNote: 'They replied, we answered (' + a.by + ')' });
   alertOwner('New reply from ' + l.name, `${l.name} wrote:\n\n${text}\n\n${SETTINGS.APPROVE === 'all' ? 'Our answer is waiting in Drafts' : 'We answered'}:\n\n${a.body}\n\nOpen the thread in Gmail to add anything.`, 'reply');
 }
@@ -601,7 +624,7 @@ function textVersion(name, body) { return `Hi ${first(name)},\n\n${body}\n\n${si
 /* Send a follow-on email into the couple's thread. */
 function threadSend(row, body, o) {
   const l = row.lead, subj = String(l.subject || ('Your date at ' + VENUE.name)), subject = 'Re: ' + subj;
-  const html = emailHtml({ pre: o.pre, body, name: l.name, slots: o.slots || [], leadId: l.id, tour: o.tour,
+  const html = emailHtml({ pre: o.pre, body, name: l.name, slots: o.slots || [], leadId: l.id, tour: o.tour, links: o.links,
     slotIntro: Number(l.tourAt) > Date.now() ? 'Tap a new time to move your tour:' : 'Pick a tour time:' });
   const draft = SETTINGS.APPROVE === 'all' && !o.noDraft;
   const r = sendMail(l.email, subject, textVersion(l.name, body), html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null, draft);
@@ -634,6 +657,8 @@ ${esc(VENUE.tourLength)} &middot; ${esc(VENUE.address)}<br>${esc(VENUE.direction
       `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr><td style="background:${C.main};border-radius:999px"><a href="${esc(bookUrl(o.leadId, ms))}" style="display:inline-block;padding:13px 22px;font:bold 15px ${sans};color:#ffffff;text-decoration:none">${esc(fmtTime(ms))}</a></td></tr></table>`).join('') +
       `<p style="margin:4px 0 18px;font:13px/1.5 ${sans};color:#5b6660">None of these work? Just reply with a day that does.</p>`;
   }
+  if (o.links && !(o.slots && o.slots.length) && schedLink()) btns += linkBtn(schedLink(), 'Pick a tour time', sans, C.main, '#ffffff');
+  if (o.links && bookLink()) btns += linkBtn(bookLink(), 'Book your date online', sans, (o.slots && o.slots.length) || schedLink() ? '#ffffff' : C.main, (o.slots && o.slots.length) || schedLink() ? C.main : '#ffffff');
   return `<!doctype html><html><body style="margin:0;padding:0;background:${C.paper}">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.pre || '')}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper}"><tr><td align="center" style="padding:24px 12px">
@@ -652,6 +677,9 @@ ${paras}${tour}${btns}
 </table></td></tr></table></body></html>`;
 }
 
+function linkBtn(url, label, sans, bg, fg) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 16px"><tr><td style="background:${bg};border-radius:999px;border:2px solid ${VENUE.colors.main}"><a href="${esc(url)}" style="display:inline-block;padding:12px 22px;font:bold 15px ${sans};color:${fg};text-decoration:none">${esc(label)}</a></td></tr></table>`;
+}
 function page(kind, title, msg, ms) {
   const C = VENUE.colors, ok = kind === 'ok';
   const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(VENUE.address);
