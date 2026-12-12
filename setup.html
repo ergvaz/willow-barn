@@ -2,391 +2,407 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Set up your assistant | Reply Vow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Set up your assistant</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@600&family=Playfair+Display:ital,wght@0,600;1,500&family=Montserrat:wght@600&family=Bodoni+Moda:wght@600&family=Josefin+Sans:wght@600&family=Lora:wght@600&family=DM+Serif+Display&family=Raleway:wght@600&family=Italiana&family=Libre+Baskerville:wght@700&family=Great+Vibes&family=Poppins:wght@600&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#faf8f3,#0f1712);--ink:light-dark(#18231d,#edf2ee);--mut:light-dark(#5a6a60,#a6b5ab);--g:light-dark(#2f5d46,#86c4a1);--gd:light-dark(#1f3f2f,#0a120e);--gl:light-dark(#eef4f0,#17251d);--bl:light-dark(#fbeae5,#33231f);--b:light-dark(#e9b9ad,#c98d80);--au:light-dark(#d9a441,#e7b95a);--aul:light-dark(#fbf1dc,#2e2914);--ln:light-dark(#e1e7e3,#26352c);--card:light-dark(#ffffff,#141f19);--on:light-dark(#ffffff,#0b1410);--red:light-dark(#b9483a,#f08a7c);--serif:'Cormorant Garamond',Georgia,serif;--sans:'Hanken Grotesk',system-ui,-apple-system,Segoe UI,sans-serif}
+:root{--ink:#1c2420;--mut:#68716c;--ln:#e6e9e7;--soft:#f6f8f7;--g:#2f5d46;--gd:#244a37;--gl:#edf4ef;--au:#d9a441;--aul:#fdf5e4;--rose:#f9e9e4;--red:#b4473a;--sans:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);padding-bottom:96px}
-h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.1;margin:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:auto}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 var(--sans);padding-bottom:110px;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
 a{color:var(--g)}
-button{font:inherit;color:inherit}
-.top{background:var(--gd);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
-.top .logo{width:34px;height:34px;border-radius:10px;background:var(--au);display:grid;place-items:center;font:700 19px var(--serif);color:#1f3f2f;flex:none}
-.top b{font-size:15px;display:block}.top span{font-size:12.5px;color:#cfe3d7}
-.top .saved{margin-left:auto;font-size:12.5px;color:#cfe3d7;white-space:nowrap;display:flex;align-items:center;gap:6px}
-.top .saved i{width:8px;height:8px;border-radius:50%;background:#86c4a1;display:inline-block}
-.prog{background:var(--card);border-bottom:1px solid var(--ln);position:sticky;top:62px;z-index:19}
-.prog .bar{height:4px;background:var(--gl)}.prog .bar i{display:block;height:100%;background:var(--au);width:0;transition:width .3s}
-.pills{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;max-width:1100px;margin:0 auto}
-.pills::-webkit-scrollbar{display:none}
-.pill{flex:none;border:1px solid var(--ln);background:var(--card);border-radius:999px;padding:6px 12px 6px 6px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--mut)}
-.pill .n{width:22px;height:22px;border-radius:50%;background:var(--gl);display:grid;place-items:center;font-size:12px;color:var(--g)}
-.pill.on{border-color:var(--g);color:var(--ink)}.pill.on .n{background:var(--g);color:var(--on)}
-.pill.done .n{background:var(--au);color:#1f3f2f}
-.wrap{max-width:1100px;margin:0 auto;padding:22px 16px}
-.demo{background:var(--aul);border:1px solid light-dark(#efd9a6,#5a4b20);border-radius:14px;padding:11px 14px;font-size:14px;margin:0 0 18px;display:flex;gap:10px;align-items:flex-start}
-.demo.live{background:var(--gl);border-color:var(--ln)}
-.step{display:none;animation:in .25s ease}.step.on{display:block}
-@keyframes spin{to{transform:rotate(360deg)}}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.head{margin:0 0 18px}.head .k{font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--au)}
-.head h1{font-size:clamp(30px,6vw,40px);margin:4px 0 6px}.head p{margin:0;color:var(--mut);max-width:640px}
-.grid{display:grid;gap:18px}
-@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.grid.two>aside{position:sticky;top:130px}}
-.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px}
-.card+.card{margin-top:14px}
-.card h3{font-size:22px;margin:0 0 4px}.card .hint{color:var(--mut);font-size:14px;margin:0 0 14px}
-label.f{display:block;font-weight:700;font-size:14px;margin:0 0 14px}
-label.f small{font-weight:500;color:var(--mut)}
-input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{display:block;width:100%;margin-top:6px;padding:12px;font:16px var(--sans);border:1px solid var(--ln);border-radius:12px;background:var(--card);color:var(--ink);min-height:48px}
-textarea{min-height:110px;resize:vertical;line-height:1.45}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--g);outline-offset:1px;border-color:transparent}
-input[type=date]{-webkit-appearance:none;appearance:none}
-.two-col{display:grid;gap:0 14px}@media(min-width:620px){.two-col{grid-template-columns:1fr 1fr}}
-.opts{display:grid;gap:10px}@media(min-width:620px){.opts.c2{grid-template-columns:1fr 1fr}.opts.c3{grid-template-columns:1fr 1fr 1fr}.opts.c4{grid-template-columns:1fr 1fr}}
-@media(min-width:1000px){.opts.c4{grid-template-columns:repeat(4,1fr)}}
-.opt{position:relative;display:block;border:1.5px solid var(--ln);border-radius:14px;padding:13px 14px 13px 44px;cursor:pointer;background:var(--card);transition:border-color .15s,background .15s}
-.opt input{position:absolute;left:14px;top:15px;width:20px;height:20px;accent-color:var(--g);margin:0}
-.opt b{display:block;font-size:15px}.opt span{display:block;font-size:13.5px;color:var(--mut);margin-top:2px}
-.opt:has(input:checked){border-color:var(--g);background:var(--gl)}
-.opt .tag{display:inline-block;margin:0 0 5px;font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;background:var(--au);color:#1f3f2f;border-radius:999px;padding:2px 8px}
-.opt.locked{cursor:default;opacity:.95}
-.sw{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--ln)}
-.sw:first-of-type{border-top:0}
-.sw .t{flex:1}.sw .t b{display:block;font-size:15px}.sw .t span{font-size:13.5px;color:var(--mut)}
-.tg{position:relative;width:50px;height:30px;flex:none;margin-top:2px}
-.tg input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer;z-index:1}
-.tg i{position:absolute;inset:0;border-radius:999px;background:var(--ln);transition:background .2s}
+input,select,textarea,button{font-size:16px}
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--ln)}
+.top .in{max-width:1040px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:10px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.top b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved{margin-left:auto;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.saved i{width:7px;height:7px;border-radius:50%;background:#5bb381}
+.bar{height:4px;background:var(--gl)}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g),#4f8a69);border-radius:0 4px 4px 0;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.wrap{max-width:1040px;margin:0 auto;padding:26px 18px 10px}
+.mode{border-radius:14px;padding:10px 14px;font-size:14px;margin:0 0 22px;background:var(--aul);color:#6d5416;display:flex;gap:8px}
+.mode.live{background:var(--gl);color:var(--gd)}.mode.bad{background:var(--rose);color:var(--red)}
+.step{display:none}.step.on{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.grid{display:grid;gap:28px}
+@media(min-width:960px){.grid.pv2{grid-template-columns:minmax(0,1fr) 360px;align-items:start}.grid.pv2 aside{position:sticky;top:90px}}
+.main{max-width:640px}
+.step h1{font-size:clamp(27px,5.5vw,34px);font-weight:800;margin:0 0 8px}
+.lead{color:var(--mut);margin:0 0 22px;font-size:16.5px}
+.q{margin:0 0 24px}
+.q>label,.q>.l{display:block;font-weight:700;font-size:15.5px;margin:0 0 8px}
+.q small{font-weight:500;color:var(--mut)}
+.q .sub{font-size:14px;color:var(--mut);margin:-4px 0 10px}
+input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{display:block;width:100%;padding:13px 14px;font:16px var(--sans);border:1.5px solid var(--ln);border-radius:12px;background:#fff;color:var(--ink);min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .15s}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2368716c' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+textarea{min-height:120px;resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--gl)}
+.two{display:grid;gap:0 14px}@media(min-width:600px){.two{grid-template-columns:1fr 1fr}}
+.opts{display:grid;gap:10px}@media(min-width:600px){.opts.c2{grid-template-columns:1fr 1fr}}
+.opt{position:relative;display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--ln);border-radius:14px;padding:14px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s,box-shadow .15s}
+.opt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.opt .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #c9cfcb;margin-top:1px;transition:.15s}
+.opt b{font-size:15.5px}.opt span.d{display:block;font-size:14px;color:var(--mut);margin-top:2px}
+.opt .tag{display:inline-block;font-size:12px;font-weight:700;background:var(--aul);color:#8a6512;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:1px}
+.opt:has(input:checked){border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
+.opt:has(input:checked) .dot{border-color:var(--g);background:var(--g);box-shadow:inset 0 0 0 4px var(--gl)}
+.opt:has(input:focus-visible){outline:2px solid var(--g);outline-offset:2px}
+.sw{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--ln)}
+.sw .t{flex:1}.sw .t b{display:block;font-size:15.5px}.sw .t span{font-size:14px;color:var(--mut)}
+.tg{position:relative;width:50px;height:30px;flex:none}
+.tg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;width:100%;height:100%}
+.tg i{position:absolute;inset:0;border-radius:999px;background:#d8ddda;transition:background .2s}
 .tg i:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
 .tg input:checked+i{background:var(--g)}.tg input:checked+i:after{transform:translateX(20px)}
-.tg input:disabled{cursor:not-allowed}.tg input:disabled+i{opacity:.7}
+.tg input:disabled{cursor:default}
+.locked .tg i{background:#8fb5a0!important}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1.5px solid var(--ln);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;min-height:40px}
-.chip.on{border-color:var(--g);background:var(--g);color:var(--on)}
-.note{border-radius:14px;padding:12px 14px;font-size:14px;background:var(--gl);margin:12px 0 0}
-.note.warn{background:var(--bl)}.note.gold{background:var(--aul)}
-.note>b:first-child{display:block;margin-bottom:2px}
-/* connections */
-.conns{display:grid;gap:12px}@media(min-width:700px){.conns{grid-template-columns:1fr 1fr}}
-.cc{border:1.5px solid var(--ln);border-radius:16px;padding:14px;background:var(--card);display:flex;flex-direction:column;gap:10px}
-.cc.done{border-color:var(--g)}
-.cc .r{display:flex;align-items:center;gap:10px}
-.lg{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:none}
-.cc .r b{font-size:15.5px;line-height:1.2}.cc .r small{display:block;color:var(--mut);font-size:12.5px;font-weight:600}
-.cc p{margin:0;font-size:13.5px;color:var(--mut)}
-.st{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;margin-left:auto;white-space:nowrap}
-.st.ok{background:var(--g);color:var(--on)}.st.wait{background:var(--aul);color:light-dark(#7a5a12,#e7b95a)}.st.no{background:var(--gl);color:var(--mut)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;background:var(--g);color:var(--on);font-weight:700;font-size:15px;padding:11px 18px;cursor:pointer;min-height:44px;text-decoration:none}
-.btn.ghost{background:transparent;color:var(--g);border:1.5px solid var(--g)}
-.btn.sm{font-size:14px;padding:8px 14px;min-height:38px}
-.btn.au{background:var(--au);color:#1f3f2f}
-.btn:disabled{opacity:.5;cursor:not-allowed}
+.chip{border:1.5px solid var(--ln);background:#fff;border-radius:999px;padding:9px 15px;font-size:15px;font-weight:600;min-height:42px;transition:.15s}
+.chip.on{border-color:var(--g);background:var(--g);color:#fff}
+.chip.multi.on:before{content:"✓ "}
+.help{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:12px 14px;margin:0 0 22px;font-size:14.5px}
+.help span{flex:1;min-width:180px;color:var(--mut)}
+.help.on{background:var(--gl)}.help.on span{color:var(--gd);font-weight:600}
+.hb{border:1.5px solid var(--g);color:var(--g);background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14.5px;min-height:40px}
+.help.on .hb{background:#fff}
+.step.helped .helpable{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;background:var(--g);color:#fff;font-weight:700;font-size:16px;padding:12px 22px;min-height:50px;text-decoration:none;transition:background .15s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn.sm{font-size:14.5px;padding:8px 14px;min-height:40px}
+.btn.line{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+.btn.ghost{background:transparent;color:var(--mut);border:0}
+.btn:disabled{opacity:.5}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--ln);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.nav .in{max-width:1040px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.nav .c{flex:1;font-size:13.5px;color:var(--mut);text-align:center}
+#next{min-width:150px}
+@media(max-width:599px){.nav .c{display:none}#next{flex:1}}
+.hero{border-radius:22px;background:var(--gl);padding:26px 22px;margin:0 0 22px;display:flex;gap:18px;align-items:center}
+.hero h1{font-size:clamp(28px,6vw,38px);font-weight:800;margin:0 0 6px}
+.hero p{margin:0;color:var(--gd)}
+.hero .big{font-size:44px;flex:none}
+@media(max-width:520px){.hero{flex-direction:column;align-items:flex-start;gap:8px}.hero .big{font-size:36px}}
+.road{display:grid;gap:8px;margin:0 0 26px;grid-template-columns:1fr 1fr}@media(min-width:700px){.road{grid-template-columns:repeat(4,1fr)}}
+.road div{border:1.5px solid var(--ln);border-radius:14px;padding:12px;font-size:14px;color:var(--mut)}
+.road b{display:block;color:var(--ink);font-size:15px}
+.cc{border:1.5px solid var(--ln);border-radius:16px;padding:14px;margin:0 0 10px;transition:border-color .2s}
+.cc.done{border-color:#a9cdb8;background:#fbfdfc}
+.cc .r{display:flex;align-items:center;gap:12px}
+.lg{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;flex:none}
+.cc .r b{display:block;font-size:16px;line-height:1.25}.cc .r small{color:var(--mut);font-size:13.5px}
+.st{margin-left:auto;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.st.ok{background:var(--gl);color:var(--gd)}.st.call{background:var(--aul);color:#8a6512}.st.skip{background:var(--soft);color:var(--mut)}.st.todo{background:#fff;color:var(--mut);border:1px solid var(--ln)}
+.cc p{margin:10px 0 12px;font-size:14.5px;color:var(--mut)}
 .cc .acts{display:flex;gap:8px;flex-wrap:wrap}
-.steps-list{margin:0;padding-left:20px;font-size:14px}.steps-list li{margin:4px 0}
-/* tour grid */
-.days{display:grid;gap:8px}
-.day{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--ln);border-radius:14px;padding:10px 12px}
-.day>b{width:46px;font-size:14px}
+.cprog{display:flex;align-items:center;gap:12px;margin:0 0 16px;font-weight:700;font-size:15px}
+.cprog .t{flex:1;height:8px;border-radius:8px;background:var(--gl);overflow:hidden}.cprog .t i{display:block;height:100%;background:var(--g);transition:width .4s}
+.day{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--ln)}
+.day:first-child{border-top:0}
+.day>b{width:44px;font-size:15px}
 .day .chips{flex:1}
-.tchip{display:inline-flex;align-items:center;gap:6px;background:var(--g);color:var(--on);border-radius:999px;padding:6px 6px 6px 12px;font-size:14px;font-weight:700}
-.tchip button{border:0;background:#ffffff33;color:inherit;width:24px;height:24px;border-radius:50%;cursor:pointer;line-height:1}
-.addt{border:1.5px dashed var(--ln);background:transparent;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--mut);cursor:pointer;min-height:36px}
-.addt select{all:unset}
-.blk{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.bchip{display:inline-flex;align-items:center;gap:6px;background:var(--bl);border-radius:999px;padding:6px 6px 6px 12px;font-size:14px;font-weight:600}
-.bchip button{border:0;background:#0001;width:24px;height:24px;border-radius:50%;cursor:pointer}
-.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.row>*{flex:1;min-width:150px}
-.rng{display:flex;align-items:center;gap:12px;margin-top:8px}
-.rng input{flex:1;accent-color:var(--g);height:30px}
-.rng output{min-width:92px;text-align:right;font-weight:800;color:var(--g)}
-/* preview */
-.pv{background:var(--card);border:1px solid var(--ln);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px light-dark(#1f3f2f14,#0006)}
-.pv .ph{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--ln)}
-.pv .av{width:36px;height:36px;border-radius:50%;background:var(--g);color:#fff !important;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
-.pv .ph b{font-size:14.5px;display:block}.pv .ph span{font-size:12.5px;color:var(--mut)}
-.pv .subj{padding:10px 14px 0;font-weight:800;font-size:15px}
-.pv .bd{padding:10px 14px 14px;font-size:14.5px;white-space:pre-wrap;line-height:1.55}
-.pv .slots{display:flex;flex-direction:column;gap:6px;padding:0 14px 12px}
-.pv .slots span{display:block;text-align:center;border-radius:999px;padding:8px;font-weight:700;font-size:13.5px;background:var(--pvm,var(--g));color:#fff}
-.pv .foot{font-size:12px;color:var(--mut);padding:0 14px 14px}
-.pv .badge{margin:0 14px 12px;font-size:12.5px;font-weight:700;background:var(--aul);border-radius:10px;padding:8px 10px;color:light-dark(#7a5a12,#e7b95a)}
-.jump{display:inline-flex;margin:0 0 14px}@media(min-width:900px){.jump{display:none}}
-.cap{font-size:12px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut);margin:0 0 8px}
-/* look */
-.looks{display:grid;gap:10px;grid-template-columns:1fr 1fr}@media(min-width:620px){.looks{grid-template-columns:repeat(4,1fr)}}
-.lk{border:2px solid var(--ln);border-radius:16px;overflow:hidden;cursor:pointer;background:var(--card);text-align:left;padding:0}
-.lk.on{border-color:var(--g);box-shadow:0 0 0 3px var(--gl)}
-.lk .sw2{height:64px;display:flex;align-items:flex-end;padding:8px}
-.lk .sw2 i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;margin-right:-5px}
-.lk b{display:block;padding:8px 10px 0;font-size:14.5px}.lk span{display:block;padding:0 10px 10px;font-size:12.5px;color:var(--mut)}
-.colors{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
-.colors label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
-.colors input{width:46px;height:40px;border:1px solid var(--ln);border-radius:10px;padding:2px;background:var(--card)}
-.site{border-radius:22px;overflow:hidden;border:8px solid #1b1f1d;max-width:300px;margin:0 auto;background:#fff;color:#1d2420}
-.site .hero{padding:26px 16px 22px;text-align:center;color:#fff;position:relative;background-size:cover;background-position:center}
-.site .hero:before{content:"";position:absolute;inset:0;background:var(--sm);opacity:.82}
-.site .hero *{position:relative}
-.site .hero h4{margin:0;font-size:26px;line-height:1.1}
-.site .hero p{margin:6px 0 0;font-size:12px;opacity:.9}
-.site .bar2{height:5px;background:var(--sa)}
-.site .in{padding:14px}
-.site .in .q{font-weight:700;font-size:13px;margin:0 0 6px}
-.site .in .fake{border:1px solid #d6dcd8;border-radius:9px;height:36px;margin:0 0 10px}
-.site .in .go{display:block;text-align:center;color:#fff;background:var(--sm);font-weight:700;font-size:14px;padding:11px;border-radius:var(--sr)}
-/* review */
-.sum{display:grid;gap:12px}@media(min-width:760px){.sum{grid-template-columns:1fr 1fr}}
-.sum .card{margin:0}.sum .card h3{display:flex;align-items:center;gap:8px;font-size:20px}
-.sum .card h3 button{margin-left:auto}
-.sum dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}
-.sum dt{color:var(--mut)}.sum dd{margin:0;font-weight:600}
-.missing{color:var(--red);font-weight:700}
-.nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--ln);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:30}
-.nav .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center}
-.nav .in .c{font-size:13px;color:var(--mut);flex:1;text-align:center}
-.nav .btn{min-width:110px}
-.hero1{background:linear-gradient(135deg,var(--gd),#2f5d46);color:#fff;border-radius:22px;padding:26px 20px;position:relative;overflow:hidden}
-.hero1 h1{font-size:clamp(34px,7vw,50px)}.hero1 p{color:#d7e7dd;max-width:560px;margin:10px 0 0}
-.hero1:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:var(--au);opacity:.18}
-.tl{display:grid;gap:10px;margin-top:16px}@media(min-width:700px){.tl{grid-template-columns:repeat(4,1fr)}}
-.tl div{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px}
-.tl div b{display:flex;align-items:center;gap:8px;font-size:15px}
-.tl div b i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--gl);color:var(--g);display:grid;place-items:center;font-size:13px;flex:none}
-.tl div span{font-size:13.5px;color:var(--mut);display:block;margin-top:4px}
-.big-done{text-align:center;padding:30px 18px}
-.big-done .ic{width:76px;height:76px;border-radius:50%;background:var(--gl);display:grid;place-items:center;margin:0 auto 14px}
-.modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:50;padding:0}
+.tchip{display:inline-flex;align-items:center;gap:6px;background:var(--g);color:#fff;border-radius:999px;padding:6px 6px 6px 13px;font-size:15px;font-weight:700}
+.tchip button{border:0;background:#ffffff30;color:#fff;width:26px;height:26px;border-radius:50%;line-height:1}
+.addt{position:relative;display:inline-flex;align-items:center;border:1.5px dashed #c9cfcb;border-radius:999px;padding:6px 14px;font-size:15px;font-weight:600;color:var(--mut);min-height:40px}
+.addt select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;font-size:16px;cursor:pointer}
+.bchip{display:inline-flex;align-items:center;gap:6px;background:var(--rose);border-radius:999px;padding:6px 6px 6px 13px;font-size:15px;font-weight:600}
+.bchip button{border:0;background:#0000000f;width:26px;height:26px;border-radius:50%}
+.row{display:flex;gap:10px}.row>input{flex:1}
+.pvc{border:1.5px solid var(--ln);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 12px 32px #1c242012}
+.pvc .ph{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--ln)}
+.av{width:36px;height:36px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.pvc .ph b{display:block;font-size:14.5px}.pvc .ph span{font-size:13px;color:var(--mut)}
+.pvc .ph .av{color:#fff;font-size:15px}
+.pvc .bd{padding:12px 14px;font-size:14.5px;white-space:pre-wrap;line-height:1.55}
+.pvc .sl{display:grid;gap:6px;padding:0 14px 12px}
+.pvc .sl span{text-align:center;border-radius:999px;padding:9px;font-weight:700;font-size:14px;color:#fff}
+.pvc .ft{font-size:12.5px;color:var(--mut);padding:0 14px 12px}
+.pvc .bdg{margin:0 14px 14px;font-size:13px;font-weight:700;background:var(--aul);color:#8a6512;border-radius:10px;padding:8px 10px}
+.pvlab{font-size:14px;font-weight:700;color:var(--mut);margin:0 0 8px}
+details.pvm{margin:4px 0 0;border-top:1px solid var(--ln)}
+details.pvm summary{list-style:none;cursor:pointer;font-weight:700;color:var(--g);padding:14px 0}
+details.pvm summary::-webkit-details-marker{display:none}
+details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content:" ▴"}
+@media(min-width:960px){details.pvm{display:none}}
+@media(max-width:959px){.grid.pv2 aside{display:none}}
+.looks{display:grid;gap:10px;grid-template-columns:1fr 1fr}@media(min-width:700px){.looks{grid-template-columns:repeat(3,1fr)}}
+.lk{border:1.5px solid var(--ln);border-radius:16px;overflow:hidden;background:#fff;text-align:left;padding:0;transition:.15s;display:flex;flex-direction:column}
+.lk.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g)}
+.lk .top2{height:74px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;padding:8px;text-align:center;line-height:1.05;width:100%}
+.lk .meta{padding:9px 11px 11px;display:flex;align-items:center;gap:8px;width:100%}
+.lk .meta b{font-size:14.5px;flex:1}
+.lk .sws{display:flex;padding-left:4px}.lk .sws i{width:15px;height:15px;border-radius:50%;border:2px solid #fff;margin-left:-4px;box-shadow:0 0 0 1px var(--ln)}
+.lk.special .top2{background:var(--soft);color:var(--ink);font-size:28px}
+.fonts{display:grid;gap:8px;grid-template-columns:1fr 1fr}@media(min-width:700px){.fonts{grid-template-columns:repeat(3,1fr)}}
+.fnt{border:1.5px solid var(--ln);border-radius:12px;background:#fff;padding:12px 10px;font-size:21px;line-height:1.1;min-height:56px;transition:.15s}
+.fnt.on{border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.swb{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--ln);padding:0;transition:.15s}
+.swb.on{box-shadow:0 0 0 2.5px var(--ink)}
+.swatches label{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mut);border:1.5px dashed #c9cfcb;border-radius:999px;padding:4px 10px 4px 4px;cursor:pointer}
+.swatches input[type=color]{width:30px;height:30px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
+.phone{border-radius:26px;overflow:hidden;border:9px solid #1d201f;max-width:300px;margin:0 auto;background:#fff;color:#1d2420}
+.phone .hr{padding:30px 16px 24px;text-align:center;color:#fff;position:relative;background-size:cover;background-position:center}
+.phone .hr:before{content:"";position:absolute;inset:0;background:var(--sm);opacity:.8}
+.phone .hr *{position:relative}
+.phone .hr h4{margin:0;font-size:28px;line-height:1.05}
+.phone .hr p{margin:6px 0 0;font-size:12px;opacity:.92}
+.phone .ac{height:5px;background:var(--sa)}
+.phone .bx{padding:16px}
+.phone .bx .h{font-size:21px;margin:0 0 10px}
+.phone .bx .f{border:1px solid #d6dcd8;border-radius:9px;height:36px;margin:0 0 9px}
+.phone .bx .go{display:block;text-align:center;color:#fff;background:var(--sm);font-weight:700;font-size:14px;padding:11px;border-radius:var(--sr)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #c9cfcb;border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:var(--soft);transition:.15s}
+.drop:hover,.drop.over{border-color:var(--g);background:var(--gl)}
+.drop b{font-size:16px}.drop span{font-size:14px;color:var(--mut)}
+.drop input{display:none}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}@media(min-width:600px){.thumbs{grid-template-columns:repeat(4,1fr)}}
+.th{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--soft)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:#000000a0;color:#fff;line-height:1}
+.th .ov{position:absolute;inset:0;display:grid;place-items:center;background:#ffffffb0;font-size:13px;font-weight:700;color:var(--gd)}
+.th .ov.err{color:var(--red)}
+.logo-row{display:flex;align-items:center;gap:14px}
+.logo-box{width:84px;height:84px;border-radius:16px;border:2px dashed #c9cfcb;display:grid;place-items:center;overflow:hidden;background:var(--soft);flex:none;font-size:28px;color:var(--mut);cursor:pointer}
+.logo-box img{width:100%;height:100%;object-fit:contain;background:#fff}
+.sec{border:1.5px solid var(--ln);border-radius:16px;padding:14px 16px;margin:0 0 10px}
+.sec h3{font-size:17px;display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.sec h3 button{margin-left:auto}
+.sec dl{margin:0;display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:5px 12px;font-size:14.5px}
+.sec dt{color:var(--mut)}.sec dd{margin:0;font-weight:600}
+.callp{color:#8a6512}.miss{color:var(--red)}
+.done-box{text-align:center;padding:26px 10px}
+.done-box .ic{width:84px;height:84px;border-radius:50%;background:var(--gl);display:grid;place-items:center;margin:0 auto 16px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+.done-box h2{font-size:30px;font-weight:800;margin:0 0 8px}
+.done-box p{color:var(--mut);max-width:440px;margin:0 auto 16px}
+.modal{position:fixed;inset:0;background:#1c242066;display:none;align-items:flex-end;justify-content:center;z-index:50}
 .modal.on{display:flex}
-.modal .box{background:var(--card);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.modal .box{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .25s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.5}to{transform:none;opacity:1}}
 @media(min-width:620px){.modal{align-items:center}.modal .box{border-radius:22px}}
-.modal h2{font-size:28px;margin:0 0 8px}
-.toast{pointer-events:none;position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);background:var(--gd);color:#fff;border-radius:14px;padding:11px 16px;font-size:14px;opacity:0;transition:.25s;z-index:45;max-width:92vw}
-.toast.on{opacity:1;transform:translateX(-50%)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.modal h2{font-size:24px;font-weight:800;margin:0 0 8px}
+.modal ul{padding-left:20px;margin:8px 0}
+.mnote{background:var(--soft);border-radius:12px;padding:12px;font-size:14.5px;margin:10px 0}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:100px;transform:translate(-50%,12px);background:var(--ink);color:#fff;border-radius:14px;padding:11px 16px;font-size:15px;opacity:0;transition:.25s;z-index:45;max-width:92vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+.loading{text-align:center;padding:60px 10px;color:var(--mut)}
+.spin{width:34px;height:34px;border:4px solid var(--gl);border-top-color:var(--g);border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.note{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14.5px;margin:0 0 22px;color:var(--mut)}
+.note b{color:var(--ink)}
+.note.warn{background:var(--rose)}
 </style>
 </head>
 <body>
-<div class="top"><div class="logo">R</div><div><b id="tVenue">Setup</b><span>Reply Vow · your inquiry assistant</span></div><div class="saved" id="saved"><i></i><span>Saved</span></div></div>
-<div class="prog"><div class="bar"><i id="pbar"></i></div><nav class="pills" id="pills" aria-label="Setup steps"></nav></div>
+<div class="top"><div class="in"><span class="mark" id="mark">R</span><b id="tVenue">Your setup</b><span class="saved" id="saved"><i></i><span>Saved</span></span></div><div class="bar"><i id="pbar"></i></div></div>
 
 <div class="wrap">
-<div class="demo" id="mode"></div>
+<div class="mode" id="mode"></div>
+<div id="steps">
 
-<!-- 0 WELCOME -->
-<section class="step" data-t="Welcome">
- <div class="hero1"><div class="k" style="font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#e7b95a">About 15 minutes</div>
-  <h1>Set up your inquiry assistant</h1>
-  <p>Tell us how you like to work: who answers, how it sounds, when tours happen and what needs your OK. Everything saves as you go, and you can change any of it later.</p></div>
- <div class="tl">
-  <div><b><i>1</i>Connect</b><span>Your calendar, email and website. One click each, never a password.</span></div>
-  <div><b><i>2</i>Your voice</b><span>Who replies, how it sounds, and what it never says.</span></div>
-  <div><b><i>3</i>Your rules</b><span>Tour times, booking notice, blocked dates and approvals.</span></div>
-  <div><b><i>4</i>Your look</b><span>Colors and style for your page and emails.</span></div>
- </div>
- <div class="card" style="margin-top:16px"><h3>Your business</h3><p class="hint">The basics we put in replies and use to register your text number.</p>
-  <div class="two-col">
-   <label class="f">Venue name<input type="text" data-k="biz.venue" autocomplete="organization"></label>
-   <label class="f">Your name<input type="text" data-k="biz.owner" autocomplete="name"></label>
-   <label class="f">Email for alerts<input type="email" data-k="biz.email" autocomplete="email"></label>
-   <label class="f">Your cell <small>(for hot-lead texts)</small><input type="tel" data-k="biz.cell" autocomplete="tel"></label>
-   <label class="f">Venue phone couples call<input type="tel" data-k="biz.phone"></label>
-   <label class="f">Website<input type="text" data-k="biz.website" inputmode="url" placeholder="yourvenue.com"></label>
-   <label class="f">Street address<input type="text" data-k="biz.address" autocomplete="street-address"></label>
-   <label class="f">State<select data-k="biz.state" id="state"></select></label>
-   <label class="f">Legal business name <small>(optional)</small><input type="text" data-k="biz.legal"></label>
-   <label class="f">EIN <small>(optional, only for texting registration)</small><input type="text" data-k="biz.ein" inputmode="numeric" placeholder="12-3456789"></label>
+<section class="step" data-min="1">
+ <div class="hero"><div class="big">👋</div><div><h1>Let's set up your assistant</h1><p>About <span id="mins">15</span> minutes. Everything saves as you go, and anything tricky we can do together on a call.</p></div></div>
+ <div class="road"><div><b>1. Connect</b>Calendar and email</div><div><b>2. Your voice</b>Name, tone, approvals</div><div><b>3. Your rules</b>Tours and dates</div><div><b>4. Your look</b>Style and photos</div></div>
+ <div class="main">
+  <div class="two">
+   <div class="q"><label for="f-venue">Venue name</label><input id="f-venue" type="text" data-k="biz.venue" autocomplete="organization"></div>
+   <div class="q"><label for="f-owner">Your name</label><input id="f-owner" type="text" data-k="biz.owner" autocomplete="name"></div>
+   <div class="q"><label for="f-email">Email for alerts</label><input id="f-email" type="email" data-k="biz.email" autocomplete="email" inputmode="email"></div>
+   <div class="q"><label for="f-cell">Your cell <small>(for hot leads)</small></label><input id="f-cell" type="tel" data-k="biz.cell" autocomplete="tel"></div>
   </div>
  </div>
 </section>
 
-<!-- 1 CONNECT -->
-<section class="step" data-t="Connect">
- <div class="head"><div class="k">Step 1</div><h1>Connect your tools</h1><p>You sign in on each company's own page and approve access. We never see or keep a password, and you can disconnect any time.</p></div>
- <div class="card" id="connProg" style="margin-bottom:14px;padding:14px 16px"></div>
- <div class="conns" id="conns"></div>
- <div class="note gold"><b>Don't have one of these?</b>That's fine. Skip it and we'll set it up together.</div>
+<section class="step" data-min="2">
+ <div class="main">
+  <h1>Connect your tools</h1><p class="lead">One click each, on each company's own sign-in. We never see a password. Not sure about one? Tap "Help me on the call."</p>
+  <div class="cprog" id="cprog"></div>
+  <div id="conns"></div>
+ </div>
 </section>
 
-<!-- 2 VOICE -->
-<section class="step" data-t="Your voice">
- <div class="head"><div class="k">Step 2</div><h1>Who replies, and how</h1><p>Your replies go out under this name. The preview updates as you choose.</p></div>
- <a class="btn ghost sm jump" href="#pv1">See the email preview ↓</a>
- <div class="grid two"><div>
-  <div class="card"><h3>Who's replying?</h3>
-   <div class="two-col">
-    <label class="f">Name on replies<input type="text" data-k="ai.name" placeholder="Hannah"></label>
-    <label class="f">Sign-off<select data-k="ai.signoff"><option>Warmly</option><option>Best</option><option>Cheers</option><option>With love</option><option>Talk soon</option><option>Thank you</option></select></label>
-   </div>
-   <p class="cap">How it introduces itself</p>
+<section class="step" data-min="1">
+ <div class="grid pv2"><div class="main">
+  <h1>Who's replying?</h1><p class="lead">Couples see this name on every reply.</p>
+  <div class="two">
+   <div class="q"><label for="f-ainame">Name on replies</label><input id="f-ainame" type="text" data-k="ai.name" placeholder="Hannah"></div>
+   <div class="q"><label for="f-signoff">Sign-off</label><select id="f-signoff" data-k="ai.signoff"><option>Warmly</option><option>Best</option><option>Cheers</option><option>With love</option><option>Talk soon</option><option>Thank you</option></select></div>
+  </div>
+  <div class="q"><span class="l">How it introduces itself</span>
    <div class="opts">
-    <label class="opt"><input type="radio" name="ai.persona" value="person"><b>Like a person on your team</b><span>Writes as "Hannah at Willow Barn". Reads like you wrote it.</span></label>
-    <label class="opt"><input type="radio" name="ai.persona" value="assistant"><b>Says it's your assistant up front</b><span>"I'm Ava, Willow Barn's virtual assistant. I help Hannah answer quickly."</span></label>
+    <label class="opt"><input type="radio" name="ai.persona" value="person"><span class="dot"></span><span><b>Like someone on your team</b><span class="d">Signs as "Hannah at Willow Barn." Reads like you wrote it.</span></span></label>
+    <label class="opt"><input type="radio" name="ai.persona" value="assistant"><span class="dot"></span><span><b>As your virtual assistant</b><span class="d">"I'm Ava, Willow Barn's virtual assistant. I help Hannah answer fast."</span></span></label>
    </div>
-   <p class="note gold" id="nameHint" style="display:none"><b>Tip: give your assistant its own name.</b>Something like Ava or Rose, so couples know it isn't you. Change it under "Name on replies" above.</p>
-   <div class="sw" style="margin-top:10px"><div class="t"><b>Always honest if asked "is this a bot?"</b><span>It says it's an assistant that helps your team, then hands off to you if they want a person. This one is always on.</span></div><label class="tg"><input type="checkbox" checked disabled aria-label="Always honest if asked"><i></i></label></div>
-   <div class="sw"><div class="t"><b>Add a small note under each email</b><span>"Replies may be written with AI help and checked by our team."</span></div><label class="tg"><input type="checkbox" data-k="ai.footer" aria-label="Add AI note"><i></i></label></div>
-   <div class="note warn" id="lawNote"></div>
   </div>
-  <div class="card"><h3>Tone</h3><p class="hint">Pick the one that sounds most like you.</p>
-   <div class="opts c2">
-    <label class="opt"><input type="radio" name="ai.tone" value="warm"><b>Warm and personal</b><span>Friendly, like a note from a friend.</span></label>
-    <label class="opt"><input type="radio" name="ai.tone" value="polished"><b>Polished</b><span>Gracious and a little formal.</span></label>
-    <label class="opt"><input type="radio" name="ai.tone" value="playful"><b>Bubbly</b><span>Excited, upbeat, celebrates with them.</span></label>
-    <label class="opt"><input type="radio" name="ai.tone" value="direct"><b>Short and direct</b><span>Facts first, no fluff.</span></label>
-   </div>
-   <div class="sw" style="margin-top:8px"><div class="t"><b>Longer, more detailed replies</b><span>Off keeps first replies under about 100 words.</span></div><label class="tg"><input type="checkbox" data-k="ai.long" aria-label="Longer replies"><i></i></label></div>
-   <div class="sw"><div class="t"><b>Use the odd emoji</b><span>A light touch, never more than one.</span></div><label class="tg"><input type="checkbox" data-k="ai.emoji" aria-label="Emoji"><i></i></label></div>
-   <label class="f" style="margin-top:10px">Words or phrases to avoid <small>(optional)</small><input type="text" data-k="ai.avoid" placeholder="e.g. cheap, rustic chic, y'all"></label>
-  </div>
- </div>
- <aside><p class="cap">Preview: first reply</p><div class="pv" id="pv1"></div></aside>
+  <div class="note" id="nameHint" style="display:none">💡 <b>Give your assistant its own name,</b> like Ava or Rose, so couples know it isn't you.</div>
+  <div class="sw locked"><div class="t"><b>Honest if asked "is this a bot?"</b><span>It says it's an assistant helping your team. Always on.</span></div><label class="tg"><input type="checkbox" checked disabled aria-label="Honest if asked, always on"><i></i></label></div>
+  <div class="sw"><div class="t"><b>Small note under each email</b><span>"Replies may be written with AI help and checked by our team."</span></div><label class="tg"><input type="checkbox" data-k="ai.footer" aria-label="Small AI note"><i></i></label></div>
+  <p class="note" id="lawNote" style="margin-top:8px"></p>
+  <details class="pvm"><summary>Show the email preview</summary><div class="pvbox"></div></details>
+ </div><aside><p class="pvlab">Preview of the first reply</p><div class="pvbox"></div></aside></div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="grid pv2"><div class="main">
+  <h1>How should it sound?</h1><p class="lead">Pick the one closest to how you write.</p>
+  <div class="q"><div class="opts c2">
+   <label class="opt"><input type="radio" name="ai.tone" value="warm"><span class="dot"></span><span><b>Warm and personal</b><span class="d">Like a note from a friend.</span></span></label>
+   <label class="opt"><input type="radio" name="ai.tone" value="polished"><span class="dot"></span><span><b>Polished</b><span class="d">Gracious, a little formal.</span></span></label>
+   <label class="opt"><input type="radio" name="ai.tone" value="playful"><span class="dot"></span><span><b>Bubbly</b><span class="d">Excited and celebratory.</span></span></label>
+   <label class="opt"><input type="radio" name="ai.tone" value="direct"><span class="dot"></span><span><b>Short and direct</b><span class="d">Facts first, no fluff.</span></span></label>
+  </div></div>
+  <div class="sw"><div class="t"><b>Longer, more detailed replies</b><span>Off keeps first replies short.</span></div><label class="tg"><input type="checkbox" data-k="ai.long" aria-label="Longer replies"><i></i></label></div>
+  <div class="sw"><div class="t"><b>The odd emoji</b><span>Never more than one.</span></div><label class="tg"><input type="checkbox" data-k="ai.emoji" aria-label="Emoji"><i></i></label></div>
+  <div class="q" style="margin-top:10px"><label for="f-avoid">Words to never use <small>(optional)</small></label><input id="f-avoid" type="text" data-k="ai.avoid" placeholder="cheap, rustic chic"></div>
+  <details class="pvm"><summary>Show the email preview</summary><div class="pvbox"></div></details>
+ </div><aside><p class="pvlab">Preview of the first reply</p><div class="pvbox"></div></aside></div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>What needs your OK?</h1><p class="lead">Be as hands-on as you like. You can change this any time.</p>
+  <div class="q"><span class="l">Emails to couples</span><div class="opts">
+   <label class="opt"><input type="radio" name="ap.msgs" value="all"><span class="dot"></span><span><b>I approve every one</b><span class="d">Replies and follow-ups wait in your Gmail drafts. Tour confirmations and reminders still go out on time.</span></span></label>
+   <label class="opt"><input type="radio" name="ap.msgs" value="first"><span class="dot"></span><span><b>Just the first reply</b><span class="d">You check the intro, and the rest runs on its own.</span></span></label>
+   <label class="opt"><input type="radio" name="ap.msgs" value="none"><span class="dot"></span><span><b>Send on their own</b><span class="tag">Fastest</span><span class="d">Couples hear back in under a minute, day or night.</span></span></label>
+  </div></div>
+  <div class="sw" style="margin-top:-8px;margin-bottom:14px"><div class="t"><b>Approve everything my first week</b><span>A safe start. Then it follows your choice above.</span></div><label class="tg"><input type="checkbox" data-k="ap.week1" aria-label="Approve everything first week"><i></i></label></div>
+  <div class="q"><span class="l">Tours</span><div class="opts c2">
+   <label class="opt"><input type="radio" name="ap.tours" value="auto"><span class="dot"></span><span><b>Couples book open times</b><span class="d">Straight onto your calendar.</span></span></label>
+   <label class="opt"><input type="radio" name="ap.tours" value="owner"><span class="dot"></span><span><b>I approve each tour</b><span class="d">You tap Approve in an email first.</span></span></label>
+  </div></div>
+  <p class="note">💍 <b>Event dates and prices are always yours.</b> The assistant never holds a date or gives a final price.</p>
  </div>
 </section>
 
-<!-- 3 APPROVALS -->
-<section class="step" data-t="Approvals">
- <div class="head"><div class="k">Step 3</div><h1>What needs your OK?</h1><p>Choose how hands-on you want to be. A safe start is to approve everything for the first week, then let it run.</p></div>
- <div class="grid two"><div>
-  <div class="card"><h3>Emails to couples</h3>
-   <div class="opts">
-    <label class="opt"><input type="radio" name="ap.msgs" value="all"><b>I approve every message</b><span>Every written reply and follow-up waits in your Gmail drafts. You tap Send. Tour confirmations and reminders still go out on time.</span></label>
-    <label class="opt"><input type="radio" name="ap.msgs" value="first"><b>Only the first reply to each couple</b><span>You check the intro. Reminders and follow-ups go on their own.</span></label>
-    <label class="opt"><input type="radio" name="ap.msgs" value="none"><span class="tag">Fastest</span><b>Send on their own</b><span>Couples hear back in under a minute, day or night. You get a copy.</span></label>
-   </div>
-   <div class="sw" style="margin-top:10px"><div class="t"><b>Approve everything for my first week</b><span>A safe start. After 7 days it switches to the choice above.</span></div><label class="tg"><input type="checkbox" data-k="ap.week1" aria-label="First week approval"><i></i></label></div>
-  </div>
-  <div class="card"><h3>Tours</h3>
-   <div class="opts">
-    <label class="opt"><input type="radio" name="ap.tours" value="auto"><b>Couples book open times themselves</b><span>It goes straight on your calendar and they get a confirmation.</span></label>
-    <label class="opt"><input type="radio" name="ap.tours" value="owner"><b>I confirm each tour</b><span>They request a time, you tap Approve, then they get the confirmation.</span></label>
+<section class="step" data-min="1" data-help="tours">
+ <div class="grid pv2"><div class="main">
+  <h1>When do you give tours?</h1><p class="lead">Replies only offer these times, and skip anything already on your calendar.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="q"><span class="l">Weekly tour times</span><div id="days"></div></div>
+   <div class="two">
+    <div class="q"><label for="f-len">Tour length</label><select id="f-len" data-k="tours.len" data-num><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></div>
+    <div class="q"><label for="f-notice">Book at least</label><select id="f-notice" data-k="tours.notice" data-num><option value="12">12 hours ahead</option><option value="24">1 day ahead</option><option value="48">2 days ahead</option><option value="72">3 days ahead</option><option value="168">1 week ahead</option></select></div>
    </div>
   </div>
-  <div class="card"><h3>Event dates and prices</h3>
-   <div class="opt locked" style="padding-left:14px"><b>Always you</b><span>The assistant never holds, books or confirms an event date and never gives a final price. It tells couples what's open and hands them to you. This keeps you in control and matches your agreement.</span></div>
+ </div><aside class="helpable"><p class="pvlab">Next times couples will see</p><div class="pvc" style="padding:6px 14px" id="slotPv"></div></aside></div>
+</section>
+
+<section class="step" data-min="1" data-help="dates">
+ <div class="main">
+  <h1>Booking rules</h1><p class="lead">For dates outside these rules, the reply says you'll check personally.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="q"><span class="l">Soonest a couple can ask for</span><div class="chips" data-chips="ev.minWeeks" data-opts="0:Any date|1:1 week out|2:2 weeks out|4:1 month out|13:3 months out"></div></div>
+   <div class="q"><span class="l">Furthest ahead you book</span><div class="chips" data-chips="ev.maxMonths" data-opts="12:1 year|18:18 months|24:2 years|36:3 years"></div></div>
+   <div class="q"><span class="l">Days you host events</span><div class="chips" id="evDays"></div></div>
+   <div class="q"><label for="bkd">Blocked dates <small>(holidays, private events)</small></label><div class="row"><input id="bkd" type="date"><button class="btn sm" type="button" id="bkAdd">Block</button></div><div class="chips" id="bks" style="margin-top:10px"></div></div>
   </div>
- </div>
- <aside><p class="cap">What happens when a couple writes in</p><div class="card" id="flow" style="font-size:14.5px"></div></aside>
  </div>
 </section>
 
-<!-- 4 TOURS & DATES -->
-<section class="step" data-t="Tours &amp; dates">
- <div class="head"><div class="k">Step 4</div><h1>Tours and booking rules</h1><p>Set when you give tours and how far ahead couples can ask. Replies only ever offer times that fit these rules and your calendar.</p></div>
- <div class="grid two"><div>
-  <div class="card"><h3>Weekly tour times</h3><p class="hint">Tap + to add a start time. Busy times on your calendar are skipped on their own.</p><div class="days" id="days"></div>
-   <div class="two-col" style="margin-top:14px">
-    <label class="f">Tour length<select data-k="tours.len" data-num><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></label>
-    <label class="f">Most tours in one day<select data-k="tours.perDay" data-num><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="99">No limit</option></select></label>
+<section class="step" data-min="2" data-help="facts">
+ <div class="main">
+  <h1>What should it know?</h1><p class="lead">Replies only use what you give here. For anything else, it says you'll answer personally.</p>
+  <div class="q"><span class="l">Sharing prices</span><div class="opts">
+   <label class="opt"><input type="radio" name="info.price" value="start"><span class="dot"></span><span><b>Share starting prices</b><span class="d">"Saturdays in June start at $8,500."</span></span></label>
+   <label class="opt"><input type="radio" name="info.price" value="range"><span class="dot"></span><span><b>Share a range</b><span class="d">"Saturdays run $6,500 to $8,500."</span></span></label>
+   <label class="opt"><input type="radio" name="info.price" value="none"><span class="dot"></span><span><b>Save it for the tour</b><span class="d">"Pricing depends on your date. Let's talk on a tour."</span></span></label>
+  </div></div>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="q"><label for="f-facts">Your pricing sheet and FAQs</label><p class="sub">Paste it in, messy is fine. Or add a link to a PDF or Google Doc.</p><textarea id="f-facts" data-k="info.facts" rows="6" placeholder="Capacity, packages, what's included, deposit, rain plan, catering rules..."></textarea></div>
+   <div class="q"><label for="f-flink">Or a link <small>(optional)</small></label><input id="f-flink" type="text" data-k="info.factsLink" inputmode="url" placeholder="https://"></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>Make it sound like you</h1><p class="lead">Both optional, and both make replies better.</p>
+  <div class="q"><label for="f-emails">Paste 3 to 5 emails you've sent couples</label><p class="sub">Remove last names and phone numbers first.</p><textarea id="f-emails" data-k="info.emails" rows="6" placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></div>
+  <div class="q"><span class="l">Always hand these topics to me</span><div class="chips" id="never"></div></div>
+ </div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>Follow-ups and alerts</h1><p class="lead">Gentle nudges bring back couples who just got busy.</p>
+  <div class="q"><span class="l">When a couple goes quiet</span><div class="opts">
+   <label class="opt"><input type="radio" name="fu.plan" value="standard"><span class="dot"></span><span><b>4 nudges over 10 days</b><span class="tag">Recommended</span><span class="d">Days 1, 3, 6 and 10. Stops the moment they reply.</span></span></label>
+   <label class="opt"><input type="radio" name="fu.plan" value="light"><span class="dot"></span><span><b>2 nudges</b><span class="d">Days 2 and 7.</span></span></label>
+   <label class="opt"><input type="radio" name="fu.plan" value="off"><span class="dot"></span><span><b>No follow-ups</b><span class="d">Just the first reply and answers.</span></span></label>
+  </div></div>
+  <div class="q"><span class="l">Tell me about</span><div class="chips" id="alerts"></div><p class="sub" style="margin:8px 0 0">By email for now. Texts start once your text number is approved.</p></div>
+  <div class="q"><span class="l">Morning summary email</span><div class="chips" data-chips="al.summary" data-opts="-1:Off|6:6 AM|7:7 AM|8:8 AM|9:9 AM"></div></div>
+ </div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="grid pv2"><div class="main">
+  <h1>Pick your style</h1><p class="lead">Used on your inquiry page, tour page and emails.</p>
+  <div class="looks" id="looks"></div>
+  <div id="custom" style="margin-top:22px">
+   <div class="q"><span class="l">Heading font</span><div class="fonts" id="fonts"></div></div>
+   <div class="q"><span class="l">Main color</span><div class="swatches" id="sw-main"></div></div>
+   <div class="q"><span class="l">Accent color</span><div class="swatches" id="sw-accent"></div></div>
+   <div class="q"><span class="l">Buttons</span><div class="chips" data-chips="look.shape" data-opts="pill:Round|soft:Soft corners|square:Square"></div></div>
+  </div>
+  <p class="note" id="freeNote" style="display:none;margin-top:18px">✨ <b>We'll design it for you.</b> We'll match your website and photos, and send you a preview before anything goes live.</p>
+  <details class="pvm"><summary>Show your page</summary><div class="sitebox"></div></details>
+ </div><aside><p class="pvlab">Your inquiry page</p><div class="sitebox"></div></aside></div>
+</section>
+
+<section class="step" data-min="1" data-help="photos">
+ <div class="main">
+  <h1>Add your photos</h1><p class="lead">Your best venue shots and your logo. Or let us pick from your website.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="q"><div class="opts c2">
+    <label class="opt"><input type="radio" name="look.photoMode" value="upload"><span class="dot"></span><span><b>I'll upload them</b><span class="d">Up to 12 photos.</span></span></label>
+    <label class="opt"><input type="radio" name="look.photoMode" value="free"><span class="dot"></span><span><b>You pick them</b><span class="d">From your website and Instagram.</span></span></label>
+   </div></div>
+   <div id="upBox">
+    <label class="drop" id="drop"><input type="file" id="pfile" accept="image/*" multiple><span style="font-size:30px">🖼️</span><b>Tap to add photos</b><span>Or drag them here.</span></label>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="q" style="margin-top:22px"><span class="l">Logo <small>(optional)</small></span>
+     <div class="logo-row"><label class="logo-box" id="logoBox"></label><span style="font-size:14px;color:var(--mut)">A PNG with a clear background looks best.</span></div>
+    </div>
    </div>
-   <label class="f">Minimum notice for a tour</label>
-   <div class="chips" data-chips="tours.notice" data-opts="12:12 hours|24:1 day|48:2 days|72:3 days|168:1 week"></div>
   </div>
-  <div class="card"><h3>Event dates</h3><p class="hint">For dates outside these rules, the reply says you'll check personally.</p>
-   <label class="f">Couples must ask at least<div class="rng"><input type="range" min="0" max="26" step="1" data-k="ev.minWeeks" data-num aria-label="Minimum weeks ahead"><output id="o-min"></output></div></label>
-   <label class="f">Booking up to<div class="rng"><input type="range" min="6" max="36" step="6" data-k="ev.maxMonths" data-num aria-label="Maximum months ahead"><output id="o-max"></output></div></label>
-   <label class="f">Days you host events</label>
-   <div class="chips" id="evDays"></div>
-   <label class="f" style="margin-top:14px">Blocked dates <small>(holidays, private events, renovations)</small></label>
-   <div class="row"><input type="date" id="bkd" aria-label="Date to block"><button class="btn sm" type="button" id="bkAdd" style="flex:none">Block date</button></div>
-   <div class="blk" id="bks"></div>
-   <div class="two-col" style="margin-top:14px">
-    <label class="f">Smallest guest count <small>(optional)</small><input type="number" data-k="ev.minGuests" data-num inputmode="numeric" placeholder="none"></label>
-    <label class="f">Largest guest count<input type="number" data-k="ev.maxGuests" data-num inputmode="numeric"></label>
-   </div>
-  </div>
- </div>
- <aside><p class="cap">Next tour times offered</p><div class="card" id="slotPv"></div><p class="cap" style="margin-top:14px">Rule check</p><div class="card" id="ruleChk" style="font-size:14px"></div></aside>
  </div>
 </section>
 
-<!-- 5 FACTS -->
-<section class="step" data-t="Facts &amp; pricing">
- <div class="head"><div class="k">Step 5</div><h1>What it knows</h1><p>Replies only use what you put here. If a couple asks something that isn't covered, it says you'll answer personally.</p></div>
- <div class="card"><h3>Talking about price</h3>
-  <div class="opts c3">
-   <label class="opt"><input type="radio" name="info.price" value="start"><span class="tag">Most bookings</span><b>Share starting prices</b><span>"Saturdays in June start at $8,500."</span></label>
-   <label class="opt"><input type="radio" name="info.price" value="range"><b>Share a range</b><span>"Saturdays run $6,500 to $8,500."</span></label>
-   <label class="opt"><input type="radio" name="info.price" value="none"><b>Save price for the tour</b><span>"Pricing depends on your date. Let's talk on a tour."</span></label>
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>Last few details</h1><p class="lead">For your emails and your text number.</p>
+  <div class="two">
+   <div class="q"><label for="f-phone">Venue phone</label><input id="f-phone" type="tel" data-k="biz.phone"></div>
+   <div class="q"><label for="f-site">Website</label><input id="f-site" type="text" data-k="biz.website" inputmode="url" placeholder="yourvenue.com"></div>
+   <div class="q"><label for="f-addr">Street address</label><input id="f-addr" type="text" data-k="biz.address" autocomplete="street-address"></div>
+   <div class="q"><label for="state">State</label><select id="state" data-k="biz.state"></select></div>
+   <div class="q"><label for="f-legal">Legal business name <small>(optional)</small></label><input id="f-legal" type="text" data-k="biz.legal"></div>
+   <div class="q"><label for="f-ein">EIN <small>(optional, for texting)</small></label><input id="f-ein" type="text" data-k="biz.ein" inputmode="numeric" placeholder="12-3456789"></div>
   </div>
-  <div class="note">A starting price helps couples who can't afford you bow out early, so your tours go to real buyers. Either way, it never quotes a final price.</div>
- </div>
- <div class="card"><h3>Your fact sheet</h3><p class="hint">Paste your pricing sheet, packages, rules and FAQs. Messy is fine. Or share a link to a PDF or Google Doc.</p>
-  <label class="f">Fact sheet<textarea data-k="info.facts" rows="7" placeholder="Capacity, spaces, what's included, deposit, rain plan, catering rules, curfew, parking, lodging..."></textarea></label>
-  <label class="f">Or a link to it<input type="text" data-k="info.factsLink" inputmode="url" placeholder="https://docs.google.com/..."></label>
- </div>
- <div class="card"><h3>3 to 5 emails you've sent couples</h3><p class="hint">So replies sound like you. Paste them one after another. Remove couples' last names and phone numbers first.</p>
-  <label class="f">Your past replies<textarea data-k="info.emails" rows="7" placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></label>
- </div>
- <div class="card"><h3>Always hand these to me</h3><p class="hint">Topics the assistant should never answer, only flag for you.</p>
-  <div class="chips" id="never"></div>
-  <label class="f" style="margin-top:12px">Anything else? <small>(optional)</small><input type="text" data-k="info.neverMore" placeholder="e.g. vendor complaints, fireworks"></label>
  </div>
 </section>
 
-<!-- 6 FOLLOW-UPS & ALERTS -->
-<section class="step" data-t="Follow-ups &amp; alerts">
- <div class="head"><div class="k">Step 6</div><h1>Follow-ups and alerts</h1><p>A friendly nudge brings back couples who just got busy. Pick how persistent to be, and how you hear about hot leads.</p></div>
- <div class="grid two"><div>
-  <div class="card"><h3>Follow-ups when a couple goes quiet</h3>
-   <div class="opts">
-    <label class="opt"><input type="radio" name="fu.plan" value="standard"><span class="tag">Recommended</span><b>4 gentle nudges over 10 days</b><span>Days 1, 3, 6 and 10, then marked Cold.</span></label>
-    <label class="opt"><input type="radio" name="fu.plan" value="light"><b>2 nudges</b><span>Days 2 and 7, then marked Cold.</span></label>
-    <label class="opt"><input type="radio" name="fu.plan" value="off"><b>No follow-ups</b><span>Only the first reply and answers to their questions.</span></label>
-   </div>
-   <div class="sw" style="margin-top:10px"><div class="t"><b>Stop the moment they reply</b><span>Always on. Nobody gets nudged mid-conversation.</span></div><label class="tg"><input type="checkbox" checked disabled aria-label="Stop when they reply"><i></i></label></div>
-   <div class="sw"><div class="t"><b>Quiet hours for texts</b><span>No texts between 9 PM and 8 AM their time. Emails can still go out.</span></div><label class="tg"><input type="checkbox" data-k="fu.quiet" aria-label="Quiet hours"><i></i></label></div>
-  </div>
-  <div class="card"><h3>Tell me when</h3>
-   <div class="sw"><div class="t"><b>A hot lead comes in</b><span>Date is open and fits their budget.</span></div><label class="tg"><input type="checkbox" data-k="al.hot" aria-label="Hot lead alerts"><i></i></label></div>
-   <div class="sw"><div class="t"><b>Any new inquiry</b><span>Every single one, as it lands.</span></div><label class="tg"><input type="checkbox" data-k="al.all" aria-label="All inquiry alerts"><i></i></label></div>
-   <div class="sw"><div class="t"><b>A couple writes back</b><span>With what they said and what we answered.</span></div><label class="tg"><input type="checkbox" data-k="al.reply" aria-label="Reply alerts"><i></i></label></div>
-   <div class="sw"><div class="t"><b>A tour is booked, moved or cancelled</b></div><label class="tg"><input type="checkbox" data-k="al.tour" aria-label="Tour alerts"><i></i></label></div>
-   <label class="f" style="margin-top:12px">Send alerts by</label>
-   <div class="chips" data-chips="al.via" data-opts="email:Email|text:Text|both:Both"></div>
-   <p style="font-size:13px;color:var(--mut);margin:8px 0 0">Text alerts start once your text number is approved. Until then they come by email.</p>
-   <label class="f" style="margin-top:14px">Morning summary email</label>
-   <div class="chips" data-chips="al.summary" data-opts="-1:Off|6:6 AM|7:7 AM|8:8 AM|9:9 AM"></div>
-  </div>
- </div>
- <aside><p class="cap">Your follow-up timeline</p><div class="card" id="fuPv"></div></aside>
- </div>
-</section>
-
-<!-- 7 LOOK -->
-<section class="step" data-t="Your look">
- <div class="head"><div class="k">Step 7</div><h1>Your look</h1><p>Used on your inquiry page, tour page and every email. Pick a style, then fine-tune the colors.</p></div>
- <a class="btn ghost sm jump" href="#sitePv">See your page ↓</a>
- <div class="grid two"><div>
-  <div class="card"><h3>Style</h3><div class="looks" id="looks"></div></div>
-  <div class="card"><h3>Colors and type</h3>
-   <div class="colors"><label><input type="color" data-k="look.main" aria-label="Main color">Main</label><label><input type="color" data-k="look.accent" aria-label="Accent color">Accent</label></div>
-   <label class="f" style="margin-top:14px">Heading font</label>
-   <div class="chips" data-chips="look.font" data-opts="serif:Classic serif|script:Romantic|sans:Clean modern"></div>
-   <label class="f" style="margin-top:14px">Button shape</label>
-   <div class="chips" data-chips="look.shape" data-opts="pill:Round|soft:Soft|square:Square"></div>
-   <label class="f" style="margin-top:14px">Photos <small>(link to a Google Drive or Dropbox folder)</small><input type="text" data-k="look.photos" inputmode="url" placeholder="https://drive.google.com/..."></label>
-   <label class="f">Logo <small>(link, optional)</small><input type="text" data-k="look.logo" inputmode="url"></label>
-  </div>
- </div>
- <aside><p class="cap">Your inquiry page</p><div class="site" id="sitePv"></div></aside>
- </div>
-</section>
-
-<!-- 8 REVIEW -->
-<section class="step" data-t="Review">
- <div class="head"><div class="k">Last step</div><h1>Look it over</h1><p>Tap Edit on anything to change it. When it looks right, send it and we'll build your assistant.</p></div>
- <div class="sum" id="sum"></div>
- <div class="card" id="finish" style="margin-top:14px"></div>
+<section class="step" data-min="0">
+ <div class="main" id="rev"></div>
 </section>
 </div>
+</div>
 
-<div class="nav"><div class="in"><button class="btn ghost" id="back" type="button">Back</button><span class="c" id="cnt"></span><button class="btn" id="next" type="button">Next</button></div></div>
+<div class="nav"><div class="in"><button class="btn ghost" id="back" type="button">Back</button><span class="c" id="cnt"></span><button class="btn" id="next" type="button">Continue</button></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast" role="status"></div>
+<canvas id="confetti"></canvas>
 
 <script>
 (function () {
@@ -396,344 +412,391 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DOWL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 function hl(h) { var m = Math.round((h % 1) * 60), H = Math.floor(h); return (H % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + ' ' + (H < 12 ? 'AM' : 'PM'); }
+var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/* ---------- where settings live ---------- */
 var hash = new URLSearchParams(location.hash.slice(1));
-var KEY = hash.get('k') || '', ENG = window.ENGINE || '', LIVE = !!(KEY && ENG);
-var STORE = 'rv-setup-v1' + (LIVE ? '-live' : '');
+var KEY = hash.get('k') || '', ENG = window.ENGINE || '', LIVE = !!(KEY && ENG), BAD = '';
+var STORE = 'rv-setup-v2' + (LIVE ? '-live' : '');
 var V = window.VENUE || {};
 
 var DEF = {
-  biz: { venue: V.name || 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: V.phone || '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN', legal: '', ein: '' },
-  conn: {},
+  biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: V.phone || '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN', legal: '', ein: '' },
+  conn: {}, help: {},
   ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm', long: false, emoji: false, avoid: '' },
   ap: { msgs: 'first', week1: true, tours: 'auto' },
   tours: { slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
-  ev: { minWeeks: 1, maxMonths: 24, days: [0, 1, 2, 3, 4, 5, 6], blocked: [], minGuests: '', maxGuests: 250 },
-  info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 peak (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. 30% deposit holds the date. Rain plan: covered willow pavilion. Any licensed caterer. Music until 10:30 PM. Free parking for 120 cars.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '' },
+  ev: { minWeeks: 1, maxMonths: 24, days: [0, 1, 2, 3, 4, 5, 6], blocked: [], minGuests: '', maxGuests: '' },
+  info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. A 30% deposit holds the date. Rain plan: the covered willow pavilion. Any licensed caterer. Music until 10:30 PM.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '' },
   fu: { plan: 'standard', quiet: true },
-  al: { hot: true, all: false, reply: true, tour: true, via: 'both', summary: 7 },
-  look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'serif', shape: 'pill', photos: '', logo: '' },
-  meta: { step: 0, seen: 0, sent: '' }
+  al: { hot: true, all: false, reply: true, tour: true, via: 'email', summary: 7 },
+  look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [], logo: null },
+  meta: { step: 0, sent: '' }
 };
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
 var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
-if (LIVE && !localStorage.getItem(STORE)) { P.biz = merge(DEF.biz, { venue: '', owner: '', email: '', cell: '', phone: '', website: '', address: '', state: '' }); P.ai.name = ''; P.info.facts = ''; }
+var FRESH = !localStorage.getItem(STORE);
+if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.ai.name = ''; P.info.facts = ''; }
+P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
+if (P.look.logo && (P.look.logo.up || P.look.logo.id === 'tmp')) P.look.logo = null;
 function get(k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, P); }
 function set(k, v) { var p = k.split('.'), o = P; for (var i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = v; save(); }
 var tSave;
-function save() {
-  try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {}
-  $('#saved span').textContent = 'Saving'; clearTimeout(tSave);
-  tSave = setTimeout(function () { $('#saved span').textContent = LIVE ? 'Saved on this device' : 'Saved'; }, 450);
-  refresh();
+function store() { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }
+function save() { store(); $('#saved span').textContent = 'Saving'; clearTimeout(tSave); tSave = setTimeout(function () { $('#saved span').textContent = 'Saved'; }, 400); refresh(); }
+function toast(h) { var t = $('#toast'); t.innerHTML = h; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 2400); }
+
+function banner() {
+  var m = $('#mode');
+  if (BAD === 'key') { m.className = 'mode bad'; m.innerHTML = '⚠️ <span><b>This setup link isn\'t valid anymore.</b> You can look around, but nothing can be sent. Ask us for a fresh link.</span>'; }
+  else if (BAD === 'net') { m.className = 'mode'; m.innerHTML = '📶 <span><b>Can\'t reach your assistant right now.</b> Your answers still save on this device. Reload in a minute before you send.</span>'; }
+  else if (LIVE) { m.className = 'mode live'; m.innerHTML = '🔒 <span>Your private setup link. Answers save as you go. Nothing changes for couples until you send it at the end.</span>'; }
+  else { m.className = 'mode'; m.innerHTML = '✨ <span><b>Demo.</b> Filled in for Willow Barn, a sample venue. Nothing is sent anywhere.</span>'; }
 }
-function toast(h) { var t = $('#toast'); t.innerHTML = h; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 2600); }
 
-/* ---------- mode banner ---------- */
-$('#mode').className = 'demo' + (LIVE ? ' live' : '');
-$('#mode').innerHTML = LIVE
-  ? '<span>🔒</span><span><b>Your private setup link.</b> Answers save on this device as you go. Nothing changes for couples until you tap Send on the last step.</span>'
-  : '<span>✨</span><span><b>Demo.</b> Filled in for Willow Barn, a sample venue. Change anything and watch the previews update. Nothing is sent anywhere.</span>';
-
-/* ---------- generic binding ---------- */
-$('#state').innerHTML = '<option value="">Choose</option>' + STATES.map(function (s) { return '<option>' + s + '</option>'; }).join('');
 function bindAll() {
+  $('#state').innerHTML = '<option value="">Choose</option>' + STATES.map(function (s) { return '<option>' + s + '</option>'; }).join('');
   $$('[data-k]').forEach(function (el) {
     var k = el.dataset.k, v = get(k);
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
-    var ev = (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'color') ? 'change' : 'input';
-    el.addEventListener(ev, function () {
+    el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', function () {
       var x = el.type === 'checkbox' ? el.checked : el.value;
       if (el.hasAttribute('data-num') && x !== '') x = Number(x);
       set(k, x);
     });
-    if (el.type === 'color') el.addEventListener('input', function () { set(k, el.value); });
   });
   $$('input[type=radio]').forEach(function (el) {
-    el.checked = get(el.name) === el.value;
+    el.checked = String(get(el.name)) === el.value;
     el.addEventListener('change', function () { if (el.checked) set(el.name, el.value); });
   });
   $$('[data-chips]').forEach(function (box) {
     var k = box.dataset.chips;
     box.innerHTML = box.dataset.opts.split('|').map(function (o) { var p = o.split(':'); return '<button type="button" class="chip" data-v="' + esc(p[0]) + '">' + esc(p[1]) + '</button>'; }).join('');
-    box.addEventListener('click', function (e) {
-      var b = e.target.closest('.chip'); if (!b) return;
-      var v = b.dataset.v; set(k, isNaN(Number(v)) ? v : Number(v)); paintChips();
-    });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (!b) return; var v = b.dataset.v; set(k, isNaN(Number(v)) ? v : Number(v)); paintChips(); });
   });
   paintChips();
 }
 function paintChips() { $$('[data-chips]').forEach(function (box) { var v = String(get(box.dataset.chips)); $$('.chip', box).forEach(function (c) { c.classList.toggle('on', c.dataset.v === v); }); }); }
 
-/* ---------- step 1: connections ---------- */
+/* help me on the call */
+function renderHelp() {
+  $$('.step[data-help]').forEach(function (st) {
+    var k = st.dataset.help, on = !!P.help[k];
+    st.classList.toggle('helped', on);
+    $('.helpslot', st).innerHTML = '<div class="help' + (on ? ' on' : '') + '"><span>' + (on ? '👍 Got it. We\'ll set this up together on your call.' : 'Rather do this together?') + '</span><button type="button" class="hb" data-hk="' + k + '">' + (on ? 'I\'ll do it myself' : 'Help me on the call') + '</button></div>';
+  });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-hk]'); if (!b) return; P.help[b.dataset.hk] = !P.help[b.dataset.hk]; save(); renderHelp(); if (P.help[b.dataset.hk]) toast('Added to your call list'); });
+
+/* connect */
 var CONN = [
-  { k: 'google', n: 'Google Calendar + Gmail', by: 'Google', c: '#4285f4', i: 'G', d: 'Tours land on your calendar, replies only offer times you are free, and replies go out from your own address.', can: ['See when you are busy and add tours', 'Send replies from your address and read replies in those threads only'], how: 'oauth' },
-  { k: 'site', n: 'Your website', by: 'your website', c: '#2f5d46', i: 'W', d: 'We add the "Check your date" form to your site, or forward the form you already have.', how: 'site' },
-  { k: 'inbox', n: 'Listing sites', by: 'The Knot, WeddingWire, Zola', c: '#d9a441', i: 'L', d: 'Leads from listing sites get the same instant reply. One email forwarding rule does it.', how: 'forward' },
-  { k: 'crm', n: 'HoneyBook, Tripleseat or similar', by: 'your booking software', c: '#7a4cc2', i: 'H', d: 'Keep it. New inquiries flow into it, so your proposals and contracts stay where they are.', how: 'crm' },
-  { k: 'gbp', n: 'Google reviews', by: 'Google', c: '#34a853', i: '★', d: 'The thank-you after each event links straight to your Google review page.', can: ['Read your review link and rating'], how: 'oauth' },
-  { k: 'pay', n: 'Stripe or Square', by: 'Stripe or Square', c: '#635bff', i: '$', d: 'Only if you take deposits online. Money goes straight to your own account. We never touch it.', can: ['Create deposit links in your name', 'See which deposits are paid'], how: 'oauth', opt: true },
-  { k: 'ig', n: 'Instagram messages', by: 'Meta', c: '#e1306c', i: 'IG', d: 'Usually the last one switched on. DMs get the same quick answers as your website.', can: ['Read and answer Instagram DMs', 'Nothing on your posts or followers'], how: 'oauth', opt: true }
+  { k: 'google', n: 'Google Calendar and Gmail', by: 'Google', c: '#4285f4', i: 'G', d: 'Tours land on your calendar and replies go out from your own email.', can: ['See when you\'re busy and add tours', 'Send replies from your address, and read replies only in those threads'], how: 'oauth' },
+  { k: 'site', n: 'Your website', by: 'Squarespace, Wix, WordPress and more', c: '#2f5d46', i: 'W', d: 'We add the "Check your date" form, or connect the form you already have.', how: 'site' },
+  { k: 'inbox', n: 'Listing sites', by: 'The Knot, WeddingWire, Zola', c: '#d9a441', i: 'L', d: 'Leads from listing sites get the same instant reply.', how: 'forward' },
+  { k: 'gbp', n: 'Google reviews', by: 'Google', c: '#34a853', i: '★', d: 'The thank-you after each event links to your review page.', can: ['Read your review link and rating'], how: 'oauth' },
+  { k: 'crm', n: 'Booking software', by: 'HoneyBook, Tripleseat and more', c: '#7a4cc2', i: 'H', d: 'Keep it. New inquiries still land there, with our reply already sent.', how: 'crm', opt: true },
+  { k: 'ig', n: 'Instagram messages', by: 'Meta', c: '#e1306c', i: 'IG', d: 'DMs get the same quick answers. Usually switched on last.', can: ['Read and answer Instagram DMs', 'Nothing on your posts or followers'], how: 'oauth', opt: true }
 ];
-var SITES = { squarespace: ['Squarespace', 'Settings > Permissions > Invite contributor > Website Editor'], wix: ['Wix', 'Settings > Roles & permissions > Invite people > Website Manager'], wordpress: ['WordPress', 'Users > Add New > role: Editor'], showit: ['Showit', 'Ask Showit support to add a collaborator, or forward your form emails instead'], other: ['Something else', 'No problem. Forward your form emails to us and we take it from there'], none: ['No website yet', 'We build you one. It is part of the Full Launch package'] };
-var FWD = window.FORWARD_TO || '', BUILD = window.INVITE_EMAIL || '';
-function connState(k) { return P.conn[k] || ''; }
+var SITES = { squarespace: ['Squarespace', 'Settings, then Permissions, then Invite contributor, with the role Website Editor. We email you the address to invite.'], wix: ['Wix', 'Settings, then Roles and permissions, then Invite people, with the role Website Manager. We email you the address to invite.'], wordpress: ['WordPress', 'Users, then Add New, with the role Editor. We email you the address to invite.'], showit: ['Showit', 'This one is easiest on a quick call together.'], other: ['Something else', 'No problem, we\'ll do it together on the call.'], none: ['No website yet', 'We can build you one. Ask us about it on the call.'] };
+function cs(k) { return P.conn[k] || ''; }
 function renderConns() {
-  var must = CONN.filter(function (x) { return !x.opt; }), done = must.filter(function (x) { return connState(x.k) === 'done' || connState(x.k) === 'skip'; }).length;
-  $('#connProg').innerHTML = '<div style="display:flex;justify-content:space-between;font-weight:700;font-size:14.5px"><span>' + (done === must.length ? 'All set here' : done + ' of ' + must.length + ' done') + '</span><span style="color:var(--mut);font-weight:600">The 2 optional ones can wait</span></div><div style="height:8px;border-radius:8px;background:var(--gl);margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(done / must.length * 100) + '%;background:var(--au);border-radius:8px;transition:width .3s"></i></div>';
+  var must = CONN.filter(function (x) { return !x.opt; }), handled = must.filter(function (x) { return cs(x.k); }).length;
+  $('#cprog').innerHTML = '<span>' + (handled === must.length ? 'All set 🎉' : handled + ' of ' + must.length + ' handled') + '</span><span class="t"><i style="width:' + Math.round(handled / must.length * 100) + '%"></i></span>';
   $('#conns').innerHTML = CONN.map(function (x) {
-    var s = connState(x.k), st = s === 'done' ? '<span class="st ok">Connected</span>' : s === 'skip' ? '<span class="st no">Skipped</span>' : s ? '<span class="st wait">In progress</span>' : x.opt ? '<span class="st no">Optional</span>' : '<span class="st wait">To do</span>';
-    var acts = s === 'done' ? '<button class="btn ghost sm" data-dis="' + x.k + '">Disconnect</button>' : '<button class="btn sm" data-con="' + x.k + '">' + (x.how === 'oauth' ? 'Connect' : 'Set up') + '</button>' + (s !== 'skip' ? '<button class="btn ghost sm" data-skip="' + x.k + '">' + (x.opt ? 'Not needed' : 'Skip for now') + '</button>' : '');
+    var s = cs(x.k), st = s === 'done' ? '<span class="st ok">✓ Connected</span>' : s === 'call' ? '<span class="st call">On the call</span>' : s === 'skip' ? '<span class="st skip">Skipped</span>' : '<span class="st todo">' + (x.opt ? 'Optional' : 'To do') + '</span>';
+    var acts = s ? '<button class="btn line sm" type="button" data-cset="' + x.k + ':">' + (s === 'done' ? 'Disconnect' : 'Change') + '</button>'
+      : '<button class="btn sm" type="button" data-con="' + x.k + '">' + (x.how === 'oauth' ? 'Connect' : 'Set up') + '</button><button class="btn line sm" type="button" data-cset="' + x.k + ':call">Help me on the call</button><button class="btn ghost sm" type="button" data-cset="' + x.k + ':skip">Skip for now</button>';
     return '<div class="cc' + (s === 'done' ? ' done' : '') + '"><div class="r"><span class="lg" style="background:' + x.c + '">' + x.i + '</span><div><b>' + esc(x.n) + '</b><small>' + esc(x.by) + '</small></div>' + st + '</div><p>' + esc(x.d) + '</p><div class="acts">' + acts + '</div></div>';
   }).join('');
 }
 $('#conns').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.dis) { P.conn[b.dataset.dis] = ''; save(); renderConns(); return; }
-  if (b.dataset.skip) { P.conn[b.dataset.skip] = 'skip'; save(); renderConns(); return; }
+  if (b.dataset.cset != null) { var p = b.dataset.cset.split(':'); P.conn[p[0]] = p[1]; save(); renderConns(); if (p[1] === 'call') toast('Added to your call list'); return; }
   var x = CONN.filter(function (c) { return c.k === b.dataset.con; })[0]; if (!x) return;
-  var h = '<h2>' + esc(x.n) + '</h2>';
+  var h = '<h2>' + esc(x.n) + '</h2>', alt = '<button class="btn line" type="button" data-ok="' + x.k + ':call">Help me on the call</button><button class="btn ghost" type="button" data-close>Cancel</button>';
   if (x.how === 'oauth') {
-    h += '<p>You sign in on ' + esc(x.by) + "'s own page and tap Allow. What that lets us do:</p><ul class=\"steps-list\">" + x.can.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p style="color:var(--mut);font-size:14px">We never see your password, and you can disconnect any time from ' + esc(x.by) + "'s settings.</p>";
-    h += LIVE ? '<p class="note gold" style="margin:0 0 14px"><b>One quick step with us.</b>We send you the secure ' + esc(x.by) + ' sign-in link by email within a day, or do it together on a short call.</p><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-ok="' + x.k + '" data-v="asked">Send me the link</button><button class="btn ghost" data-ok="' + x.k + '" data-v="done">I already did it</button></div>'
-      : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-ok="' + x.k + '" data-v="done">Continue with ' + esc(x.by.split(' ')[0]) + '</button><button class="btn ghost" data-close>Cancel</button></div>';
+    h += '<p>You sign in on ' + esc(x.by) + '\'s own page and tap Allow. That lets us:</p><ul>' + x.can.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p class="mnote">We never see your password. You can disconnect any time.</p>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (LIVE ? '<button class="btn" type="button" data-ok="' + x.k + ':link">Email me the sign-in link</button>' : '<button class="btn" type="button" data-ok="' + x.k + ':done">Continue with ' + esc(x.by) + '</button>') + alt + '</div>';
   } else if (x.how === 'site') {
     var cur = P.conn.siteHow || '';
-    h += '<p>Which one is your site on?</p><div class="chips" id="siteKind">' + Object.keys(SITES).map(function (k) { return '<button type="button" class="chip' + (cur === k ? ' on' : '') + '" data-site="' + k + '">' + SITES[k][0] + '</button>'; }).join('') + '</div><div id="siteHow" class="note" style="display:' + (cur ? 'block' : 'none') + '">' + (cur ? siteHow(cur) : '') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-ok="site" data-v="done">Done</button><button class="btn ghost" data-ok="site" data-v="asked">Help me on a call</button></div>';
+    h += '<p>Which one is your site on?</p><div class="chips" id="siteKind">' + Object.keys(SITES).map(function (k) { return '<button type="button" class="chip' + (cur === k ? ' on' : '') + '" data-site="' + k + '">' + SITES[k][0] + '</button>'; }).join('') + '</div><div class="mnote" id="siteHow" style="display:' + (cur ? 'block' : 'none') + '">' + (cur ? esc(SITES[cur][1]) : '') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" data-ok="site:done">Done</button>' + alt + '</div>';
   } else if (x.how === 'forward') {
-    h += '<p>In your email, add one forwarding rule: emails <b>from</b> theknot.com, weddingwire.com or zola.com get forwarded to:</p><p class="note" style="font-weight:800;font-size:17px;text-align:center">' + FWD + '</p><p style="font-size:14px;color:var(--mut)">Gmail: Settings > Filters > Create filter > From: <i>theknot.com OR weddingwire.com OR zola.com</i> > Forward it.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-ok="inbox" data-v="done">I set it up</button><button class="btn ghost" data-ok="inbox" data-v="asked">Help me on a call</button></div>';
+    h += '<p>One email rule does it: emails from The Knot, WeddingWire or Zola get forwarded to your private address. We email you that address once you\'re set up.</p><p class="mnote">In Gmail: Settings, then Filters, then Create filter. From: theknot.com OR weddingwire.com OR zola.com, then Forward it.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-ok="inbox:done">I set it up</button>' + alt + '</div>';
   } else {
-    h += '<p>Which one do you use?</p><div class="chips">' + ['HoneyBook', 'Tripleseat', 'Planning Pod', 'Perfect Venue', 'Other'].map(function (n) { return '<button type="button" class="chip' + (P.conn.crmName === n ? ' on' : '') + '" data-crm="' + n + '">' + n + '</button>'; }).join('') + '</div><p style="font-size:14px;color:var(--mut);margin-top:12px">We connect it through its own app login, or through Zapier. New inquiries show up there like they always have, with our reply already sent.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-ok="crm" data-v="asked">Connect it with me</button><button class="btn ghost" data-ok="crm" data-v="skip">I don\'t use one</button></div>';
+    h += '<p>Which one do you use?</p><div class="chips">' + ['HoneyBook', 'Tripleseat', 'Planning Pod', 'Perfect Venue', 'Other'].map(function (n) { return '<button type="button" class="chip' + (P.conn.crmName === n ? ' on' : '') + '" data-crm="' + n + '">' + n + '</button>'; }).join('') + '</div><p class="mnote">We connect it on a short call, so new inquiries keep landing there like always.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-ok="crm:call">Add it to my call</button><button class="btn ghost" type="button" data-ok="crm:skip">I don\'t use one</button></div>';
   }
   openModal(h);
 });
-function siteHow(k) { return '<b>' + esc(SITES[k][0]) + '</b>' + esc(SITES[k][1]) + (/Invite|Add New/.test(SITES[k][1]) ? '. Invite: <b>' + (BUILD ? esc(BUILD) : 'the email we send you') + '</b>' : '') + '.'; }
-function openModal(h) { $('#mbox').innerHTML = h; $('#modal').classList.add('on'); var f = $('#mbox button'); if (f) f.focus(); }
+function openModal(h) { $('#mbox').innerHTML = h; $('#modal').classList.add('on'); }
 function closeModal() { $('#modal').classList.remove('on'); }
 $('#modal').addEventListener('click', function (e) {
   if (e.target === this || e.target.closest('[data-close]')) return closeModal();
-  var s = e.target.closest('[data-site]'); if (s) { P.conn.siteHow = s.dataset.site; save(); $$('#siteKind .chip').forEach(function (c) { c.classList.toggle('on', c === s); }); var n = $('#siteHow'); n.style.display = 'block'; n.innerHTML = siteHow(s.dataset.site); return; }
-  var c = e.target.closest('[data-crm]'); if (c) { P.conn.crmName = c.dataset.crm; save(); $$('[data-crm]').forEach(function (x) { x.classList.toggle('on', x === c); }); return; }
+  var s = e.target.closest('[data-site]'); if (s) { P.conn.siteHow = s.dataset.site; store(); $$('#siteKind .chip').forEach(function (c) { c.classList.toggle('on', c === s); }); var n = $('#siteHow'); n.style.display = 'block'; n.textContent = SITES[s.dataset.site][1]; return; }
+  var c = e.target.closest('[data-crm]'); if (c) { P.conn.crmName = c.dataset.crm; store(); $$('[data-crm]').forEach(function (x) { x.classList.toggle('on', x === c); }); return; }
   var o = e.target.closest('[data-ok]'); if (o) {
-    P.conn[o.dataset.ok] = o.dataset.v; save(); closeModal(); renderConns();
-    toast(o.dataset.v === 'done' ? (LIVE ? '<b>Marked as connected.</b> We check it on our side.' : '<b>Connected</b><br>Demo only. No real account was touched.') : o.dataset.v === 'asked' ? '<b>Got it.</b> We\'ll help with this one.' : 'Skipped');
+    var p = o.dataset.ok.split(':'), v = p[1] === 'link' ? 'call' : p[1];
+    P.conn[p[0]] = v; save(); closeModal(); renderConns();
+    toast(p[1] === 'done' ? (LIVE ? '✓ Marked as connected' : '✓ Connected (demo, nothing touched)') : p[1] === 'link' ? 'We\'ll email you the sign-in link' : v === 'call' ? 'Added to your call list' : 'Skipped');
   }
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
-/* ---------- preview helpers ---------- */
-var SAMPLE = { name: 'Maya', partner: 'Jordan', guests: 140 };
+/* preview */
 function sampleDate() { var d = new Date(); d.setMonth(d.getMonth() + 7); while (d.getDay() !== 6) d.setDate(d.getDate() + 1); return d; }
 function fmtD(d) { return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); }
-function fmtT(d) { return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + hl(d.getHours() + d.getMinutes() / 60); }
 function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function nextSlots(n) {
-  var out = [], now = Date.now(), per = {}, bl = P.ev.blocked || [];
+  var out = [], now = Date.now(), bl = P.ev.blocked || [];
   for (var i = 0; i < 40 && out.length < n; i++) {
-    var d = new Date(now + i * 864e5);
-    if (bl.indexOf(ymd(d)) >= 0) continue;
+    var d = new Date(now + i * 864e5); if (bl.indexOf(ymd(d)) >= 0) continue;
     P.tours.slots.filter(function (t) { return t[0] === d.getDay(); }).sort(function (a, b) { return a[1] - b[1]; }).forEach(function (t) {
-      var s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(t[1]), Math.round((t[1] % 1) * 60)), key = ymd(s);
-      per[key] = per[key] || 0;
-      if (out.length < n && s.getTime() > now + P.tours.notice * 36e5 && per[key] < P.tours.perDay) { out.push(s); per[key]++; }
+      var s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(t[1]), Math.round((t[1] % 1) * 60));
+      if (out.length < n && s.getTime() > now + P.tours.notice * 36e5) out.push(s);
     });
   }
   return out;
 }
 function who() { return P.ai.name || P.biz.owner || 'Hannah'; }
-function venue() { return P.biz.venue || 'your venue'; }
+function venue() { return P.biz.venue || 'Your venue'; }
 function replyText() {
-  var t = P.ai.tone, d = fmtD(sampleDate()), em = P.ai.emoji, v = venue(), o = P.biz.owner || who(), out = [];
-  var intro = P.ai.persona === 'assistant' ? "I'm " + who() + ", " + v + "'s virtual assistant. I help " + (o === who() ? 'the team' : o) + ' answer couples quickly. ' : '';
-  var open = { warm: 'Thank you so much for thinking of ' + v + '! Good news: ' + d + ' is open right now.' + (em ? ' ✨' : ''),
-    polished: 'Thank you for considering ' + v + '. I am happy to share that ' + d + ' is currently available.',
-    playful: 'Congratulations, you two!' + (em ? ' 🎉' : '') + ' Great news: ' + d + ' is still open!',
-    direct: 'Thanks for reaching out. ' + d + ' is open as of today.' }[t];
-  out.push(intro + open);
-  var price = { start: 'Saturdays in peak season start at $8,500, which includes tables, chairs, lights and a day-of coordinator.', range: 'Saturdays run $6,500 to $8,500 depending on the season, with tables, chairs, lights and a day-of coordinator included.', none: 'Pricing depends on your date and guest count, so I would love to walk you through it in person.' }[P.info.price];
-  var p2 = price;
-  if (P.ai.long) p2 += ' ' + SAMPLE.guests + ' guests fits beautifully in the Hayloft, with plenty of room to dance, and the covered pavilion is your rain plan.';
-  out.push(p2);
-  out.push(t === 'direct' ? 'Tours take ' + P.tours.len + ' minutes. Pick a time below.' : t === 'polished' ? 'The best way to picture your day is to see it in person. Please choose a tour time below.' : 'The best way to picture your day is to walk it. Grab a tour time below!');
-  return 'Hi ' + SAMPLE.name + ',\n\n' + out.join('\n\n') + '\n\n' + P.ai.signoff + ',\n' + who() + (P.ai.persona === 'assistant' ? ', virtual assistant' : '') + ' at ' + v;
+  var t = P.ai.tone, d = fmtD(sampleDate()), em = P.ai.emoji, v = venue(), o = P.biz.owner || 'the owner', out = [];
+  var intro = P.ai.persona === 'assistant' ? 'I\'m ' + who() + ', ' + v + '\'s virtual assistant, and I help ' + (o === who() ? 'the team' : o) + ' answer quickly. ' : '';
+  out.push(intro + { warm: 'Thank you so much for thinking of ' + v + '! Good news: ' + d + ' is open right now.' + (em ? ' ✨' : ''), polished: 'Thank you for considering ' + v + '. I\'m happy to share that ' + d + ' is currently available.', playful: 'Congratulations, you two!' + (em ? ' 🎉' : '') + ' Great news: ' + d + ' is still open!', direct: 'Thanks for reaching out. ' + d + ' is open as of today.' }[t]);
+  var p2 = { start: 'Saturdays in peak season start at $8,500, with tables, chairs, lights and a day-of coordinator included.', range: 'Saturdays run $6,500 to $8,500 depending on the season, with tables, chairs, lights and a day-of coordinator included.', none: 'Pricing depends on your date and guest count, so I\'d love to walk you through it in person.' }[P.info.price];
+  if (P.ai.long) p2 += ' 140 guests fits beautifully, with plenty of room to dance, and there\'s a covered rain plan.';
+  out.push(p2, t === 'direct' ? 'Tours take ' + P.tours.len + ' minutes. Pick a time below.' : 'The best way to picture your day is to see it. Pick a tour time below!');
+  return 'Hi Maya,\n\n' + out.join('\n\n') + '\n\n' + P.ai.signoff + ',\n' + who() + (P.ai.persona === 'assistant' ? ', virtual assistant' : '') + ' at ' + v;
 }
 function renderPreview() {
-  var main = P.look.main || '#2f5d46', ini = who().slice(0, 1).toUpperCase(), sl = nextSlots(3), ap = P.ap.msgs !== 'none' || P.ap.week1;
-  $('#pv1').innerHTML = '<div class="ph"><span class="av" style="background:' + esc(main) + '">' + esc(ini) + '</span><div><b>' + esc(who()) + ' at ' + esc(venue()) + '</b><span>to Maya · under 1 minute after she asked</span></div></div>' +
-    '<div class="subj">Your date, ' + esc(fmtD(sampleDate())) + '</div><div class="bd">' + esc(replyText()) + '</div>' +
-    '<div class="slots" style="--pvm:' + esc(main) + '">' + (sl.length ? sl.map(function (s) { return '<span>' + esc(fmtT(s)) + '</span>'; }).join('') : '<span style="background:var(--ln);color:var(--mut)">Add tour times in step 4</span>') + '</div>' +
-    (P.ai.footer ? '<div class="foot">Replies may be written with AI help and checked by our team.</div>' : '') +
-    (ap ? '<div class="badge">⏸ Waits in your Gmail drafts for your OK' + (P.ap.msgs === 'none' ? ' during week 1' : '') + '</div>' : '');
-}
-function renderLaw() {
-  var nh = $('#nameHint'); if (nh) nh.style.display = P.ai.persona === 'assistant' && (!P.ai.name || P.ai.name === P.biz.owner) ? 'block' : 'none';
-  var ca = P.biz.state === 'CA', ut = P.biz.state === 'UT';
-  $('#lawNote').innerHTML = (ca ? '<b>You\'re in California.</b>California\'s bot law asks businesses to say up front when a bot is used to sell. We recommend "Says it\'s your assistant up front." '
-    : ut ? '<b>You\'re in Utah.</b>Utah requires an honest answer when someone asks if they are talking to AI. That stays on for you. '
-    : '<b>Good to know.</b>Some states, like Utah and California, require telling people they are talking to AI, and more are adding rules. Honest-if-asked is always on. ') +
-    '<span style="color:var(--mut)">General information, not legal advice.</span>';
+  var m = P.look.main || '#2f5d46', sl = nextSlots(3), ap = P.ap.msgs !== 'none' || P.ap.week1;
+  var h = '<div class="pvc"><div class="ph"><span class="av" style="background:' + esc(m) + '">' + esc(who().slice(0, 1).toUpperCase()) + '</span><div><b>' + esc(who()) + ' at ' + esc(venue()) + '</b><span>To Maya, under a minute after she asked</span></div></div><div class="bd">' + esc(replyText()) + '</div><div class="sl">' +
+    (sl.length ? sl.map(function (s) { return '<span style="background:' + esc(m) + '">' + esc(s.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + hl(s.getHours() + s.getMinutes() / 60)) + '</span>'; }).join('') : '<span style="background:#e6e9e7;color:#68716c">Tour times go here</span>') + '</div>' +
+    (P.ai.footer ? '<div class="ft">Replies may be written with AI help and checked by our team.</div>' : '') + (ap ? '<div class="bdg">Waits in your Gmail drafts for your OK</div>' : '') + '</div>';
+  $$('.pvbox').forEach(function (b) { b.innerHTML = h; });
+  $('#nameHint').style.display = P.ai.persona === 'assistant' && (!P.ai.name || P.ai.name === P.biz.owner) ? 'block' : 'none';
+  var ln = $('#lawNote'), ca = P.biz.state === 'CA';
+  ln.className = 'note' + (ca ? ' warn' : '');
+  ln.innerHTML = ca ? '⚖️ <b>You\'re in California.</b> California asks businesses to say up front when a bot helps sell, so pick "As your virtual assistant." General info, not legal advice.' : '⚖️ Some states, like Utah and California, require telling people they\'re talking to AI. Honest-if-asked covers the basics. General info, not legal advice.';
 }
 
-/* ---------- step 3: flow ---------- */
-function renderFlow() {
-  var m = P.ap.msgs, w = P.ap.week1, tours = P.ap.tours;
-  var s = [['✉', 'A couple asks about a date', 'From your site, a listing site or email.'],
-    ['✍', 'Reply is written in seconds', 'Using only your fact sheet, prices and calendar.'],
-    m === 'none' && !w ? ['➤', 'Sent right away', 'You get a copy, and an alert if it\'s a hot lead.'] : ['⏸', 'Waits for your OK', (m === 'all' ? 'Every message waits' : w ? 'Every message waits for your first week, then ' + (m === 'first' ? 'only first replies do' : 'they send on their own') + '.' : 'First replies wait') + (m === 'all' || !w ? ' in your Gmail drafts. Tap Send.' : ' You tap Send in Gmail drafts.')],
-    tours === 'auto' ? ['📅', 'They pick a tour time', 'It goes straight on your calendar.'] : ['📅', 'They request a tour time', 'You get an Approve button. They hear back once you tap it.'],
-    ['🔔', 'Reminders and follow-ups', P.fu.plan === 'off' ? 'Reminders before tours. No follow-ups.' : 'Reminders before tours, then gentle nudges if they go quiet.' + (m === 'all' ? ' Each waits for your OK.' : '')],
-    ['💍', 'You book the date', 'Dates and final prices are always yours to confirm.']];
-  $('#flow').innerHTML = s.map(function (x, i) { return '<div style="display:flex;gap:12px;padding:9px 0;' + (i ? 'border-top:1px solid var(--ln)' : '') + '"><span style="width:32px;height:32px;border-radius:50%;background:var(--gl);display:grid;place-items:center;flex:none">' + x[0] + '</span><span><b style="display:block;font-size:15px">' + esc(x[1]) + '</b><span style="color:var(--mut);font-size:13.5px">' + esc(x[2]) + '</span></span></div>'; }).join('');
-}
-
-/* ---------- step 4: tours and dates ---------- */
-var TIMES = []; for (var h = 8; h <= 19.5; h += 0.5) TIMES.push(h);
+/* tours and dates */
+var TIMES = []; for (var x = 8; x <= 19.5; x += 0.5) TIMES.push(x);
 function renderDays() {
-  var order = [1, 2, 3, 4, 5, 6, 0];
-  $('#days').innerHTML = order.map(function (d) {
+  $('#days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) {
     var ts = P.tours.slots.filter(function (t) { return t[0] === d; }).sort(function (a, b) { return a[1] - b[1]; });
-    return '<div class="day"><b>' + DOW[d] + '</b><div class="chips">' + ts.map(function (t) { return '<span class="tchip">' + hl(t[1]) + '<button type="button" aria-label="Remove ' + DOW[d] + ' ' + hl(t[1]) + '" data-rm="' + d + ':' + t[1] + '">×</button></span>'; }).join('') +
-      '<label class="addt">+ <select data-add="' + d + '" aria-label="Add a ' + DOWL[d] + ' tour time"><option value="">Add time</option>' + TIMES.filter(function (x) { return !ts.some(function (t) { return t[1] === x; }); }).map(function (x) { return '<option value="' + x + '">' + hl(x) + '</option>'; }).join('') + '</select></label></div></div>';
+    return '<div class="day"><b>' + DOW[d] + '</b><div class="chips">' + ts.map(function (t) { return '<span class="tchip">' + hl(t[1]) + '<button type="button" aria-label="Remove ' + DOWL[d] + ' ' + hl(t[1]) + '" data-rm="' + d + ':' + t[1] + '">×</button></span>'; }).join('') +
+      '<span class="addt">+ Add<select data-add="' + d + '" aria-label="Add a ' + DOWL[d] + ' tour time"><option value="">Add a time</option>' + TIMES.filter(function (x) { return !ts.some(function (t) { return t[1] === x; }); }).map(function (x) { return '<option value="' + x + '">' + hl(x) + '</option>'; }).join('') + '</select></span></div></div>';
   }).join('');
 }
 $('#days').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; var p = b.dataset.rm.split(':').map(Number); P.tours.slots = P.tours.slots.filter(function (t) { return !(t[0] === p[0] && t[1] === p[1]); }); save(); renderDays(); });
 $('#days').addEventListener('change', function (e) { var s = e.target.closest('[data-add]'); if (!s || !s.value) return; P.tours.slots.push([Number(s.dataset.add), Number(s.value)]); save(); renderDays(); });
-function renderEvDays() { $('#evDays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<button type="button" class="chip' + (P.ev.days.indexOf(d) >= 0 ? ' on' : '') + '" data-d="' + d + '">' + DOW[d] + '</button>'; }).join(''); }
-$('#evDays').addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (!b) return; var d = Number(b.dataset.d), i = P.ev.days.indexOf(d); if (i >= 0) P.ev.days.splice(i, 1); else P.ev.days.push(d); save(); renderEvDays(); });
+function renderSlots() {
+  var sl = nextSlots(4);
+  $('#slotPv').innerHTML = sl.length ? sl.map(function (s, i) { return '<div style="display:flex;justify-content:space-between;padding:10px 0;' + (i ? 'border-top:1px solid var(--ln)' : '') + '"><b>' + esc(s.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</b><span>' + hl(s.getHours() + s.getMinutes() / 60) + '</span></div>'; }).join('') : '<p style="color:var(--mut)">No tour times yet.</p>';
+}
+function renderEvDays() { $('#evDays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<button type="button" class="chip multi' + (P.ev.days.indexOf(d) >= 0 ? ' on' : '') + '" data-d="' + d + '">' + DOW[d] + '</button>'; }).join(''); }
+$('#evDays').addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (!b) return; var d = Number(b.dataset.d), i = P.ev.days.indexOf(d); if (i >= 0) { if (P.ev.days.length === 1) return toast('Keep at least one day'); P.ev.days.splice(i, 1); } else P.ev.days.push(d); save(); renderEvDays(); });
 function renderBlocked() {
   P.ev.blocked.sort();
-  $('#bks').innerHTML = P.ev.blocked.length ? P.ev.blocked.map(function (d) { var x = new Date(d + 'T12:00'); return '<span class="bchip">' + x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '<button type="button" data-ub="' + d + '" aria-label="Unblock">×</button></span>'; }).join('') : '<span style="color:var(--mut);font-size:14px">No blocked dates yet.</span>';
+  $('#bks').innerHTML = P.ev.blocked.map(function (d) { return '<span class="bchip">' + new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '<button type="button" data-ub="' + d + '" aria-label="Unblock">×</button></span>'; }).join('');
 }
 $('#bkAdd').addEventListener('click', function () { var v = $('#bkd').value; if (!v) return toast('Pick a date first'); if (P.ev.blocked.indexOf(v) < 0) P.ev.blocked.push(v); $('#bkd').value = ''; save(); renderBlocked(); });
 $('#bks').addEventListener('click', function (e) { var b = e.target.closest('[data-ub]'); if (!b) return; P.ev.blocked = P.ev.blocked.filter(function (d) { return d !== b.dataset.ub; }); save(); renderBlocked(); });
-function wk(n) { return n === 0 ? 'Any time' : n === 1 ? '1 week ahead' : n < 9 ? n + ' weeks ahead' : Math.round(n / 4.33) + ' months ahead'; }
-function renderRules() {
-  $('#o-min').textContent = wk(P.ev.minWeeks); $('#o-max').textContent = P.ev.maxMonths >= 12 ? (P.ev.maxMonths / 12) + (P.ev.maxMonths === 12 ? ' year' : ' years') + ' out' : P.ev.maxMonths + ' months out';
-  var sl = nextSlots(4);
-  $('#slotPv').innerHTML = sl.length ? sl.map(function (s, i) { return '<div style="display:flex;justify-content:space-between;padding:8px 0;' + (i ? 'border-top:1px solid var(--ln)' : '') + '"><b>' + esc(s.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</b><span>' + hl(s.getHours() + s.getMinutes() / 60) + '</span></div>'; }).join('') + '<p style="margin:8px 0 0;font-size:13px;color:var(--mut)">At least ' + ({ 12: '12 hours', 24: '1 day', 48: '2 days', 72: '3 days', 168: '1 week' }[P.tours.notice] || P.tours.notice + ' hours') + ' out, skipping blocked dates and anything already on your calendar.</p>' : '<p style="margin:0;color:var(--mut)">No tour times yet. Add a few on the left.</p>';
-  var soon = new Date(Date.now() + 3 * 864e5), far = new Date(); far.setMonth(far.getMonth() + P.ev.maxMonths + 3);
-  var off = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return P.ev.days.indexOf(d) < 0; });
-  var r = [[P.ev.minWeeks > 0 ? 'no' : 'ok', 'Couple asks for ' + soon.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }), P.ev.minWeeks > 0 ? 'Too soon. Reply says you\'ll check personally.' : 'Treated like any other date.'],
-    ['no', 'Couple asks for ' + far.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), 'Too far out. Reply says the calendar opens later.'],
-    ['ok', 'Couple asks for ' + fmtD(sampleDate()), 'Open. Reply shares it with tour times.']];
-  if (off.length) r.push(['no', 'Couple asks for a ' + DOWL[off[0]], 'Not an event day. Reply offers nearby open days.']);
-  if (P.ev.blocked.length) r.push(['no', 'Couple asks for a blocked date', 'Shown as taken. Reply offers the closest open dates.']);
-  $('#ruleChk').innerHTML = r.map(function (x, i) { return '<div style="display:flex;gap:10px;padding:8px 0;' + (i ? 'border-top:1px solid var(--ln)' : '') + '"><span style="flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;' + (x[0] === 'ok' ? 'background:var(--g);color:var(--on)">✓' : 'background:var(--bl);color:var(--red)">!') + '</span><span><b style="display:block">' + esc(x[1]) + '</b><span style="color:var(--mut)">' + esc(x[2]) + '</span></span></div>'; }).join('');
-}
 
-/* ---------- step 5: never answer ---------- */
-var NEVER = ['Discounts', 'Contract changes', 'Complaints', 'Refunds', 'Vendor exceptions', 'Exact final quotes', 'Holiday pricing', 'Fireworks or sparklers'];
-function renderNever() { $('#never').innerHTML = NEVER.map(function (n) { return '<button type="button" class="chip' + (P.info.never.indexOf(n) >= 0 ? ' on' : '') + '" data-nv="' + esc(n) + '">' + esc(n) + '</button>'; }).join(''); }
+/* never + alerts */
+var NEVER = ['Discounts', 'Contract changes', 'Complaints', 'Refunds', 'Vendor exceptions', 'Holiday pricing', 'Fireworks or sparklers'];
+function renderNever() { $('#never').innerHTML = NEVER.map(function (n) { return '<button type="button" class="chip multi' + (P.info.never.indexOf(n) >= 0 ? ' on' : '') + '" data-nv="' + esc(n) + '">' + esc(n) + '</button>'; }).join(''); }
 $('#never').addEventListener('click', function (e) { var b = e.target.closest('[data-nv]'); if (!b) return; var n = b.dataset.nv, i = P.info.never.indexOf(n); if (i >= 0) P.info.never.splice(i, 1); else P.info.never.push(n); save(); renderNever(); });
+var ALERTS = [['hot', 'Hot leads'], ['all', 'Every inquiry'], ['reply', 'Couples writing back'], ['tour', 'Tours booked or moved']];
+function renderAlerts() { $('#alerts').innerHTML = ALERTS.map(function (a) { return '<button type="button" class="chip multi' + (P.al[a[0]] ? ' on' : '') + '" data-al="' + a[0] + '">' + a[1] + '</button>'; }).join(''); }
+$('#alerts').addEventListener('click', function (e) { var b = e.target.closest('[data-al]'); if (!b) return; P.al[b.dataset.al] = !P.al[b.dataset.al]; save(); renderAlerts(); });
 
-/* ---------- step 6: follow-up timeline ---------- */
-var FU = { standard: [1, 3, 6, 10], light: [2, 7], off: [] };
-function renderFu() {
-  var d = FU[P.fu.plan] || [], ev = [[0, 'Instant reply', 'g']].concat(d.map(function (x, i) { return [x, 'Nudge ' + (i + 1), 'au']; }));
-  if (d.length) ev.push([d[d.length - 1] + 4, 'Marked Cold', 'mut']);
-  $('#fuPv').innerHTML = '<div style="position:relative;padding-left:4px">' + ev.map(function (x, i) { var last = i === ev.length - 1; return '<div style="display:flex;gap:12px;align-items:flex-start;position:relative;padding-bottom:' + (last ? 0 : 14) + 'px">' + (last ? '' : '<span style="position:absolute;left:9px;top:20px;bottom:0;width:2px;background:var(--ln)"></span>') + '<i style="flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--ln);background:var(--' + (x[2] === 'mut' ? 'ln' : x[2]) + ');position:relative"></i><span style="flex:1;display:flex;justify-content:space-between;gap:8px;font-size:14.5px"><b>' + esc(x[1]) + '</b><span style="color:var(--mut)">' + (x[0] ? 'Day ' + x[0] : 'Under 1 minute') + '</span></span></div>'; }).join('') + '</div>' +
-    '<p style="margin:14px 0 0;font-size:14px;color:var(--mut)">' + (d.length ? 'Each nudge is short, friendly and offers fresh tour times. It stops the moment they reply or book a tour.' : 'Only the first reply goes out. Quiet couples stay in your list for you to follow up.') + '</p>' +
-    '<p style="margin:10px 0 0;font-size:14px"><b>Alerts:</b> ' + (['hot leads', 'every inquiry', 'replies', 'tours'].filter(function (x, i) { return P.al[['hot', 'all', 'reply', 'tour'][i]]; }).join(', ') || 'none') + ' by ' + ({ email: 'email', text: 'text', both: 'email and text' }[P.al.via]) + (P.al.summary >= 0 ? ', plus a summary at ' + P.al.summary + ' AM' : '') + '.</p>';
-}
-
-/* ---------- step 7: look ---------- */
-var LOOKS = { barn: ['Rustic barn', 'Green and gold', '#2f5d46', '#d9a441', 'serif', 'pill'], garden: ['Garden romance', 'Sage and blush', '#6f8a6a', '#e3a7a0', 'script', 'pill'], modern: ['Modern minimal', 'Charcoal and sand', '#2b2b2b', '#c9b48a', 'sans', 'square'], classic: ['Classic estate', 'Navy and gold', '#1f3352', '#c7a250', 'serif', 'soft'] };
-var FONTS = { serif: "'Cormorant Garamond',Georgia,serif", script: "'Cormorant Garamond',Georgia,serif;font-style:italic", sans: "'Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.5px" };
+/* look */
+var FONTS = { cormorant: ["'Cormorant Garamond',serif", 'Cormorant', 600], playfair: ["'Playfair Display',serif", 'Playfair', 600], playfairi: ["'Playfair Display',serif;font-style:italic", 'Playfair Italic', 500], bodoni: ["'Bodoni Moda',serif", 'Bodoni', 600], dmserif: ["'DM Serif Display',serif", 'DM Serif', 400], lora: ["'Lora',serif", 'Lora', 600], baskerville: ["'Libre Baskerville',serif", 'Baskerville', 700], italiana: ["'Italiana',serif", 'Italiana', 400], vibes: ["'Great Vibes',cursive", 'Great Vibes', 400], montserrat: ["'Montserrat',sans-serif", 'Montserrat', 600], josefin: ["'Josefin Sans',sans-serif", 'Josefin Sans', 600], raleway: ["'Raleway',sans-serif", 'Raleway', 600], poppins: ["'Poppins',sans-serif", 'Poppins', 600] };
+function fcss(k) { var f = FONTS[k] || FONTS.cormorant; return 'font-family:' + f[0] + ';font-weight:' + f[2]; }
+var LOOKS = {
+  barn: ['Rustic barn', '#2f5d46', '#d9a441', 'cormorant', 'pill'], garden: ['Garden romance', '#6f8a6a', '#e3a7a0', 'playfairi', 'pill'], modern: ['Modern minimal', '#2b2b2b', '#c9b48a', 'montserrat', 'square'],
+  estate: ['Classic estate', '#1f3352', '#c7a250', 'bodoni', 'soft'], boho: ['Boho desert', '#b5643c', '#e9c9a5', 'josefin', 'pill'], coastal: ['Coastal', '#2c6e8f', '#9fd3c7', 'lora', 'pill'],
+  vineyard: ['Vineyard', '#6b2737', '#9aa36b', 'dmserif', 'soft'], loft: ['Industrial loft', '#1f1f1f', '#b87333', 'raleway', 'square'], blush: ['Blush and ivory', '#b47b84', '#efd9cf', 'italiana', 'pill'], lodge: ['Mountain lodge', '#2e4a3b', '#b5562b', 'baskerville', 'soft']
+};
+var COLORS = ['#2f5d46', '#6f8a6a', '#1f3352', '#2c6e8f', '#6b2737', '#b47b84', '#b5643c', '#2b2b2b', '#5a4a7a', '#8a6d3b'];
+var ACCENTS = ['#d9a441', '#e3a7a0', '#c9b48a', '#9fd3c7', '#9aa36b', '#efd9cf', '#b87333', '#c7a250', '#a7c4e0', '#f2c14e'];
 function renderLooks() {
-  $('#looks').innerHTML = Object.keys(LOOKS).map(function (k) { var l = LOOKS[k]; return '<button type="button" class="lk' + (P.look.style === k ? ' on' : '') + '" data-lk="' + k + '"><div class="sw2" style="background:linear-gradient(135deg,' + l[2] + ',' + l[2] + 'cc)"><i style="background:' + l[2] + '"></i><i style="background:' + l[3] + '"></i></div><b>' + l[0] + '</b><span>' + l[1] + '</span></button>'; }).join('');
+  var L = P.look;
+  $('#looks').innerHTML = Object.keys(LOOKS).map(function (k) { var l = LOOKS[k]; return '<button type="button" class="lk' + (L.style === k ? ' on' : '') + '" data-lk="' + k + '"><span class="top2" style="background:' + l[1] + ';' + fcss(l[3]) + '">' + esc(venue()) + '</span><span class="meta"><b>' + l[0] + '</b><span class="sws"><i style="background:' + l[1] + '"></i><i style="background:' + l[2] + '"></i></span></span></button>'; }).join('') +
+    '<button type="button" class="lk special' + (L.style === 'custom' ? ' on' : '') + '" data-lk="custom"><span class="top2">🎛️</span><span class="meta"><b>Custom</b></span></button>' +
+    '<button type="button" class="lk special' + (L.style === 'free' ? ' on' : '') + '" data-lk="free"><span class="top2">✨</span><span class="meta"><b>You design it</b></span></button>';
+  $('#custom').style.display = L.style === 'custom' ? 'block' : 'none';
+  $('#freeNote').style.display = L.style === 'free' ? 'block' : 'none';
+  $('#fonts').innerHTML = Object.keys(FONTS).map(function (k) { return '<button type="button" class="fnt' + (L.font === k ? ' on' : '') + '" data-font="' + k + '" style="' + fcss(k) + '">' + FONTS[k][1] + '</button>'; }).join('');
+  var sw = function (list, key) { return list.map(function (c) { return '<button type="button" class="swb' + (String(L[key]).toLowerCase() === c ? ' on' : '') + '" data-sw="' + key + ':' + c + '" style="background:' + c + '" aria-label="Color ' + c + '"></button>'; }).join('') + '<label><input type="color" data-swp="' + key + '" value="' + esc(L[key]) + '">Any color</label>'; };
+  $('#sw-main').innerHTML = sw(COLORS, 'main'); $('#sw-accent').innerHTML = sw(ACCENTS, 'accent');
 }
 $('#looks').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-lk]'); if (!b) return; var l = LOOKS[b.dataset.lk];
-  P.look.style = b.dataset.lk; P.look.main = l[2]; P.look.accent = l[3]; P.look.font = l[4]; P.look.shape = l[5];
-  $$('[data-k^="look."]').forEach(function (el) { el.value = get(el.dataset.k) || ''; }); save(); renderLooks(); paintChips();
+  var b = e.target.closest('[data-lk]'); if (!b) return; var k = b.dataset.lk, l = LOOKS[k];
+  P.look.style = k; if (l) { P.look.main = l[1]; P.look.accent = l[2]; P.look.font = l[3]; P.look.shape = l[4]; }
+  save(); renderLooks(); paintChips();
 });
+$('#custom').addEventListener('click', function (e) {
+  var f = e.target.closest('[data-font]'); if (f) { P.look.font = f.dataset.font; save(); renderLooks(); return; }
+  var s = e.target.closest('[data-sw]'); if (s) { var p = s.dataset.sw.split(':'); P.look[p[0]] = p[1]; save(); renderLooks(); }
+});
+$('#custom').addEventListener('input', function (e) { var c = e.target.closest('[data-swp]'); if (c) { P.look[c.dataset.swp] = c.value; save(); } });
+$('#custom').addEventListener('change', function (e) { if (e.target.closest('[data-swp]')) renderLooks(); });
+var MEM = {};
+function src(p) { return p ? (MEM[p.id] || p.thumb || '') : ''; }
 function renderSite() {
-  var L = P.look, r = { pill: '999px', soft: '12px', square: '3px' }[L.shape] || '999px', f = FONTS[L.font] || FONTS.serif;
-  $('#sitePv').style.cssText = '--sm:' + L.main + ';--sa:' + L.accent + ';--sr:' + r;
-  $('#sitePv').innerHTML = '<div class="hero" style="background-image:url(\'' + (window.HERO || 'hero.webp') + '\')"><h4 style="font-family:' + f + '">' + esc(venue()) + '</h4><p>' + esc(V.tagline || 'Weddings and celebrations') + '</p></div><div class="bar2"></div><div class="in"><div class="q" style="font-family:' + f + ';font-size:20px;margin-bottom:10px">Check your date</div><div class="q">Date you have in mind</div><div class="fake"></div><div class="q">About how many guests?</div><div class="fake"></div><span class="go">Check my date</span></div>';
+  var L = P.look, free = L.style === 'free', m = free ? '#2f5d46' : L.main, a = free ? '#d9a441' : L.accent, r = { pill: '999px', soft: '12px', square: '3px' }[L.shape] || '999px', f = fcss(free ? 'cormorant' : L.font);
+  var hero = src((L.photos || [])[0]) || 'hero.webp', lg = src(L.logo);
+  var h = '<div class="phone" style="--sm:' + m + ';--sa:' + a + ';--sr:' + r + '"><div class="hr" style="background-image:url(\'' + esc(hero) + '\')">' + (lg ? '<img src="' + esc(lg) + '" alt="" style="max-height:44px;max-width:120px;margin:0 auto 8px;display:block">' : '') + '<h4 style="' + f + '">' + esc(venue()) + '</h4><p>Weddings and celebrations</p></div><div class="ac"></div><div class="bx"><div class="h" style="' + f + '">Check your date</div><div class="f"></div><div class="f"></div><span class="go">Check my date</span></div></div>' + (free ? '<p style="text-align:center;color:var(--mut);font-size:14px">We\'ll send you a custom design to approve.</p>' : '');
+  $$('.sitebox').forEach(function (b) { b.innerHTML = h; });
 }
 
-/* ---------- step 8: review ---------- */
-function renderSum() {
-  var miss = function (v) { return v ? esc(v) : '<span class="missing">Missing</span>'; };
-  var c = CONN.map(function (x) { var s = connState(x.k); return x.n + ': ' + (s === 'done' ? 'connected' : s === 'asked' ? 'needs help' : s === 'skip' ? 'skipped' : 'to do'); });
-  var blocks = [
-    ['Your business', 0, [['Venue', miss(P.biz.venue)], ['Owner', miss(P.biz.owner)], ['Alerts to', miss(P.biz.email)], ['Cell', miss(P.biz.cell)], ['State', miss(P.biz.state)]]],
-    ['Connections', 1, c.map(function (x) { var p = x.split(': '); var o = CONN.filter(function (z) { return z.n === p[0]; })[0].opt; return [p[0], p[1] === 'connected' ? '✓ connected' : p[1] === 'to do' ? (o ? 'optional' : '<span class="missing">to do</span>') : p[1]]; })],
-    ['Your voice', 2, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your assistant' : 'As a person on your team'], ['If asked "is this AI?"', 'Says so, honestly'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone] + (P.ai.long ? ', detailed' : ', short') + (P.ai.emoji ? ', light emoji' : '')]]],
-    ['Approvals', 3, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Sent on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ' (all approved in week 1)' : '')], ['Tours', P.ap.tours === 'auto' ? 'Booked by couples' : 'You confirm each one'], ['Event dates and prices', 'Always you']]],
-    ['Tours and dates', 4, [['Tour times', P.tours.slots.length ? P.tours.slots.slice().sort(function (a, b) { return ((a[0] + 6) % 7) - ((b[0] + 6) % 7) || a[1] - b[1]; }).map(function (t) { return DOW[t[0]] + ' ' + hl(t[1]); }).join(', ') : '<span class="missing">None yet</span>'], ['Tour notice', ({ 12: '12 hours', 24: '1 day', 48: '2 days', 72: '3 days', 168: '1 week' }[P.tours.notice])], ['Event dates', wk(P.ev.minWeeks).toLowerCase() + ', up to ' + P.ev.maxMonths + ' months out'], ['Event days', P.ev.days.length === 7 ? 'Every day' : [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return P.ev.days.indexOf(d) >= 0; }).map(function (d) { return DOW[d]; }).join(', ')], ['Blocked dates', String(P.ev.blocked.length)]]],
-    ['Facts and pricing', 5, [['Price', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.info.facts || P.info.factsLink ? '✓ added' : '<span class="missing">Missing</span>'], ['Past emails', P.info.emails ? '✓ added' : 'Not yet (optional)'], ['Hand to you', esc(P.info.never.concat(P.info.neverMore ? [P.info.neverMore] : []).join(', ') || 'Nothing extra')]]],
-    ['Follow-ups and alerts', 6, [['Follow-ups', { standard: '4 over 10 days', light: '2 over a week', off: 'Off' }[P.fu.plan]], ['Alerts by', { email: 'Email', text: 'Text', both: 'Email and text' }[P.al.via]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
-    ['Your look', 7, [['Style', LOOKS[P.look.style] ? LOOKS[P.look.style][0] : 'Custom'], ['Colors', '<span style="display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;background:' + esc(P.look.main) + '"></span> <span style="display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;background:' + esc(P.look.accent) + '"></span>'], ['Photos', P.look.photos ? '✓ link added' : 'Not yet (optional)']]]
-  ];
-  $('#sum').innerHTML = blocks.map(function (b) { return '<div class="card"><h3>' + esc(b[0]) + '<button class="btn ghost sm" type="button" data-go="' + b[1] + '">Edit</button></h3><dl>' + b[2].map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>'; }).join('');
-  var need = [!P.biz.venue && 'venue name', !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(P.biz.email || '') && 'a working alert email', !P.ai.name && 'reply name', !P.tours.slots.length && 'tour times', !(P.info.facts || P.info.factsLink) && 'fact sheet'].filter(Boolean);
-  $('#finish').innerHTML = P.meta.sent
-    ? '<div class="big-done"><div class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2 style="font-size:30px">' + (LIVE ? 'Sent. We\'re building it.' : 'That\'s the whole setup') + '</h2><p style="color:var(--mut);max-width:460px;margin:8px auto 14px">' + (LIVE ? 'Your settings are live in your assistant. Next we run 5 test inquiries with you, then switch it on. Change anything here any time and tap Send again.' : 'In the real version this goes straight into the venue\'s assistant. The venue can come back and change any of it later.') + '</p><button class="btn ghost" type="button" id="again">' + (LIVE ? 'Send changes again' : 'Start over') + '</button></div>'
-    : '<h3>Ready?</h3><p class="hint">' + (need.length ? 'Still missing: <b>' + need.join(', ') + '</b>. You can send now and add them later.' : 'Everything we need is here.') + '</p><button class="btn au" type="button" id="send" style="width:100%;font-size:17px;min-height:52px">' + (LIVE ? 'Send to my assistant' : 'Finish setup (demo)') + '</button><p style="font-size:13px;color:var(--mut);margin:10px 0 0;text-align:center">' + (LIVE ? 'Nothing goes to couples until we test it together.' : 'Demo: nothing is sent.') + '</p>';
+/* photos */
+function compress(file, max, png) {
+  return new Promise(function (res, rej) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () { var s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.84)); };
+    img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('photo')); };
+    img.src = url;
+  });
 }
-$('#sum').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) go(Number(b.dataset.go)); });
-$('#finish').addEventListener('click', function (e) {
-  if (e.target.id === 'again') { if (LIVE) { P.meta.sent = ''; save(); renderSum(); } else { localStorage.removeItem(STORE); location.reload(); } return; }
-  if (e.target.id !== 'send') return;
+function upload(data, name, kind) {
+  if (!LIVE) return Promise.resolve({ ok: true, id: 'demo' + Math.random().toString(36).slice(2), demo: true });
+  if (BAD) return Promise.reject(new Error('link'));
+  var m = data.match(/^data:([^;]+);base64,(.*)$/);
+  return fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'photo', k: KEY, kind: kind, name: name, type: m[1], data: m[2] }) }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || 'failed'); return r; });
+}
+var pending = 0;
+function addPhotos(files) {
+  var list = P.look.photos, room = 12 - list.length;
+  if (room <= 0) return toast('That\'s the max of 12 photos');
+  var arr = Array.prototype.slice.call(files).filter(function (f) { return /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name); });
+  if (!arr.length) return toast('Those don\'t look like photos');
+  arr.slice(0, room).forEach(function (f) {
+    var tmp = { id: 'tmp' + Math.random().toString(36).slice(2), name: f.name, up: true };
+    list.push(tmp); pending++; renderThumbs();
+    compress(f, 1800).then(function (d) { MEM[tmp.id] = d; renderThumbs(); return upload(d, f.name, 'photo').then(function (r) { var i = list.indexOf(tmp); if (i < 0) return; MEM[r.id] = d; list[i] = { id: r.id, name: f.name, thumb: r.thumb || '' }; }); })
+      .catch(function (e) { tmp.up = false; tmp.err = true; toast(e.message === 'photo' ? 'One file couldn\'t be read as a photo. Try a JPG or PNG.' : e.message === 'link' ? 'This setup link isn\'t valid, so photos can\'t upload' : 'One photo didn\'t upload. Remove it and try again.'); })
+      .then(function () { pending--; save(); renderThumbs(); });
+  });
+  if (arr.length > room) toast('Added ' + room + '. The max is 12 photos.');
+}
+function renderThumbs() {
+  $('#thumbs').innerHTML = P.look.photos.map(function (p) { var s = src(p); return '<div class="th">' + (s ? '<img src="' + esc(s) + '" alt="">' : '') + (p.up ? '<span class="ov">Uploading...</span>' : p.err ? '<span class="ov err">Didn\'t upload</span>' : '') + '<button type="button" data-rp="' + esc(p.id) + '" aria-label="Remove photo">×</button></div>'; }).join('');
+  var lg = P.look.logo;
+  $('#logoBox').innerHTML = '<input type="file" id="lfile" accept="image/*" style="display:none">' + (lg && lg.up ? '<span style="font-size:13px">Uploading</span>' : src(lg) ? '<img src="' + esc(src(lg)) + '" alt="Your logo">' : '<span>+</span>');
+  $('#upBox').style.display = P.look.photoMode === 'free' ? 'none' : 'block';
+  renderSite();
+}
+$('#pfile').addEventListener('change', function () { addPhotos(this.files); this.value = ''; });
+var drop = $('#drop');
+['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function (e) { addPhotos(e.dataTransfer.files); });
+$('#thumbs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-rp]'); if (!b) return; var id = b.dataset.rp;
+  P.look.photos = P.look.photos.filter(function (p) { return p.id !== id; }); save(); renderThumbs();
+  if (LIVE && !/^(tmp|demo)/.test(id)) fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'photoDel', k: KEY, id: id }) }).catch(function () {});
+});
+$('#logoBox').addEventListener('change', function (e) {
+  var f = e.target.files && e.target.files[0]; if (!f) return;
+  P.look.logo = { id: 'tmp', up: true }; pending++; renderThumbs();
+  compress(f, 800, /png/.test(f.type)).then(function (d) { return upload(d, f.name, 'logo').then(function (r) { MEM[r.id] = d; P.look.logo = { id: r.id, name: f.name, thumb: r.thumb || '' }; }); })
+    .catch(function () { P.look.logo = null; toast('The logo didn\'t upload. Try again.'); })
+    .then(function () { pending--; save(); renderThumbs(); });
+});
+
+/* review */
+function renderReview() {
+  var call = '<span class="callp">📞 On the call</span>', miss = function (v) { return v ? esc(v) : '<span class="miss">Missing</span>'; };
+  var cn = CONN.map(function (x) { var s = cs(x.k); return [x.n, s === 'done' ? '✓ Connected' : s === 'call' ? call : s === 'skip' ? 'Skipped' : x.opt ? 'Optional' : '<span class="miss">To do</span>']; });
+  var tt = P.tours.slots.slice().sort(function (a, b) { return ((a[0] + 6) % 7) - ((b[0] + 6) % 7) || a[1] - b[1]; }).map(function (t) { return DOW[t[0]] + ' ' + hl(t[1]); }).join(', ');
+  var L = P.look, lookName = L.style === 'free' ? 'You design it' : L.style === 'custom' ? 'Custom' : (LOOKS[L.style] || ['Custom'])[0];
+  var S = [
+    ['Your business', 0, [['Venue', miss(P.biz.venue)], ['Owner', miss(P.biz.owner)], ['Alerts to', EMAIL.test(P.biz.email || '') ? esc(P.biz.email) : '<span class="miss">Add a working email</span>']]],
+    ['Connections', 1, cn],
+    ['Your assistant', 2, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
+    ['Approvals', 4, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
+    ['Tours and dates', 5, [['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
+    ['What it knows', 7, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
+    ['Follow-ups and alerts', 9, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
+    ['Your look', 10, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
+  ];
+  var need = [!P.biz.venue && 'venue name', !EMAIL.test(P.biz.email || '') && 'alert email', !P.ai.name && 'reply name'].filter(Boolean);
+  var calls = CONN.filter(function (x) { return cs(x.k) === 'call'; }).length + Object.keys(P.help).filter(function (k) { return P.help[k]; }).length;
+  var h;
+  if (P.meta.sent) {
+    h = '<div class="done-box"><div class="ic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2f5d46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>You\'re all set!</h2><p>' + (LIVE ? 'We have everything we need. Next, we run 5 practice inquiries with you, then switch it on.' : 'That\'s the whole setup. In the real version this goes straight to your assistant.') + (calls ? ' We\'ll cover the ' + calls + ' item' + (calls > 1 ? 's' : '') + ' you saved for the call.' : '') + '</p><button class="btn line" type="button" id="again">' + (LIVE ? 'Make a change' : 'Start over') + '</button></div>';
+  } else {
+    h = '<h1>Look it over</h1><p class="lead">Tap Edit to change anything.' + (calls ? ' You saved ' + calls + ' thing' + (calls > 1 ? 's' : '') + ' for the call, and that\'s fine.' : '') + '</p>' +
+      S.map(function (s) { return '<div class="sec"><h3>' + esc(s[0]) + '<button class="btn ghost sm" type="button" data-go="' + s[1] + '">Edit</button></h3><dl>' + s[2].map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>'; }).join('') +
+      (need.length ? '<p class="note warn" style="margin-top:14px">Still missing: <b>' + need.join(', ') + '</b>. You can send now and add them later.</p>' : '');
+  }
+  $('#rev').innerHTML = h;
+  $('#next').textContent = P.meta.sent ? 'Done' : LIVE ? 'Send it' : 'Finish (demo)';
+}
+$('#rev').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-go]'); if (b) return go(Number(b.dataset.go));
+  if (e.target.id === 'again') { if (LIVE) { P.meta.sent = ''; store(); renderReview(); } else { localStorage.removeItem(STORE); location.reload(); } }
+});
+function send() {
   if (BAD === 'key') return toast('This setup link isn\'t valid anymore. Ask us for a fresh one.');
-  var b = e.target; b.disabled = true; b.textContent = 'Sending...';
-  if (!LIVE) { setTimeout(function () { P.meta.sent = new Date().toISOString(); save(); renderSum(); toast('<b>Setup complete</b><br>Demo only. Nothing was sent.'); }, 700); return; }
+  if (pending) return toast('Hang on, photos are still uploading');
+  var b = $('#next'); b.disabled = true; b.textContent = 'Sending...';
+  var done = function () { P.meta.sent = new Date().toISOString(); store(); b.disabled = false; renderReview(); window.scrollTo(0, 0); confetti(); };
+  if (!LIVE) return setTimeout(done, 600);
   var body = JSON.parse(JSON.stringify(P)); delete body.meta;
+  body.look.photos = body.look.photos.filter(function (p) { return !p.err && !p.up; });
   fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'prefs', k: KEY, prefs: body }) })
     .then(function (r) { return r.json(); })
-    .then(function (r) { if (!r.ok) throw new Error(r.error || 'failed'); P.meta.sent = new Date().toISOString(); save(); renderSum(); toast('<b>Sent.</b> Your assistant has your settings.'); })
-    .catch(function (err) { b.disabled = false; b.textContent = 'Send to my assistant'; toast(/key/i.test(String(err.message)) ? 'This setup link has expired. Ask us for a new one.' : 'Couldn\'t reach your assistant. Your answers are saved here. Try again in a minute.'); });
-});
+    .then(function (r) { if (!r.ok) throw new Error(r.error || 'failed'); done(); })
+    .catch(function () { b.disabled = false; renderReview(); toast('Couldn\'t send just now. Your answers are saved. Try again in a minute.'); });
+}
+function confetti() {
+  var c = $('#confetti'), x = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight, cols = ['#2f5d46', '#d9a441', '#e3a7a0', '#9fd3c7', '#6f8a6a'], ps = [];
+  for (var i = 0; i < 140; i++) ps.push({ x: W / 2 + (Math.random() - .5) * 120, y: H * .35, vx: (Math.random() - .5) * 12, vy: -Math.random() * 12 - 4, r: Math.random() * 6 + 4, c: cols[i % cols.length], a: Math.random() * 6 });
+  var t = 0; (function f() { x.clearRect(0, 0, W, H); ps.forEach(function (p) { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); }); if (++t < 140) requestAnimationFrame(f); else x.clearRect(0, 0, W, H); })();
+}
 
-/* ---------- steps and nav ---------- */
-var steps = $$('.step'), cur = 0;
-$('#pills').innerHTML = steps.map(function (s, i) { return '<button type="button" class="pill" data-i="' + i + '"><span class="n">' + (i ? i : '★') + '</span>' + s.dataset.t + '</button>'; }).join('');
-$('#pills').addEventListener('click', function (e) { var b = e.target.closest('.pill'); if (b) go(Number(b.dataset.i)); });
+/* steps */
+var steps = $$('.step'), cur = 0, N = steps.length;
+function minsLeft(i) { return steps.slice(i).reduce(function (s, st) { return s + Number(st.dataset.min || 0); }, 0); }
 function go(i) {
-  cur = Math.max(0, Math.min(steps.length - 1, i));
+  cur = Math.max(0, Math.min(N - 1, i));
   steps.forEach(function (s, j) { s.classList.toggle('on', j === cur); });
-  P.meta.step = cur; P.meta.seen = Math.max(P.meta.seen || 0, cur); try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} refresh();
-  $$('.pill').forEach(function (p, j) { p.classList.toggle('on', j === cur); p.classList.toggle('done', j < cur || j <= P.meta.seen && j !== cur); });
-  var on = $('.pill.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  $('#pbar').style.width = (cur / (steps.length - 1) * 100) + '%';
+  P.meta.step = cur; store();
+  $('#pbar').style.width = Math.round(cur / (N - 1) * 100) + '%';
+  if ($('#mins')) $('#mins').textContent = minsLeft(0);
   $('#back').style.visibility = cur ? 'visible' : 'hidden';
-  $('#next').style.visibility = cur === steps.length - 1 ? 'hidden' : 'visible';
-  $('#next').textContent = cur === 0 ? 'Start' : cur === steps.length - 2 ? 'Review' : 'Next';
-  $('#cnt').textContent = cur ? 'Step ' + Math.min(cur, steps.length - 2) + ' of ' + (steps.length - 2) + (cur === steps.length - 1 ? ' · review' : '') : '';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('#cnt').textContent = cur === 0 ? 'About ' + minsLeft(0) + ' minutes' : cur === N - 1 ? 'Last step' : 'Step ' + cur + ' of ' + (N - 2) + ', about ' + Math.max(1, minsLeft(cur)) + ' min left';
+  $('#next').textContent = cur === 0 ? 'Let\'s go' : cur === N - 2 ? 'Review' : 'Continue';
+  if (cur === N - 1) renderReview();
+  window.scrollTo(0, 0);
 }
+var CHEERS = { 2: '🎉 Connections done', 7: '🙌 Halfway there', 11: '✨ Almost done' };
 $('#back').addEventListener('click', function () { go(cur - 1); });
-$('#next').addEventListener('click', function () { go(cur + 1); });
-
+$('#next').addEventListener('click', function () {
+  if (cur === N - 1) { if (P.meta.sent) return toast('All set. You can close this page.'); return send(); }
+  if (cur === 0 && !P.biz.venue) { toast('Add your venue name to start'); return; }
+  go(cur + 1); if (CHEERS[cur] && !(P.meta.cheer || []).includes(cur)) { P.meta.cheer = (P.meta.cheer || []).concat(cur); store(); toast(CHEERS[cur]); }
+});
 function refresh() {
-  $('#tVenue').textContent = (P.biz.venue || 'Your venue') + ' setup';
-  renderPreview(); renderLaw(); renderFlow(); renderRules(); renderFu(); renderSite();
-  if (cur === steps.length - 1) renderSum();
+  $('#tVenue').textContent = P.biz.venue ? P.biz.venue + ' setup' : 'Your setup';
+  $('#mark').textContent = (P.biz.venue || 'R').trim().slice(0, 1).toUpperCase() || 'R';
+  renderPreview(); renderSlots(); renderSite();
 }
-
-/* ---------- start ---------- */
-function start() { bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderLooks(); refresh(); go(P.meta.step || 0); $('#saved span').textContent = LIVE ? 'Saved on this device' : 'Saved'; }
-var BAD = '';
+function start() {
+  banner(); bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
+  $$('input[name="look.photoMode"]').forEach(function (r) { r.addEventListener('change', renderThumbs); });
+  go(P.meta.step || 0);
+}
 if (LIVE) {
-  var fresh = !localStorage.getItem(STORE);
-  $('#saved span').textContent = 'Loading';
-  var ld = document.createElement('div'); ld.id = 'loading'; ld.className = 'card'; ld.style.cssText = 'text-align:center;padding:40px 18px';
-  ld.innerHTML = '<div style="width:34px;height:34px;border:4px solid var(--gl);border-top-color:var(--g);border-radius:50%;margin:0 auto 14px;animation:spin 1s linear infinite"></div><b>Loading your setup...</b>';
-  $('#mode').after(ld); $('.nav').style.visibility = 'hidden';
+  $('#steps').style.display = 'none'; $('.nav').style.visibility = 'hidden';
+  var ld = document.createElement('div'); ld.className = 'loading'; ld.innerHTML = '<div class="spin"></div>Loading your setup...'; $('#steps').parentNode.insertBefore(ld, $('#steps'));
   fetch(ENG + '?api=prefs&k=' + encodeURIComponent(KEY)).then(function (r) { return r.json(); })
-    .then(function (r) {
-      if (!r.ok) { BAD = 'key'; return; }
-      if (fresh && r.prefs) { P = merge(P, r.prefs); if (r.sent) P.meta.sent = r.sent; }
-    })
+    .then(function (r) { if (!r.ok) { BAD = 'key'; return; } if (FRESH && r.prefs) { P = merge(P, r.prefs); P.meta = { step: 0, sent: r.sent || '' }; } })
     .catch(function () { BAD = 'net'; })
-    .then(function () {
-      if (BAD === 'key') { $('#mode').className = 'demo'; $('#mode').style.background = 'var(--bl)'; $('#mode').innerHTML = '<span>⚠️</span><span><b>This setup link isn\'t valid anymore.</b> You can look around, but nothing can be sent. Ask us for a fresh link.</span>'; }
-      else if (BAD === 'net') { $('#mode').innerHTML = '<span>📶</span><span><b>Can\'t reach your assistant right now.</b> Your answers still save on this device. Reload in a minute before you send.</span>'; }
-      ld.remove(); $('.nav').style.visibility = ''; start();
-    });
+    .then(function () { ld.remove(); $('#steps').style.display = ''; $('.nav').style.visibility = ''; start(); });
 } else start();
 })();
 </script>
