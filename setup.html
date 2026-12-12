@@ -33,7 +33,7 @@ button{font:inherit;color:inherit}
 .demo{background:var(--aul);border:1px solid light-dark(#efd9a6,#5a4b20);border-radius:14px;padding:11px 14px;font-size:14px;margin:0 0 18px;display:flex;gap:10px;align-items:flex-start}
 .demo.live{background:var(--gl);border-color:var(--ln)}
 .step{display:none;animation:in .25s ease}.step.on{display:block}
-@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .head{margin:0 0 18px}.head .k{font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--au)}
 .head h1{font-size:clamp(30px,6vw,40px);margin:4px 0 6px}.head p{margin:0;color:var(--mut);max-width:640px}
 .grid{display:grid;gap:18px}
@@ -720,6 +720,9 @@ var BAD = '';
 if (LIVE) {
   var fresh = !localStorage.getItem(STORE);
   $('#saved span').textContent = 'Loading';
+  var ld = document.createElement('div'); ld.id = 'loading'; ld.className = 'card'; ld.style.cssText = 'text-align:center;padding:40px 18px';
+  ld.innerHTML = '<div style="width:34px;height:34px;border:4px solid var(--gl);border-top-color:var(--g);border-radius:50%;margin:0 auto 14px;animation:spin 1s linear infinite"></div><b>Loading your setup...</b>';
+  $('#mode').after(ld); $('.nav').style.visibility = 'hidden';
   fetch(ENG + '?api=prefs&k=' + encodeURIComponent(KEY)).then(function (r) { return r.json(); })
     .then(function (r) {
       if (!r.ok) { BAD = 'key'; return; }
@@ -729,7 +732,7 @@ if (LIVE) {
     .then(function () {
       if (BAD === 'key') { $('#mode').className = 'demo'; $('#mode').style.background = 'var(--bl)'; $('#mode').innerHTML = '<span>⚠️</span><span><b>This setup link isn\'t valid anymore.</b> You can look around, but nothing can be sent. Ask us for a fresh link.</span>'; }
       else if (BAD === 'net') { $('#mode').innerHTML = '<span>📶</span><span><b>Can\'t reach your assistant right now.</b> Your answers still save on this device. Reload in a minute before you send.</span>'; }
-      start();
+      ld.remove(); $('.nav').style.visibility = ''; start();
     });
 } else start();
 })();
