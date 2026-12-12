@@ -38,7 +38,7 @@ input,select,textarea,button{font-size:16px}
 .q>label,.q>.l{display:block;font-weight:700;font-size:15.5px;margin:0 0 8px}
 .q small{font-weight:500;color:var(--mut)}
 .q .sub{font-size:14px;color:var(--mut);margin:-4px 0 10px}
-input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{display:block;width:100%;padding:13px 14px;font:16px var(--sans);border:1.5px solid var(--ln);border-radius:12px;background:#fff;color:var(--ink);min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .15s}
+input[type=text],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=date],select,textarea{display:block;width:100%;padding:13px 14px;font:16px var(--sans);border:1.5px solid var(--ln);border-radius:12px;background:#fff;color:var(--ink);min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .15s}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2368716c' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
 textarea{min-height:120px;resize:vertical;line-height:1.45}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--gl)}
@@ -50,6 +50,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
 .opt b{font-size:15.5px}.opt span.d{display:block;font-size:14px;color:var(--mut);margin-top:2px}
 .opt .tag{display:inline-block;font-size:12px;font-weight:700;background:var(--aul);color:#8a6512;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:1px}
 .opt:has(input:checked){border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
+.opt .dot.sq{border-radius:7px}
 .opt:has(input:checked) .dot{border-color:var(--g);background:var(--g);box-shadow:inset 0 0 0 4px var(--gl)}
 .opt:has(input:focus-visible){outline:2px solid var(--g);outline-offset:2px}
 .sw{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--ln)}
@@ -282,13 +283,22 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
 
 <section class="step" data-min="1" data-help="tours">
  <div class="grid pv2"><div class="main">
-  <h1>When do you give tours?</h1><p class="lead">Replies only offer these times, and skip anything already on your calendar.</p>
+  <h1>How do couples book with you?</h1><p class="lead">Pick all that fit. Replies follow the way you already work.</p>
   <div class="helpslot"></div>
   <div class="helpable">
-   <div class="q"><span class="l">Weekly tour times</span><div id="days"></div></div>
+   <div class="opts" id="bstyle">
+    <label class="opt"><input type="checkbox" data-bs="request"><span class="dot sq"></span><span><b>They ask, we find a time</b><span class="d">Tours by request. Replies offer times from your open hours, and you approve each tour with one tap.</span></span></label>
+    <label class="opt"><input type="checkbox" data-bs="slots"><span class="dot sq"></span><span><b>Set tour times</b><span class="d">A weekly schedule or open houses. Replies offer the next 3 open times and book them right away.</span></span></label>
+    <label class="opt"><input type="checkbox" data-bs="online"><span class="dot sq"></span><span><b>They book online</b><span class="d">A date hold or booking page on your site. Replies answer questions, then send your link.</span></span></label>
+   </div>
+   <div class="q bs-x" data-for="slots" style="margin-top:18px"><label for="f-sched">Already use a scheduling link? <span class="sub">(optional)</span></label><input id="f-sched" type="text" inputmode="url" data-k="tours.schedLink" placeholder="calendly.com/your-venue/tour"><p class="sub" style="margin:6px 0 0">Calendly, Acuity, HoneyBook and so on. If you add one, replies send your link instead of our times.</p></div>
+   <div class="q bs-x" data-for="online" style="margin-top:18px"><label for="f-book">Your booking page</label><input id="f-book" type="text" inputmode="url" data-k="tours.bookLink" placeholder="yourvenue.com/book"><p class="sub" style="margin:6px 0 0">Follow-ups go to couples who started but didn't finish.</p></div>
+   <div id="tourBox">
+   <div class="q" style="margin-top:22px"><span class="l" id="daysLab">Weekly tour times</span><div id="days"></div></div>
    <div class="two">
     <div class="q"><label for="f-len">Tour length</label><select id="f-len" data-k="tours.len" data-num><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></div>
     <div class="q"><label for="f-notice">Book at least</label><select id="f-notice" data-k="tours.notice" data-num><option value="12">12 hours ahead</option><option value="24">1 day ahead</option><option value="48">2 days ahead</option><option value="72">3 days ahead</option><option value="168">1 week ahead</option></select></div>
+   </div>
    </div>
   </div>
  </div><aside class="helpable"><p class="pvlab">Next times couples will see</p><div class="pvc" style="padding:6px 14px" id="slotPv"></div></aside></div>
@@ -424,7 +434,7 @@ var DEF = {
   conn: {}, help: {},
   ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm', long: false, emoji: false, avoid: '' },
   ap: { msgs: 'first', week1: true, tours: 'auto' },
-  tours: { slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
+  tours: { bookStyle: ['slots'], schedLink: '', bookLink: '', slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
   ev: { minWeeks: 1, maxMonths: 24, days: [0, 1, 2, 3, 4, 5, 6], blocked: [], minGuests: '', maxGuests: '' },
   info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. A 30% deposit holds the date. Rain plan: the covered willow pavilion. Any licensed caterer. Music until 10:30 PM.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '' },
   fu: { plan: 'standard', quiet: true },
@@ -717,7 +727,7 @@ function renderReview() {
     ['Connections', 1, cn],
     ['Your assistant', 2, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
     ['Approvals', 4, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
-    ['Tours and dates', 5, [['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
+    ['Tours and dates', 5, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
     ['What it knows', 7, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
     ['Follow-ups and alerts', 9, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
     ['Your look', 10, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
@@ -758,6 +768,28 @@ function confetti() {
   var t = 0; (function f() { x.clearRect(0, 0, W, H); ps.forEach(function (p) { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); }); if (++t < 140) requestAnimationFrame(f); else x.clearRect(0, 0, W, H); })();
 }
 
+/* how couples book */
+function bookTxt() { var b = bs(), n = { request: 'By request (you approve)', slots: P.tours.schedLink ? 'Their scheduling link' : 'Set tour times', online: 'Online booking page' }; return b.length ? b.map(function (x) { return n[x]; }).join(', ') + (b.indexOf('online') >= 0 && !P.tours.bookLink ? ' <span class="miss">(link missing)</span>' : '') : '<span class="miss">Not picked</span>'; }
+function bs() { return Array.isArray(P.tours.bookStyle) ? P.tours.bookStyle : []; }
+function renderBook() {
+  var b = bs();
+  $$('input[name="ap.tours"]').forEach(function (r) { r.checked = r.value === P.ap.tours; });
+  $$('#bstyle [data-bs]').forEach(function (c) { c.checked = b.indexOf(c.dataset.bs) >= 0; });
+  $$('.bs-x').forEach(function (x) { x.style.display = b.indexOf(x.dataset.for) >= 0 ? 'block' : 'none'; });
+  var useTimes = b.indexOf('request') >= 0 || (b.indexOf('slots') >= 0 && !P.tours.schedLink);
+  $('#tourBox').style.display = useTimes ? 'block' : 'none';
+  $('#daysLab').textContent = b.indexOf('slots') >= 0 && !P.tours.schedLink ? 'Weekly tour times' : 'Open hours for tours';
+  var pv = $('#slotPv'); if (pv && pv.closest('aside')) pv.closest('aside').style.visibility = useTimes ? 'visible' : 'hidden';
+}
+$('#bstyle').addEventListener('change', function (e) {
+  var c = e.target.closest('[data-bs]'); if (!c) return;
+  var b = bs().filter(function (x) { return x !== c.dataset.bs; }); if (c.checked) b.push(c.dataset.bs);
+  P.tours.bookStyle = ['request', 'slots', 'online'].filter(function (x) { return b.indexOf(x) >= 0; });
+  if (c.dataset.bs === 'request' && c.checked) P.ap.tours = 'owner';
+  save(); renderBook();
+});
+$('#f-sched').addEventListener('input', renderBook);
+
 /* steps */
 var steps = $$('.step'), cur = 0, N = steps.length;
 function minsLeft(i) { return steps.slice(i).reduce(function (s, st) { return s + Number(st.dataset.min || 0); }, 0); }
@@ -783,7 +815,7 @@ $('#next').addEventListener('click', function () {
 function refresh() {
   $('#tVenue').textContent = P.biz.venue ? P.biz.venue + ' setup' : 'Your setup';
   $('#mark').textContent = (P.biz.venue || 'R').trim().slice(0, 1).toUpperCase() || 'R';
-  renderPreview(); renderSlots(); renderSite();
+  renderPreview(); renderSlots(); renderSite(); renderBook();
 }
 function start() {
   banner(); bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
