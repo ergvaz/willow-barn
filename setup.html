@@ -188,6 +188,8 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
 @media(min-width:620px){.modal{align-items:center}.modal .box{border-radius:22px}}
 .modal h2{font-size:24px;font-weight:800;margin:0 0 8px}
 .modal ul{padding-left:20px;margin:8px 0}
+.wst{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.wst .st{margin-left:0;white-space:normal;font-size:14.5px;font-weight:700;color:var(--gd);background:var(--gl);border-radius:999px;padding:6px 12px}
 .mnote{background:var(--soft);border-radius:12px;padding:12px;font-size:14.5px;margin:10px 0}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:100px;transform:translate(-50%,12px);background:var(--ink);color:#fff;border-radius:14px;padding:11px 16px;font-size:15px;opacity:0;transition:.25s;z-index:45;max-width:92vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -224,6 +226,31 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
   <h1>Connect your tools</h1><p class="lead">One click each, on each company's own sign-in. We never see a password. Not sure about one? Tap "Help me on the call."</p>
   <div class="cprog" id="cprog"></div>
   <div id="conns"></div>
+ </div>
+</section>
+
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>Your website</h1><p class="lead">Couples find you here, so this is where the "Check your date" form goes.</p>
+  <div class="q"><span class="l">Do you have a website now?</span>
+   <div class="opts c2">
+    <label class="opt"><input type="radio" name="web.has" value="yes"><span class="dot"></span><span><b>Yes, I have one</b></span></label>
+    <label class="opt"><input type="radio" name="web.has" value="no"><span class="dot"></span><span><b>No, not yet</b><span class="d">We can build you one.</span></span></label>
+   </div></div>
+  <div id="w-yes" style="display:none">
+   <div class="q"><label for="f-wurl">Your website address</label><input id="f-wurl" type="text" data-k="biz.website" inputmode="url" autocomplete="url" placeholder="yourvenue.com"></div>
+   <div class="q"><span class="l">Want us to build you a new one?</span>
+    <div class="opts c2">
+     <label class="opt"><input type="radio" name="web.newSite" value="no"><span class="dot"></span><span><b>No, keep my site</b><span class="d">We add the form to the site you have.</span></span></label>
+     <label class="opt"><input type="radio" name="web.newSite" value="yes"><span class="dot"></span><span><b>Yes, build me a new one</b><span class="d">Your current site stays up until you approve the new one.</span></span></label>
+    </div></div>
+  </div>
+  <p class="note" id="w-new" style="display:none;color:var(--gd);background:var(--gl)">✨ <b>We'll build your new site.</b> It uses the style and photos you pick in a few steps, and we send you a preview before anything goes live. We'll go over your domain on the call.</p>
+  <div id="w-keep" style="display:none">
+   <div class="q"><span class="l">What is it built on?</span><div class="chips" id="wplat"></div></div>
+   <div class="mnote" id="wHow" style="display:none"></div>
+   <div class="wst" id="wst"></div>
+  </div>
  </div>
 </section>
 
@@ -394,7 +421,6 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
   <h1>Last few details</h1><p class="lead">For your emails and your text number.</p>
   <div class="two">
    <div class="q"><label for="f-phone">Venue phone</label><input id="f-phone" type="tel" data-k="biz.phone"></div>
-   <div class="q"><label for="f-site">Website</label><input id="f-site" type="text" data-k="biz.website" inputmode="url" placeholder="yourvenue.com"></div>
    <div class="q"><label for="f-addr">Street address</label><input id="f-addr" type="text" data-k="biz.address" autocomplete="street-address"></div>
    <div class="q"><label for="state">State</label><select id="state" data-k="biz.state"></select></div>
    <div class="q"><label for="f-legal">Legal business name <small>(optional)</small></label><input id="f-legal" type="text" data-k="biz.legal"></div>
@@ -431,7 +457,7 @@ var V = window.VENUE || {};
 
 var DEF = {
   biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: V.phone || '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN', legal: '', ein: '' },
-  conn: {}, help: {},
+  conn: {}, help: {}, web: { has: 'yes', newSite: 'no' },
   ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm', long: false, emoji: false, avoid: '' },
   ap: { msgs: 'first', week1: true, tours: 'auto' },
   tours: { bookStyle: ['slots'], schedLink: '', bookLink: '', slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
@@ -445,7 +471,7 @@ var DEF = {
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
 var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
 var FRESH = !localStorage.getItem(STORE);
-if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.ai.name = ''; P.info.facts = ''; }
+if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.ai.name = ''; P.info.facts = ''; }
 P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
 if (P.look.logo && (P.look.logo.up || P.look.logo.id === 'tmp')) P.look.logo = null;
 function get(k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, P); }
@@ -500,7 +526,6 @@ document.addEventListener('click', function (e) { var b = e.target.closest('[dat
 /* connect */
 var CONN = [
   { k: 'google', n: 'Google Calendar and Gmail', by: 'Google', c: '#4285f4', i: 'G', d: 'Tours land on your calendar and replies go out from your own email.', can: ['See when you\'re busy and add tours', 'Send replies from your address, and read replies only in those threads'], how: 'oauth' },
-  { k: 'site', n: 'Your website', by: 'Squarespace, Wix, WordPress and more', c: '#2f5d46', i: 'W', d: 'We add the "Check your date" form, or connect the form you already have.', how: 'site' },
   { k: 'inbox', n: 'Listing sites', by: 'The Knot, WeddingWire, Zola', c: '#d9a441', i: 'L', d: 'Leads from listing sites get the same instant reply.', how: 'forward' },
   { k: 'gbp', n: 'Google reviews', by: 'Google', c: '#34a853', i: '★', d: 'The thank-you after each event links to your review page.', can: ['Read your review link and rating'], how: 'oauth' },
   { k: 'crm', n: 'Booking software', by: 'HoneyBook, Tripleseat and more', c: '#7a4cc2', i: 'H', d: 'Keep it. New inquiries still land there, with our reply already sent.', how: 'crm', opt: true },
@@ -717,6 +742,13 @@ $('#logoBox').addEventListener('change', function (e) {
 });
 
 /* review */
+function webRows() {
+  var m = webMode(), st = P.conn.site, call = '<span class="callp">📞 On the call</span>';
+  if (!m) return [['Website', '<span class="miss">Not answered</span>']];
+  if (m === 'new') return [['Website', P.web.has === 'yes' ? esc(P.biz.website || 'Yes') : 'None yet'], ['Plan', '✨ We build you a new one']];
+  return [['Website', P.biz.website ? esc(P.biz.website) : '<span class="miss">Address missing</span>'], ['Built on', P.conn.siteHow ? esc(PLAT[P.conn.siteHow][0]) : '<span class="miss">Not picked</span>'],
+    ['Access for us', st === 'invite' ? 'We email you the steps' : st === 'done' ? '✓ Invite sent' : st === 'call' ? call : st === 'skip' ? 'Skipped' : '<span class="miss">To do</span>']];
+}
 function renderReview() {
   var call = '<span class="callp">📞 On the call</span>', miss = function (v) { return v ? esc(v) : '<span class="miss">Missing</span>'; };
   var cn = CONN.map(function (x) { var s = cs(x.k); return [x.n, s === 'done' ? '✓ Connected' : s === 'call' ? call : s === 'skip' ? 'Skipped' : x.opt ? 'Optional' : '<span class="miss">To do</span>']; });
@@ -725,12 +757,13 @@ function renderReview() {
   var S = [
     ['Your business', 0, [['Venue', miss(P.biz.venue)], ['Owner', miss(P.biz.owner)], ['Alerts to', EMAIL.test(P.biz.email || '') ? esc(P.biz.email) : '<span class="miss">Add a working email</span>']]],
     ['Connections', 1, cn],
-    ['Your assistant', 2, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
-    ['Approvals', 4, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
-    ['Tours and dates', 5, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
-    ['What it knows', 7, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
-    ['Follow-ups and alerts', 9, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
-    ['Your look', 10, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
+    ['Website', 2, webRows()],
+    ['Your assistant', 3, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
+    ['Approvals', 5, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
+    ['Tours and dates', 6, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
+    ['What it knows', 8, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
+    ['Follow-ups and alerts', 10, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
+    ['Your look', 11, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
   ];
   var need = [!P.biz.venue && 'venue name', !EMAIL.test(P.biz.email || '') && 'alert email', !P.ai.name && 'reply name'].filter(Boolean);
   var calls = CONN.filter(function (x) { return cs(x.k) === 'call'; }).length + Object.keys(P.help).filter(function (k) { return P.help[k]; }).length;
@@ -790,6 +823,30 @@ $('#bstyle').addEventListener('change', function (e) {
 });
 $('#f-sched').addEventListener('input', renderBook);
 
+/* website */
+var PLAT = { squarespace: ['Squarespace', 'In Squarespace: Settings, then Permissions, then Invite contributor, with the role Website Editor.'], wix: ['Wix', 'In Wix: Settings, then Roles and permissions, then Invite people, with the role Website Manager.'], wordpress: ['WordPress', 'In WordPress: Users, then Add New, with the role Editor.'], godaddy: ['GoDaddy', 'In GoDaddy: Account settings, then Delegate access, with the access level Products and domains.'], showit: ['Showit', 'This one is easiest on a quick call together.'], other: ['Something else', 'No problem. Tell us on the call and we\'ll walk through it together.'], unsure: ['Not sure', 'No problem. We\'ll look it up from your address and tell you.'] };
+function webMode() { var w = P.web || {}; if (w.has === 'no' || (w.has === 'yes' && w.newSite === 'yes')) return 'new'; if (w.has === 'yes' && w.newSite === 'no') return 'keep'; return ''; }
+function renderWeb() {
+  var w = P.web || {}, m = webMode(), st = P.conn.site || '', h = P.conn.siteHow || '';
+  $$('input[name="web.has"]').forEach(function (r) { r.checked = r.value === w.has; });
+  $$('input[name="web.newSite"]').forEach(function (r) { r.checked = r.value === w.newSite; });
+  $('#w-yes').style.display = w.has === 'yes' ? 'block' : 'none';
+  $('#w-new').style.display = m === 'new' ? 'block' : 'none';
+  $('#w-keep').style.display = m === 'keep' ? 'block' : 'none';
+  $('#wplat').innerHTML = Object.keys(PLAT).map(function (k) { return '<button type="button" class="chip' + (h === k ? ' on' : '') + '" data-wp="' + k + '">' + PLAT[k][0] + '</button>'; }).join('');
+  var how = $('#wHow'); how.style.display = h ? 'block' : 'none';
+  how.innerHTML = h ? esc(PLAT[h][1]) + (/^(squarespace|wix|wordpress|godaddy)$/.test(h) ? ' <b>We email you the address to invite</b>, so you can do it whenever you like.' : '') : '';
+  var lab = st === 'invite' ? '✓ We\'ll email you the invite steps' : st === 'call' ? '📞 On your call list' : st === 'skip' ? 'Skipped for now' : st === 'done' ? '✓ Invite sent' : '';
+  $('#wst').innerHTML = lab ? '<span class="st">' + lab + '</span><button type="button" class="btn ghost sm" data-wst="">Change</button>'
+    : (/^(squarespace|wix|wordpress|godaddy)$/.test(h) ? '<button type="button" class="btn sm" data-wst="invite">Email me the steps</button>' : '') + '<button type="button" class="btn line sm" data-wst="call">Help me on the call</button><button type="button" class="btn ghost sm" data-wst="skip">Skip for now</button>';
+}
+function syncWeb() { var m = webMode(); if (m === 'new') P.conn.site = 'new'; else if (P.conn.site === 'new') P.conn.site = ''; }
+$$('input[name="web.has"],input[name="web.newSite"]').forEach(function (r) { r.addEventListener('change', function () { if (!r.checked) return; P.web = P.web || {}; P.web[r.name.split('.')[1]] = r.value; syncWeb(); save(); renderWeb(); }); });
+$('#w-keep').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-wp]'); if (b) { P.conn.siteHow = b.dataset.wp; save(); renderWeb(); return; }
+  var x = e.target.closest('[data-wst]'); if (x) { P.conn.site = x.dataset.wst; save(); renderWeb(); if (x.dataset.wst === 'call') toast('Added to your call list'); }
+});
+
 /* steps */
 var steps = $$('.step'), cur = 0, N = steps.length;
 function minsLeft(i) { return steps.slice(i).reduce(function (s, st) { return s + Number(st.dataset.min || 0); }, 0); }
@@ -805,7 +862,7 @@ function go(i) {
   if (cur === N - 1) renderReview();
   window.scrollTo(0, 0);
 }
-var CHEERS = { 2: '🎉 Connections done', 7: '🙌 Halfway there', 11: '✨ Almost done' };
+var CHEERS = { 2: '🎉 Connections done', 8: '🙌 Halfway there', 12: '✨ Almost done' };
 $('#back').addEventListener('click', function () { go(cur - 1); });
 $('#next').addEventListener('click', function () {
   if (cur === N - 1) { if (P.meta.sent) return toast('All set. You can close this page.'); return send(); }
@@ -815,7 +872,7 @@ $('#next').addEventListener('click', function () {
 function refresh() {
   $('#tVenue').textContent = P.biz.venue ? P.biz.venue + ' setup' : 'Your setup';
   $('#mark').textContent = (P.biz.venue || 'R').trim().slice(0, 1).toUpperCase() || 'R';
-  renderPreview(); renderSlots(); renderSite(); renderBook();
+  renderPreview(); renderSlots(); renderSite(); renderBook(); renderWeb();
 }
 function start() {
   banner(); bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();

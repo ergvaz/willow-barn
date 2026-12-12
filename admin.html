@@ -76,7 +76,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 1800); }
 var FONTS = { cormorant: ["'Cormorant Garamond',serif", 'Cormorant', 600], playfair: ["'Playfair Display',serif", 'Playfair', 600], playfairi: ["'Playfair Display',serif;font-style:italic", 'Playfair Italic', 500], bodoni: ["'Bodoni Moda',serif", 'Bodoni', 600], dmserif: ["'DM Serif Display',serif", 'DM Serif', 400], lora: ["'Lora',serif", 'Lora', 600], baskerville: ["'Libre Baskerville',serif", 'Baskerville', 700], italiana: ["'Italiana',serif", 'Italiana', 400], vibes: ["'Great Vibes',cursive", 'Great Vibes', 400], montserrat: ["'Montserrat',sans-serif", 'Montserrat', 600], josefin: ["'Josefin Sans',sans-serif", 'Josefin Sans', 600], raleway: ["'Raleway',sans-serif", 'Raleway', 600], poppins: ["'Poppins',sans-serif", 'Poppins', 600] };
 var LOOKS = { barn: 'Rustic barn', garden: 'Garden romance', modern: 'Modern minimal', estate: 'Classic estate', boho: 'Boho desert', coastal: 'Coastal', vineyard: 'Vineyard', loft: 'Industrial loft', blush: 'Blush and ivory', lodge: 'Mountain lodge', custom: 'Custom', free: 'You design it (creative freedom)' };
-var CONN = { google: 'Google Calendar and Gmail', site: 'Website', inbox: 'Listing sites (Knot, WeddingWire, Zola)', gbp: 'Google reviews', crm: 'Booking software', ig: 'Instagram messages' };
+var CONN = { google: 'Google Calendar and Gmail', inbox: 'Listing sites (Knot, WeddingWire, Zola)', gbp: 'Google reviews', crm: 'Booking software', ig: 'Instagram messages' };
 var OPT = { crm: 1, ig: 1 };
 var HELP = { tours: 'Tour times', dates: 'Booking rules and blocked dates', facts: 'Prices and fact sheet', photos: 'Photos and logo' };
 var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -87,6 +87,9 @@ function v(x) { return x === '' || x == null ? MISS : esc(x); }
 
 function callItems(p) {
   var out = [], cn = p.conn || {}, h = p.help || {};
+  if (cn.site === 'call') out.push('Get website access' + (cn.siteHow ? ' (' + cn.siteHow + ')' : ''));
+  if (cn.site === 'invite') out.push('Email them the address to invite on ' + (cn.siteHow || 'their site builder'));
+  if (cn.site === 'new') out.push('New website: talk domain and send the website add-on link');
   Object.keys(CONN).forEach(function (k) { if (cn[k] === 'call') out.push('Connect ' + CONN[k] + (k === 'site' && cn.siteHow ? ' (' + cn.siteHow + ')' : '') + (k === 'crm' && cn.crmName ? ' (' + cn.crmName + ')' : '')); });
   Object.keys(HELP).forEach(function (k) { if (h[k]) out.push(HELP[k]); });
   return out;
@@ -104,8 +107,10 @@ function detail(s) {
   h += '<div class="callbox"><h2>' + (calls.length ? '📞 Do these on the setup call (' + calls.length + ')' : '✓ Nothing flagged for the call') + '</h2>' + (calls.length ? '<ul>' + calls.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') +
     (sk.length ? '<p style="margin:10px 0 0;font-size:14.5px;color:#6d5416">Still open: ' + esc(sk.join(', ')) + '</p>' : '') + '</div>';
   h += '<div class="cards">';
-  h += card('Contact', [['Owner', v(b.owner)], ['Email', b.email ? '<a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a>' : MISS], ['Cell', v(b.cell)], ['Venue phone', v(b.phone)], ['Website', v(b.website)], ['Address', v([b.address, b.state].filter(Boolean).join(', '))], ['Legal name', esc(b.legal || '—')], ['EIN', esc(b.ein || '—')]]);
+  h += card('Contact', [['Owner', v(b.owner)], ['Email', b.email ? '<a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a>' : MISS], ['Cell', v(b.cell)], ['Venue phone', v(b.phone)], ['Address', v([b.address, b.state].filter(Boolean).join(', '))], ['Legal name', esc(b.legal || '—')], ['EIN', esc(b.ein || '—')]]);
   h += card('Connections', Object.keys(CONN).map(function (k) { var x = cn[k]; return [CONN[k], x === 'done' ? '<span class="ok">✓ Connected</span>' : x === 'call' ? C : x === 'skip' ? 'Skipped' : OPT[k] ? 'Optional, not set' : MISS]; }).concat(cn.siteHow ? [['Site is on', esc(cn.siteHow)]] : []).concat(cn.crmName ? [['Software', esc(cn.crmName)]] : []));
+  var w = p.web || {}, wm = cn.site === 'new' ? 'Build them a new one' : cn.site === 'invite' ? 'Keep theirs, email invite steps' : cn.site === 'done' ? 'Keep theirs, invite sent' : cn.site === 'call' ? C : cn.site === 'skip' ? 'Keep theirs, skipped' : (w.has ? 'Keep theirs' : MISS);
+  h += card('Website', [['Has one', w.has === 'yes' ? 'Yes' : w.has === 'no' ? 'No' : MISS], ['Address', b.website ? '<a href="' + esc(/^https?:/.test(b.website) ? b.website : 'https://' + b.website) + '" target="_blank" rel="noopener">' + esc(b.website) + '</a>' : '—'], ['Plan', wm], ['Built on', esc(cn.siteHow || '—')]]);
   h += card('Assistant', [['Name', v(ai.name)], ['Sign-off', esc(ai.signoff || '—')], ['Speaks as', ai.persona === 'assistant' ? 'Virtual assistant' : 'Writes as the person'], ['If asked', 'Always says it\'s AI'], ['AI note in emails', ai.footer ? 'Yes' : 'No'], ['Tone', esc(ai.tone || '—') + (ai.long ? ', longer' : ', short') + (ai.emoji ? ', emoji ok' : '')], ['Never say', esc(ai.avoid || '—')]]);
   h += card('Approvals', [['Messages', { all: 'Owner OKs every message', first: 'Owner OKs first reply only', none: 'Sends on its own' }[ap.msgs] || esc(ap.msgs)], ['First week', ap.week1 ? 'Owner OKs everything' : 'Same as above'], ['Tours', ap.tours === 'owner' ? 'Owner approves each tour' : 'Books on its own'], ['Dates and prices', 'Always the owner']]);
   var slots = (t.slots || []).slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return DAYS[x[0]] + ' ' + hr(x[1]); }).join(', ');
@@ -142,7 +147,7 @@ document.addEventListener('click', function (e) {
 
 function sample() {
   var p = null; try { p = JSON.parse(localStorage.getItem('rv-setup-v2') || 'null'); } catch (e) {}
-  if (!p || !p.biz) p = { biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN' }, conn: { google: 'done', site: 'call', siteHow: 'squarespace', inbox: 'skip' }, help: { tours: false, dates: true, facts: false, photos: false },
+  if (!p || !p.biz) p = { biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN' }, conn: { google: 'done', site: 'call', siteHow: 'squarespace', inbox: 'skip' }, web: { has: 'yes', newSite: 'no' }, help: { tours: false, dates: true, facts: false, photos: false },
     ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm' }, ap: { msgs: 'first', week1: true, tours: 'auto' }, tours: { slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 }, ev: { minWeeks: 1, maxMonths: 24, days: [0, 1, 2, 3, 4, 5, 6], blocked: [] },
     info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season.', never: ['Discounts', 'Contract changes'] }, fu: { plan: 'standard' }, al: { hot: true, reply: true, tour: true, summary: 7 },
     look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [{ name: 'Barn', thumb: 'hero.webp', url: 'hero.webp' }] } };
