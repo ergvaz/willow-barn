@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check your date | Willow Barn</title><link rel="stylesheet" href="style.css"><script src="config.js"></script></head><body>
+<div class="top"><h1>Willow Barn</h1><p>A restored 1890s barn on 40 acres of willow and meadow</p></div>
+<div class="card"><h2>Check your date</h2><p class="sub">You'll get a personal reply in under a minute.</p>
+<form id="f">
+<label>Your name<input name="name" required autocomplete="name"></label>
+<label>Partner's name<input name="partner"></label>
+<label>Email<input name="email" type="email" required autocomplete="email"></label>
+<label>Phone<input name="phone" type="tel" autocomplete="tel"></label>
+<label>Date you have in mind (leave blank if flexible)<input name="date" type="date"></label>
+<label>About how many guests?<input name="guests" type="number" inputmode="numeric"></label>
+<label>Budget (for example $5k to $8k)<input name="budget"></label>
+<label>Anything else?<textarea name="message" rows="3"></textarea></label>
+<button id="b">Check my date</button></form><p id="m"></p></div>
+<script>
+document.getElementById('f').onsubmit = async function (e) {
+  e.preventDefault();
+  var d = {}; new FormData(this).forEach(function (v, k) { d[k] = v; });
+  var m = document.getElementById('m'), b = document.getElementById('b');
+  b.disabled = true; b.textContent = 'Checking...'; m.textContent = '';
+  try {
+    var r = await fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) }).then(function (x) { return x.json(); });
+    if (!r.ok) throw new Error(r.error || 'failed');
+    document.getElementById('f').style.display = 'none';
+    document.querySelector('.sub').style.display = 'none';
+    document.querySelector('h2').textContent = 'Check your inbox';
+    m.innerHTML = 'Your reply from Hannah is on its way. It has prices, your date, and tour times you can book with one tap.';
+  } catch (err) {
+    m.textContent = (err && err.message && err.message !== 'failed' && !/fetch|JSON/i.test(err.message)) ? err.message : 'Something went wrong. Please try again.';
+    b.disabled = false; b.textContent = 'Check my date';
+  }
+};
+</script></body></html>

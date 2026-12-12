@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your tour | Willow Barn</title><link rel="stylesheet" href="style.css"><script src="config.js"></script></head><body>
+<div class="top"><h1>Willow Barn</h1><p>A restored 1890s barn on 40 acres of willow and meadow</p></div>
+<div class="card center" id="c"><div class="spin"></div><h2>Booking your tour...</h2><p class="msg">This takes a few seconds.</p></div>
+<script>
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var OK = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2f5d46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var BAD = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#b5532a" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg>';
+function show(r) {
+  var t = r.tour, h = '<div class="icon' + (r.ok ? '' : ' bad') + '">' + (r.ok ? OK : BAD) + '</div><h2>' + esc(r.title) + '</h2><p class="msg">' + esc(r.msg) + '</p>';
+  if (t) h += '<div class="box"><div class="lbl">Your tour</div><div class="when">' + esc(t.when) + '</div><div class="row">' + esc(t.length) + '</div><div class="row">' + esc(t.address) + '</div><div class="row">' + esc(t.note) + '</div></div>' +
+    '<a class="btn" target="_blank" rel="noopener" href="' + esc(t.calendar) + '">Add to my calendar</a><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(t.map) + '">Get directions</a>';
+  h += '<div class="foot">Questions? Call ' + esc(VENUE.phone) + ' or reply to our email.</div>';
+  document.getElementById('c').innerHTML = h;
+  document.title = r.title + ' | ' + VENUE.name;
+}
+(async function () {
+  var q = new URLSearchParams(location.search);
+  if (!q.get('lead')) return show({ ok: false, title: 'That link doesn\'t look right', msg: 'Reply to our email and we\'ll sort it out.' });
+  try {
+    var u = ENGINE + '?api=book&lead=' + encodeURIComponent(q.get('lead')) + '&slot=' + encodeURIComponent(q.get('slot')) + '&t=' + encodeURIComponent(q.get('t'));
+    show(await fetch(u).then(function (x) { return x.json(); }));
+  } catch (e) { show({ ok: false, title: 'We couldn\'t reach our calendar', msg: 'Please try the button again in a minute, or reply to our email.' }); }
+})();
+</script></body></html>
