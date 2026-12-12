@@ -78,6 +78,8 @@ const props = () => PropertiesService.getScriptProperties();
 const FU_PLANS = { standard: [1, 3, 6, 10], light: [2, 7], off: [] };
 let PREFS = null;
 function setupKey() { return sign('setup-v1'); }
+function adminKey() { return sign('admin-v1'); }
+function adminLink() { Logger.log('Your submissions page (keep private): ' + (SETTINGS.SITE_URL || '').replace(/\/?$/, '/') + 'admin.html#k=' + adminKey()); }
 function setupLink() { Logger.log('Venue setup link (keep private): ' + (SETTINGS.SITE_URL || '').replace(/\/?$/, '/') + 'setup.html#k=' + setupKey()); }
 function loadPrefs() {
   if (PREFS) return PREFS;
@@ -93,9 +95,14 @@ function savePrefs(d) {
   delete info.facts; delete info.emails;
   const json = JSON.stringify(x);
   if (json.length > 8500) return { ok: false, error: 'Too much text in one field' };
-  props().setProperties({ PREFS: json, FACTS: facts, STYLE: style, PREFS_SENT: new Date().toISOString() });
+  const at = new Date();
+  props().setProperties({ PREFS: json, FACTS: facts, STYLE: style, PREFS_SENT: at.toISOString() });
+  try { setupSheet().appendRow([at, (x.biz || {}).venue || '', JSON.stringify(Object.assign({}, x, { info: Object.assign({}, info, { facts: facts, emails: style }) })).slice(0, 49000)]); } catch (err) { Logger.log('Setup log failed: ' + err); }
   PREFS = null; applyPrefs();
-  alertOwner('Setup saved', 'The venue sent their setup. Tone: ' + ((x.ai || {}).tone || '-') + '. Emails: ' + ((x.ap || {}).msgs || '-') + ' approval. Tours: ' + ((x.ap || {}).tours || '-') + '.');
+  const calls = Object.keys(x.help || {}).filter(k => x.help[k]).concat(Object.keys(x.conn || {}).filter(k => x.conn[k] === 'call'));
+  const admin = (SETTINGS.SITE_URL || '').replace(/\/?$/, '/') + 'admin.html#k=' + adminKey();
+  GmailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[Reply Vow] Setup submitted: ' + ((x.biz || {}).venue || VENUE.name),
+    `${(x.biz || {}).owner || 'The venue'} sent their setup.\n\nFor the call: ${calls.length ? calls.join(', ') : 'nothing'}\nPhotos: ${((x.look || {}).photos || []).length}\n\nSee everything: ${admin}`, { name: 'Reply Vow' });
   return { ok: true };
 }
 function prefsForPage(k) {
@@ -104,6 +111,42 @@ function prefsForPage(k) {
   out.info = out.info || {}; out.info.facts = P.facts; out.info.emails = P.style;
   delete out.facts; delete out.style; delete out.sentAt;
   return { ok: true, prefs: Object.keys(out).length > 1 ? out : null, sent: P.sentAt };
+}
+function setupSheet() {
+  const ss = SpreadsheetApp.openById(props().getProperty('SHEET_ID'));
+  let sh = ss.getSheetByName('Setup');
+  if (!sh) { sh = ss.insertSheet('Setup'); sh.appendRow(['Sent', 'Venue', 'Settings (JSON)']); sh.setFrozenRows(1); }
+  return sh;
+}
+function photoFolder() {
+  const p = props(), id = p.getProperty('PHOTO_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { Logger.log(e); } }
+  const f = DriveApp.createFolder(VENUE.name + ' photos (Reply Vow)');
+  p.setProperty('PHOTO_FOLDER', f.getId());
+  return f;
+}
+function savePhoto(d) {
+  if (!d || d.k !== setupKey()) return { ok: false, error: 'Setup key not valid' };
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(d.type || '')) return { ok: false, error: 'Only photos, please' };
+  const bytes = Utilities.base64Decode(String(d.data || ''));
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return { ok: false, error: 'That photo is too big' };
+  const name = (d.kind === 'logo' ? 'LOGO ' : '') + (clean(d.name, 80) || 'photo').replace(/\.[a-z0-9]+$/i, '') + (d.type === 'image/png' ? '.png' : '.jpg');
+  const file = photoFolder().createFile(Utilities.newBlob(bytes, d.type, name));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const id = file.getId();
+  return { ok: true, id, url: file.getUrl(), thumb: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800' };
+}
+function deletePhoto(d) {
+  if (!d || d.k !== setupKey()) return { ok: false, error: 'Setup key not valid' };
+  try { const f = DriveApp.getFileById(String(d.id)); if (f.getParents().hasNext() && f.getParents().next().getId() === props().getProperty('PHOTO_FOLDER')) f.setTrashed(true); } catch (e) { return { ok: false }; }
+  return { ok: true };
+}
+function submissions(k) {
+  if (k !== adminKey()) return { ok: false, error: 'Admin key not valid' };
+  const v = setupSheet().getDataRange().getValues().slice(1).reverse().slice(0, 30);
+  const folder = props().getProperty('PHOTO_FOLDER');
+  return { ok: true, venue: VENUE.name, engine: ScriptApp.getService().getUrl(), photosFolder: folder ? 'https://drive.google.com/drive/folders/' + folder : '',
+    subs: v.map(r => { let x = null; try { x = JSON.parse(r[2]); } catch (e) {} return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), venue: r[1], prefs: x }; }) };
 }
 function publicLook() {
   const L = (loadPrefs().look) || {};
@@ -187,6 +230,7 @@ function doGet(e) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (q.api === 'prefs') return json(prefsForPage(q.k));
   if (q.api === 'look') return json(publicLook());
+  if (q.api === 'subs') return json(submissions(q.k));
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);
@@ -200,7 +244,7 @@ function doGet(e) {
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
   let out;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'prefs' ? savePrefs(d) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
