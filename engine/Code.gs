@@ -459,6 +459,7 @@ function doGet(e) {
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
+  if (q.api === 'go') return q.json ? json(goTap(q.lead, q.u, q.t)) : goClick(q.lead, q.u, q.t);
   if (q.api === 'kb') { const r = kbApprove(q.row, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);
@@ -1001,11 +1002,11 @@ function coupleMail(o) {
     m.slots = o.slots.map(ms => ({ label: fmtSlot(ms), url: bookUrl(o.leadId, ms) }));
     m.slotNote = 'None of these work? Just reply with a day that does.';
   }
-  const B = [];
+  const B = [], tid = o.track || o.leadId;
   if (o.links && !hasSlots && schedLink()) B.push({ label: 'Pick a tour time', url: schedLink(), primary: true });
   if (o.links && bookLink()) B.push({ label: 'Book your date online', url: bookLink(), primary: !hasSlots && !schedLink() });
   (o.buttons || []).forEach(b => { if (b && b.url && !B.some(x => x.url === b.url)) B.push(b); });
-  if (B.length) m.buttons = B;
+  if (B.length) m.buttons = B.map(b => Object.assign({}, b, { url: trackUrl(tid, b.url) }));
   return { html: rvMail(m), text: mailText(m) };
 }
 function emailHtml(o) { return coupleMail(o).html; }
@@ -1664,18 +1665,67 @@ function afterWedding() {
       if (lead && lead.lead.threadId) threadSend(lead, body, Object.assign({ noDraft: true }, o));
       else sendMail(email, o.subject, m.text, m.html, null);
     };
-    const reviewBtn = reviewOn ? { buttons: [{ label: 'Leave a review', url: SETTINGS.REVIEW_URL, primary: true }] } : {};
+    const key = String(r[9] || email), reviewBtn = reviewOn ? { track: key, buttons: [{ label: 'Leave a review', url: SETTINGS.REVIEW_URL, primary: true }] } : {};
     if (!r[6] && now >= done + 3 * DAY && (thanksOn || reviewOn)) {
       const body = (thanksOn ? `Congratulations again! It was an honor to be part of your day, and we hope it was everything you dreamed of.` : `Congratulations again on your wedding!`) +
         (reviewOn ? `\n\nIf you have a minute, a short review would mean the world to a small venue like ours. It helps the next couple find us.` : '');
       mail(body, Object.assign({ subject: 'Thank you from ' + VENUE.name, pre: 'Thank you from all of us', title: 'Thank you' }, reviewBtn));
       set(6, new Date()); if (reviewOn) set(7, new Date());
+    } else if (reviewOn && r[7] && !r[8] && now >= done + 10 * DAY && answeredSince(key, email, r[7])) {
+      set(8, 'Skipped: they already tapped the review link or replied');
     } else if (reviewOn && r[7] && !r[8] && now >= done + 10 * DAY) {
       mail(`Just a gentle nudge, in case it got buried: if you have a minute to share a few words about your day here, it would help us so much. Thank you either way!`,
         Object.assign({ subject: 'A small favor from ' + VENUE.name, pre: 'A small favor' }, reviewBtn));
       set(8, new Date());
     }
   }
+}
+
+/* ---------- Link taps: a tap on any button in our emails stops the follow-ups of that chain ---------- */
+/* Every button to an outside page (booking link, scheduling link, hold-your-date link, review link) goes through ?api=go first. */
+function trackUrl(id, url) {
+  if (!id || !url || /[?&]api=go&|go\.html\?/.test(url)) return url;
+  const q = 'site=' + SITE + '&lead=' + encodeURIComponent(id) + '&u=' + encodeURIComponent(url) + '&t=' + sign(id + ':go:' + url);
+  return siteRoot() ? siteRoot() + 'go.html?' + q : ScriptApp.getService().getUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
+}
+/* Called by go.html on the venue's site: records the tap and answers where to send them. */
+function goTap(id, u, t) {
+  if (!id || !u || !/^https?:\/\//i.test(u) || t !== sign(id + ':go:' + u)) return { ok: false };
+  try { tapped(id, u); } catch (err) { Logger.log('Tap record failed: ' + err); }
+  return { ok: true, u: u };
+}
+function goClick(id, u, t) {
+  if (!id || !u || !/^https?:\/\//i.test(u) || t !== sign(id + ':go:' + u)) return page('oops', 'That link doesn\'t look right', 'Reply to our email and we will send it again.');
+  try { tapped(id, u); } catch (err) { Logger.log('Tap record failed: ' + err); }
+  const U = JSON.stringify(String(u)).replace(/</g, '\\u003c'), A = esc(u);
+  return HtmlService.createHtmlOutput(`<!doctype html><html><head><base target="_top"></head><body style="font-family:Helvetica,Arial,sans-serif;text-align:center;padding:48px 20px">
+<p style="font-size:17px">Opening your link...</p><p><a href="${A}" target="_top" style="display:inline-block;background:#222;color:#fff;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:700">Continue</a></p>
+<script>try{window.top.location.replace(${U})}catch(e){location.href=${U}}</script></body></html>`).setTitle('Opening...').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function tapped(id, u) {
+  const P = props(), isNew = !P.getProperty('C_' + id);
+  P.setProperty('C_' + id, String(Date.now()));
+  if (u === SETTINGS.REVIEW_URL) return; // review taps only stop the review reminder (afterWedding reads C_)
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const row = findLead(id); if (!row) return;
+    useVenue(siteOf(row.lead)); const l = row.lead;
+    if (l.status === 'Inquiry') update(row, { followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Tapped a link, follow-ups stopped' });
+    else if (l.status === 'Toured' || l.status === 'No-show') update(row, { after: 99, lastNote: 'Tapped a link, after-tour notes stopped' });
+    else return;
+    if (isNew) alertOwner('Hot: ' + l.name + ' tapped your link', `${l.name} tapped a link in our email (${u}). We stopped the automatic follow-ups so they don't get nudged while deciding. If they don't finish, a personal note from you works best.`, null,
+      { badge: 'Hot', title: first(l.name) + ' tapped your link', body: 'We stopped the automatic follow-ups so they aren\'t nudged while deciding. If they don\'t finish, a personal note from you works best.',
+        facts: leadFacts(l), buttons: (l.threadId ? gmailButtons('thread', l.threadId) : []) });
+  } finally { lock.releaseLock(); }
+}
+/* True if the couple tapped a link in our emails, or wrote to us, since we sent the first note of a chain. */
+function answeredSince(key, email, since) {
+  const t = since instanceof Date ? since.getTime() : new Date(since).getTime();
+  if (Number(props().getProperty('C_' + key)) >= t - 60000) return true;
+  try {
+    const q = `from:${email} after:${Utilities.formatDate(new Date(t - DAY), Session.getScriptTimeZone(), 'yyyy/MM/dd')}`;
+    return GmailApp.search(q, 0, 10).some(th => th.getMessages().some(m => addrOf(m.getFrom()) === addrOf(email) && m.getDate().getTime() >= t));
+  } catch (err) { Logger.log(err); return false; }
 }
 
 /* ---------- Tours booked on the venue's own scheduler (Calendly and similar) ---------- */
