@@ -180,7 +180,7 @@ window.RV_VENUES = window.RV_VENUES || {};
 .site-larkspur .lk-links a::after{content:"";position:absolute;left:0;right:0;bottom:9px;height:1px;background:var(--lk-blush);transform:scaleX(0);transform-origin:left;transition:transform .25s}
 .site-larkspur .lk-links a:hover::after{transform:scaleX(1)}
 .site-larkspur .lk-nav .lk-btn{min-height:44px;padding:0 18px;font-size:15px;white-space:nowrap}
-@media (max-width:399px){.site-larkspur .lk-logo{font-size:18.5px;gap:7px}.site-larkspur .lk-mark{width:18px;height:23px}.site-larkspur .lk-nav .lk-btn{padding:0 14px;font-size:14.5px}}
+@media (max-width:359px){.site-larkspur .lk-logo{font-size:16.5px!important;gap:6px}.site-larkspur .lk-nav-in{gap:8px;padding-inline:12px}.site-larkspur .lk-nav .lk-btn{padding:0 11px!important;font-size:14px!important}}@media (max-width:399px){.site-larkspur .lk-logo{font-size:18.5px;gap:7px}.site-larkspur .lk-mark{width:18px;height:23px}.site-larkspur .lk-nav .lk-btn{padding:0 14px;font-size:14.5px}}
 @media (min-width:900px){.site-larkspur .lk-links{display:flex}.site-larkspur .lk-nav-in{min-height:72px}}
 
 /* arch frame, used for every photo that matters */

@@ -141,7 +141,15 @@ window.RV_VENUES = window.RV_VENUES || {};
 .site-lumen .lm-hero h1{font:800 clamp(52px,14.5vw,84px)/.9 var(--lm-d);letter-spacing:-.045em;text-wrap:balance}
 .site-lumen .lm-hero h1 .lm-i{font-size:1.04em;letter-spacing:-.03em;padding-right:.04em}
 .site-lumen .lm-hero-txt>p{margin-top:18px;max-width:34em;font-size:17px;color:#dcd8d0}
-.site-lumen .lm-hero-cta{display:none;gap:12px;margin-top:24px;flex-wrap:wrap}
+.site-lumen .lm-hero-cta{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+.site-lumen .lm-hero-txt{padding-bottom:36px}
+.site-lumen .lm-date{padding-block:clamp(40px,7vw,96px)}
+.site-lumen .lm-date-grid{display:grid;gap:24px}
+.site-lumen .lm-date-intro .lm-lede{margin-bottom:0}
+.site-lumen .lm-date-pts{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:10px}
+.site-lumen .lm-date-pts li{position:relative;padding-left:22px;color:#dcd8d0;font-size:16px}
+.site-lumen .lm-date-pts li::before{content:"";position:absolute;left:0;top:.6em;width:10px;height:2px;background:var(--lm-cu)}
+.site-lumen .lm-date .lm-hero-form{padding:0}@media (max-width:399px){.site-lumen .lm-chk{padding-inline:4px!important}}@media (max-width:359px){.site-lumen .lm-logo{font-size:17px!important;gap:7px}.site-lumen .lm-nav{gap:8px;padding-inline:12px}.site-lumen .lm-nav nav>*{padding-inline:10px!important;font-size:14px!important}.site-lumen .lm-date-grid{padding-inline:4px!important}.site-lumen .lm-date-intro{padding-inline:12px}}
 .site-lumen .lm-hero-form{padding:0 0 8px;scroll-margin-top:calc(var(--bar,0px) + var(--lm-nav))}
 
 /* date checker (paper card) */
@@ -163,7 +171,7 @@ window.RV_VENUES = window.RV_VENUES || {};
 .site-lumen .lm-grid{display:grid;grid-template-columns:repeat(7,1fr);border-left:1px solid var(--lm-pline);border-top:1px solid var(--lm-pline)}
 .site-lumen .lm-grid>span,.site-lumen .lm-day{border-right:1px solid var(--lm-pline);border-bottom:1px solid var(--lm-pline);min-height:52px}
 .site-lumen .lm-day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0;background:none;border-top:0;border-left:0;min-width:0;font:600 16px/1 var(--lm-b);color:var(--lm-dark);font-variant-numeric:tabular-nums}
-.site-lumen .lm-day small{font-size:10.5px;font-weight:500;color:#5d616a;letter-spacing:-.01em}
+.site-lumen .lm-day small{font-size:11px;font-weight:500;color:#5d616a;letter-spacing:-.01em}
 .site-lumen .lm-day.lm-prime small{color:var(--lm-cud);font-weight:700}
 .site-lumen .lm-day:not(:disabled):hover{background:var(--lm-soft)}
 .site-lumen .lm-day:disabled{color:#a8a6a0;cursor:default}
@@ -220,7 +228,7 @@ window.RV_VENUES = window.RV_VENUES || {};
 .site-lumen [hidden]{display:none!important}
 
 /* facts */
-.site-lumen .lm-facts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--lm-line);border-bottom:1px solid var(--lm-line);margin-top:32px}
+.site-lumen .lm-facts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--lm-line);border-bottom:1px solid var(--lm-line);margin-top:0}
 .site-lumen .lm-facts div{padding:20px var(--lm-pad) 20px;border-right:1px solid var(--lm-line);border-bottom:1px solid var(--lm-line)}
 .site-lumen .lm-facts div:nth-child(2n){border-right:0;padding-left:20px}
 .site-lumen .lm-facts div:nth-last-child(-n+2){border-bottom:0}
@@ -327,7 +335,6 @@ window.RV_VENUES = window.RV_VENUES || {};
  .site-lumen .lm-chk{padding:24px 20px}
 }
 @media (min-width:600px){
- .site-lumen .lm-hero-form{padding:8px var(--lm-pad) 8px}
  .site-lumen .lm-chk{max-width:640px;margin:0 auto;padding:28px}
  .site-lumen .lm-chips{grid-template-columns:repeat(4,1fr)}
  .site-lumen .lm-chip{font-size:15px;padding:4px}
@@ -369,22 +376,20 @@ window.RV_VENUES = window.RV_VENUES || {};
  .site-lumen .lm-faq-side{position:sticky;top:calc(var(--bar,0px) + var(--lm-nav) + 24px)}
 }
 @media (min-width:1024px){
- .site-lumen .lm-hero{grid-template-columns:minmax(0,1fr) 456px;gap:clamp(24px,3.5vw,56px);align-items:end;padding:44px var(--lm-pad) 44px;min-height:min(860px,calc(100svh - var(--bar,0px) - var(--lm-nav)))}
- .site-lumen .lm-hero-pic{position:static;min-height:0;overflow:visible;display:block;align-self:start;padding-top:clamp(0px,calc(100svh - var(--bar,0px) - var(--lm-nav) - 88px - 500px),150px)}
- .site-lumen .lm-hero-pic>img{z-index:-2;object-position:30% 40%}
+ .site-lumen .lm-hero-pic{min-height:min(780px,calc(100svh - var(--bar,0px) - var(--lm-nav)))}
+ .site-lumen .lm-hero-pic>img{object-position:50% 45%}
  .site-lumen .lm-hero-pic::before{background:linear-gradient(90deg,rgba(22,24,29,.62) 0%,rgba(22,24,29,.3) 45%,rgba(22,24,29,.55) 100%),linear-gradient(180deg,rgba(22,24,29,.35) 0%,rgba(22,24,29,0) 30%,rgba(22,24,29,.85) 100%)}
- .site-lumen .lm-hero-txt{padding:0 0 4px}
+ .site-lumen .lm-hero-txt{padding:120px var(--lm-pad) 64px;max-width:1280px;margin:0 auto}
+ .site-lumen .lm-date-grid{grid-template-columns:minmax(0,1fr) 480px;gap:clamp(32px,5vw,80px);align-items:start}
+ .site-lumen .lm-date-intro{position:sticky;top:calc(var(--bar,0px) + var(--lm-nav) + 32px)}
  .site-lumen .lm-hero h1{font-size:clamp(88px,9.4vw,136px)}
  .site-lumen .lm-hero-txt>p{font-size:19px}
- .site-lumen .lm-hero-cta{display:flex}
- .site-lumen .lm-hero-form{padding:0}
- .site-lumen .lm-chk{max-width:none;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+ .site-lumen .lm-chk{max-width:none;margin:0;padding:24px}
  .site-lumen .lm-chips{grid-template-columns:1fr 1fr}
  .site-lumen .lm-chip{font-size:15.5px}
  .site-lumen .lm-chips.lm-g4{grid-template-columns:repeat(4,1fr)}
  .site-lumen .lm-chips.lm-g4 .lm-chip{font-size:14px;padding:4px 2px}
  .site-lumen .lm-day{min-height:46px}
- .site-lumen .lm-facts{margin-top:0}
 }
 @media (prefers-reduced-motion:reduce){.site-lumen *{transition:none!important;scroll-behavior:auto!important}}
 `;
@@ -406,7 +411,12 @@ window.RV_VENUES = window.RV_VENUES || {};
 
       '<section class="lm-hero" id="lumen-top"><div class="lm-hero-pic"><img src="' + V.photos.hero + '" alt="' + esc(V.photos.heroAlt) + '" fetchpriority="high">' +
       '<div class="lm-hero-txt"><div class="lm-kick">Fifth floor, downtown Riverton</div><h1>Marry <span class="lm-i">above</span> the city.</h1><p>' + esc(V.tagline) + '</p>' +
-      '<div class="lm-hero-cta"><a class="lm-btn lm-ghost" href="#lumen-spaces" data-scroll>See the spaces</a></div></div></div>' +
+      '<div class="lm-hero-cta">' + cta('') + '<a class="lm-btn lm-ghost" href="#lumen-spaces" data-scroll>See the spaces</a></div></div></div></section>' +
+
+      '<div class="lm-facts">' + V.facts.map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
+
+      '<section class="lm-sec lm-date" id="lumen-date"><div class="lm-wrap lm-date-grid"><div class="lm-date-intro"><div class="lm-num">Start here</div><h2 class="lm-h2">Is your date <span class="lm-i">open?</span></h2><p class="lm-lede">Tap a day to see if it is free and what it costs. No form to wait on.</p>' +
+      '<ul class="lm-date-pts"><li>Live calendar with the starting price on every open day</li><li>A reply in about a minute with tour times</li><li>Book your date online whenever you are ready</li></ul></div>' +
 
       '<div class="lm-hero-form" id="lumen-check"><div class="lm-chk" id="lumen-chk">' +
       '<div class="lm-chk-head"><div><h2 id="lumen-chk-title" tabindex="-1">Check your date</h2><p id="lumen-chk-sub">Live calendar with prices. No waiting.</p></div><div class="lm-steps" aria-hidden="true"><span id="lumen-s1" class="on">1</span><span id="lumen-s2">2</span></div></div>' +
@@ -441,9 +451,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       '</form>' +
 
       '<div class="lm-done" id="lumen-done" hidden><h3>Your reply is on its way.</h3><p>It has your date, your price and tour times, plus a link to book online.</p><button type="button" class="lm-btn lm-ink lm-wide" id="lumen-see">See your reply</button></div>' +
-      '</div></div></section>' +
-
-      '<div class="lm-facts">' + V.facts.map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
+      '</div></div></div></section>' +
 
       '<section class="lm-sec" id="lumen-spaces"><div class="lm-wrap"><div class="lm-num">01 / The spaces</div><h2 class="lm-h2">Three rooms, <span class="lm-i">one</span> floor</h2><p class="lm-lede">' + esc(V.spacesLede) + '</p>' +
       V.spaces.map(function (s, i) { return '<article class="lm-space"><div class="lm-space-pic"><img src="' + s.img + '" alt="' + esc(s.alt) + '" loading="lazy"><span>' + esc(s.cap) + '</span></div><div class="lm-space-body"><div class="lm-space-n">0' + (i + 1) + ' of 0' + V.spaces.length + '</div><h3>' + esc(s.name) + '</h3><p>' + esc(s.text) + '</p><div class="lm-best">' + esc(s.best) + '</div></div></article>'; }).join('') +
