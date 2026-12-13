@@ -307,6 +307,26 @@ function publicLook(site) {
 /* Called at every entry point: starts the run on a clean copy of the venues (Willow first). */
 function applyPrefs() { BUILT = {}; useVenue('willow'); }
 /* What a venue's live site needs for its calendar and date checker. Public, cached for a minute. */
+/* Results report (day 7 launch report, day 30 before-vs-after) for admin.html. Baseline = the venue's own
+ * "starting numbers" from setup.html (prefs.base). Counts come from the Leads sheet since the setup was sent.
+ * Willow Barn only: leads of the other sample venues (site column) are left out. */
+function results(k) {
+  if (k !== adminKey()) return { ok: false, error: 'Admin key not valid' };
+  useVenue('willow');
+  const P = loadPrefs(), start = P.sentAt ? new Date(P.sentAt).getTime() : 0, now = Date.now();
+  const leads = rows().map(x => x.lead).filter(l => l.id && !/test/i.test(String(l.name)) && (!l.site || l.site === 'willow'));
+  const ts = l => l.created instanceof Date ? l.created.getTime() : new Date(l.created).getTime();
+  const win = from => {
+    const L = leads.filter(l => { const t = ts(l); return t && t >= from; });
+    const secs = L.map(l => Number(l.replySecs)).filter(n => n > 0).sort((a, b) => a - b);
+    const off = L.filter(l => { const d = new Date(ts(l)), h = d.getHours(), w = d.getDay(); return h < 8 || h >= 18 || w === 0 || w === 6; });
+    return { inquiries: L.length, answered: secs.length, medianSecs: secs.length ? secs[Math.floor(secs.length / 2)] : null,
+      afterHours: off.length, tours: L.filter(l => l.tourAt).length, followups: L.reduce((a, l) => a + (Number(l.followups) || 0), 0),
+      cold: L.filter(l => l.status === 'Cold').length };
+  };
+  return { ok: true, venue: VENUE.name, liveSince: P.sentAt || '', base: P.base || null,
+    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start) };
+}
 function publicAvail(site) {
   useVenue(site);
   let cache = null; try { cache = CacheService.getScriptCache(); const hit = cache.get('avail:' + SITE); if (hit) return JSON.parse(hit); } catch (err) { Logger.log(err); }
@@ -423,6 +443,7 @@ function doGet(e) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (q.api === 'prefs') return json(prefsForPage(q.k));
   if (q.api === 'subs') return json(submissions(q.k));
+  if (q.api === 'results') return json(results(q.k));
   useVenue(q.site); // the venue's pages pass ?site=<key>. Booking links also find the venue from the lead.
   if (q.api === 'look') return json(publicLook(q.site));
   if (q.api === 'avail') return json(publicAvail(q.site));

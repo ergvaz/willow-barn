@@ -43,6 +43,8 @@ a{color:var(--g)}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .card{border:1px solid var(--ln);border-radius:16px;padding:16px 18px;min-width:0}
 .card.wide{grid-column:1/-1}
+.res table{width:100%;border-collapse:collapse;font-size:15px}.res th,.res td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln)}.res thead th{font-size:13px;color:var(--mut)}.res tbody th{font-weight:600}
+.res .sub{margin:-4px 0 10px;color:var(--mut);font-size:14px}.scroll{overflow-x:auto}
 .card h3{font-size:16px;margin-bottom:10px;color:var(--g)}
 dl{margin:0;display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:7px 12px;font-size:14.5px}
 dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
@@ -106,7 +108,7 @@ function detail(s) {
     '<button class="btn" type="button" id="copy">Copy settings</button></div></div>';
   h += '<div class="callbox"><h2>' + (calls.length ? '📞 Do these on the setup call (' + calls.length + ')' : '✓ Nothing flagged for the call') + '</h2>' + (calls.length ? '<ul>' + calls.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') +
     (sk.length ? '<p style="margin:10px 0 0;font-size:14.5px;color:#6d5416">Still open: ' + esc(sk.join(', ')) + '</p>' : '') + '</div>';
-  h += '<div class="cards">';
+  h += '<div class="cards">' + (SEL === 0 ? resultsCard() : '');
   h += card('Contact', [['Owner', v(b.owner)], ['Email', b.email ? '<a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a>' : MISS], ['Cell', v(b.cell)], ['Venue phone', v(b.phone)], ['Address', v([b.address, b.state].filter(Boolean).join(', '))], ['Legal name', esc(b.legal || '—')], ['EIN', esc(b.ein || '—')]]);
   h += card('Connections', Object.keys(CONN).map(function (k) { var x = cn[k]; return [CONN[k], x === 'done' ? '<span class="ok">✓ Connected</span>' : x === 'call' ? C : x === 'skip' ? 'Skipped' : OPT[k] ? 'Optional, not set' : MISS]; }).concat(cn.siteHow ? [['Site is on', esc(cn.siteHow)]] : []).concat(cn.crmName ? [['Software', esc(cn.crmName)]] : []));
   var w = p.web || {}, wm = cn.site === 'new' ? 'Build them a new one' : cn.site === 'invite' ? 'Keep theirs, email invite steps' : cn.site === 'done' ? 'Keep theirs, invite sent' : cn.site === 'call' ? C : cn.site === 'skip' ? 'Keep theirs, skipped' : (w.has ? 'Keep theirs' : MISS);
@@ -131,6 +133,35 @@ function detail(s) {
   return h + '</div>';
 }
 
+/* Results: before (their starting numbers) vs. last 7 and 30 days, plus a copyable report for the owner */
+var REPLY = { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' };
+function secs(n) { if (n == null) return '—'; n = Number(n); return n < 90 ? Math.round(n) + ' seconds' : n < 5400 ? Math.round(n / 60) + ' minutes' : Math.round(n / 3600) + ' hours'; }
+function num(x) { return x === '' || x == null ? '—' : esc(Number(x).toLocaleString()); }
+function reportText(R) {
+  var b = R.base || {}, w = R.week, m = R.month, days = R.liveSince ? Math.max(1, Math.round((Date.now() - new Date(R.liveSince)) / 864e5)) : 0;
+  var head = days >= 25 ? 'Your 30-day results' : 'Your first week';
+  var x = days >= 25 ? m : w;
+  return 'Hi ' + (b.owner || 'there') + ',\n\n' + head + ' with Reply Vow at ' + R.venue + ':\n\n' +
+    '- ' + x.inquiries + ' inquiries, ' + x.answered + ' answered, typically in ' + secs(x.medianSecs) + (b.reply ? ' (before: ' + (REPLY[b.reply] || b.reply).toLowerCase() + ')' : '') + '\n' +
+    '- ' + x.afterHours + ' came in at night or on a weekend and still got an answer right away\n' +
+    '- ' + x.tours + ' tours booked' + (days >= 25 && b.tours !== '' && b.tours != null ? ' (you told us about ' + b.tours + ' a month before)' : '') + '\n' +
+    '- ' + x.followups + ' follow-ups sent to quiet couples, so you didn\'t have to\n\n' +
+    (b.worth ? 'One extra wedding is worth about $' + Number(b.worth).toLocaleString() + ' to you.\n\n' : '') + 'Anything you want changed in how we reply? Just answer this email.\n\nEli\nReply Vow';
+}
+function resultsCard() {
+  var R = DATA.results; if (!R || !R.ok) return '';
+  var b = R.base || {}, w = R.week, m = R.month;
+  var row = function (t, before, a, c) { return '<tr><th>' + t + '</th><td>' + before + '</td><td><b>' + a + '</b></td><td><b>' + c + '</b></td></tr>'; };
+  return '<div class="card wide res"><h3>Results: before vs. now</h3>' + (R.liveSince ? '<p class="sub">Live since ' + when(R.liveSince) + '. Test leads are left out.</p>' : '') +
+    '<div class="scroll"><table><thead><tr><th></th><th>Before</th><th>Last 7 days</th><th>Last 30 days</th></tr></thead><tbody>' +
+    row('Inquiries', b.inq !== '' && b.inq != null ? num(b.inq) + ' a month' : '—', num(w.inquiries), num(m.inquiries)) +
+    row('Typical reply time', esc(REPLY[b.reply] || '—'), secs(w.medianSecs), secs(m.medianSecs)) +
+    row('Answered at night or weekends', '—', num(w.afterHours), num(m.afterHours)) +
+    row('Tours booked', b.tours !== '' && b.tours != null ? num(b.tours) + ' a month' : '—', num(w.tours), num(m.tours)) +
+    row('Follow-ups sent', '—', num(w.followups), num(m.followups)) +
+    '</tbody></table></div><div class="acts" style="margin-top:12px"><button class="btn" type="button" id="copyrep">Copy report email for the owner</button></div>' +
+    '<p class="sub" style="margin-top:8px">Send it on day 7 (launch report) and day 30 (results report). Founding venues: ask for the review and case study with the day 30 one.</p></div>';
+}
 function render() {
   var app = $('#app'), subs = DATA.subs || [];
   var top = LIVE ? '' : '<div class="note">Demo view with a sample submission. Open your private admin link to see real ones.</div>';
@@ -142,6 +173,7 @@ function render() {
 }
 document.addEventListener('click', function (e) {
   var it = e.target.closest('[data-i]'); if (it) { SEL = Number(it.dataset.i); render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#copyrep')) { var R = Object.assign({}, DATA.results, { base: Object.assign({ owner: ((DATA.subs[0].prefs || {}).biz || {}).owner }, DATA.results.base || {}) }); var t = reportText(R); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Report copied'); }, function () { toast('Couldn\'t copy here'); }); return; }
   if (e.target.closest('#copy')) { var j = JSON.stringify(DATA.subs[SEL].prefs, null, 2); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Couldn\'t copy here'); }); }
 });
 
@@ -152,7 +184,10 @@ function sample() {
     info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season.', never: ['Discounts', 'Contract changes'] }, fu: { plan: 'standard' }, al: { hot: true, reply: true, tour: true, summary: 7 },
     look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [{ name: 'Barn', thumb: 'hero.webp', url: 'hero.webp' }] } };
   delete p.meta;
-  return { ok: true, subs: [{ at: new Date().toISOString(), venue: p.biz.venue, prefs: p }], photosFolder: '' };
+  if (!p.base) p.base = { inq: 18, tours: 6, booked: 24, worth: 9000, reply: 'next' };
+  var ago = new Date(Date.now() - 9 * 864e5).toISOString();
+  return { ok: true, subs: [{ at: ago, venue: p.biz.venue, prefs: p }], photosFolder: '',
+    results: { ok: true, venue: p.biz.venue, liveSince: ago, base: p.base, week: { inquiries: 5, answered: 5, medianSecs: 41, afterHours: 3, tours: 2, followups: 6, cold: 0 }, month: { inquiries: 7, answered: 7, medianSecs: 44, afterHours: 4, tours: 3, followups: 9, cold: 1 } } };
 }
 function load() {
   if (!LIVE) { DATA = sample(); return render(); }
@@ -160,6 +195,7 @@ function load() {
   fetch(ENG + '?api=subs&k=' + encodeURIComponent(KEY)).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.ok) { $('#app').innerHTML = '<div class="note bad">' + (/key/i.test(r.error || '') ? 'This admin link isn\'t valid. Get a fresh one by running adminLink() in the script editor.' : esc(r.error || 'Something went wrong.')) + '</div>'; return; }
     DATA = r; SEL = Math.min(SEL, Math.max(0, (r.subs || []).length - 1)); render();
+    fetch(ENG + '?api=results&k=' + encodeURIComponent(KEY)).then(function (x) { return x.json(); }).then(function (x) { if (x && x.ok) { DATA.results = x; render(); } }).catch(function () {});
   }).catch(function () { $('#app').innerHTML = '<div class="note bad">Couldn\'t reach the engine. Check your connection and tap Refresh.</div>'; });
 }
 $('#reload').addEventListener('click', load);
