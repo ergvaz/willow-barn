@@ -1920,3 +1920,19 @@ function offerToLearn(question, answer) {
     { badge: 'Teach the assistant', tone: 'info', title: 'Save your answer for next time?', body: 'You answered a question the assistant couldn\'t. One tap and it can answer this itself next time.',
       list: [{ title: 'Question', text: question.slice(0, 600) }, { title: 'Your answer', text: answer.slice(0, 1200) }], buttons: [{ label: 'Save this answer', url, primary: true }] });
 }
+
+/* Run from the editor to try the inbox reader on the test account: puts 3 sample emails (a Knot lead, a couple's direct email, a vendor pitch)
+ * into this inbox, addressed to the Willow Barn test address. Nothing is sent by this function. The sample couples use +tags of this
+ * account's own address, so every reply lands back here. Then run tick() (or wait 5 minutes). Set the test leads to Cold afterwards. */
+function selfTestInbox() {
+  const me = Session.getEffectiveUser().getEmail(), at = me.indexOf('@'), tag = t => me.slice(0, at) + '+' + t + me.slice(at), to = tag('willow'), n = Date.now().toString(36).slice(-4);
+  const put = (from, replyTo, subject, text) => {
+    const raw = [`From: ${from}`, `To: ${to}`, `Subject: ${subject}`, replyTo ? `Reply-To: ${replyTo}` : '', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', '', text].filter((x, i) => x !== '' || i > 4).join('\r\n');
+    Gmail.Users.Messages.insert({ raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8), labelIds: ['INBOX', 'UNREAD'] }, 'me');
+  };
+  put('The Knot <leads@member.theknot.com>', tag('knot' + n), 'New lead from The Knot: Test Knot Couple ' + n,
+    `You have a new lead!\n\nName: Test Knot Couple ${n}\nWedding date: 06/19/2027\nGuest count: 130\nMessage: Self-test. Do you have a rain plan?\n\nReply on The Knot`);
+  put(`Test Direct ${n} <${tag('direct' + n)}>`, '', 'Wedding next fall? (self-test ' + n + ')', 'Hi! We are getting married October 9, 2027, about 90 guests. Is the barn available and can we tour? (self-test)');
+  put('Growth Team <seo-test@example.com>', '', 'Boost your venue SEO (self-test)', 'We offer marketing services and backlinks for your venue. Unsubscribe here.');
+  Logger.log('3 sample emails are in the inbox, to ' + to + '. Run tick() to read them.');
+}
