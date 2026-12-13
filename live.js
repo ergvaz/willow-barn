@@ -194,7 +194,7 @@
     '.rvcal .mh button{width:44px;height:44px;border-radius:var(--rb);border:1.5px solid var(--ln);background:var(--card);font-size:24px;line-height:1;color:var(--ink);display:grid;place-items:center;padding-bottom:3px}.rvcal .mh button:disabled{opacity:.3;cursor:default}' +
     '.rvcal .wd,.rvcal .gr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.rvcal .wd span{font-size:13px;color:var(--mut);font-weight:700;padding:2px 0 4px}' +
     '.rvcal .gr button{height:46px;width:100%;border:0;border-radius:var(--rc);background:transparent;font-size:16px;font-weight:600;color:var(--ink);transition:background .15s;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}' +
-    '.rvcal .gr button b{font-weight:600}.rvcal .gr button small{font-size:10.5px;font-weight:700;color:var(--mut);line-height:1.2}.rvcal.wp .gr button{height:52px}' +
+    '.rvcal .gr button b{font-weight:600}.rvcal .gr button small{font-size:11px;font-weight:700;color:var(--mut);line-height:1.2}.rvcal.wp .gr button{height:52px}' +
     '.rvcal .gr button.sat{background:var(--gl)}@media(hover:hover){.rvcal .gr button:hover:not(:disabled):not(.on):not(.bk){box-shadow:inset 0 0 0 2px var(--g)}}' +
     '.rvcal .gr button.bk{background:transparent;cursor:default}.rvcal .gr button.bk b{color:var(--mut);text-decoration:line-through;opacity:.75}.rvcal .gr button.bk small{opacity:.75;font-weight:600}' +
     '.rvcal .gr button.on{background:var(--g);color:var(--on)}.rvcal .gr button.on small{color:inherit;opacity:.9}.rvcal .gr button:disabled{opacity:.32;cursor:default}' +
