@@ -1,0 +1,29 @@
+/* Shared look for the small pages (tour booked, online booking). Each page sets the color and font variables for its venue. */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--pg);color:var(--ink);font:17px/1.55 var(--bf);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.pg-top{background:var(--top);color:var(--topink);padding:26px 20px 34px;text-align:center;border-bottom:4px solid var(--a)}
+.pg-top a{color:inherit;text-decoration:none;display:inline-block;min-height:44px;font:var(--hw,600) clamp(30px,8vw,38px)/1.15 var(--hf);letter-spacing:-.01em}
+.pg-top p{margin:4px auto 0;max-width:30em;font-size:15px;line-height:1.45;color:var(--topmut)}
+.pg-card{width:calc(100% - 28px);max-width:520px;margin:-16px auto 28px;background:var(--card);border:1px solid var(--ln);border-radius:var(--r);padding:30px 22px 26px;position:relative}
+.pg-card.center{text-align:center}
+.pg-card h1{font:var(--hw,600) clamp(28px,7.4vw,34px)/1.15 var(--hf);letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+.pg-card h1:focus{outline:0}
+.pg-msg{margin:0 0 22px;color:var(--mut);font-size:17px;line-height:1.5}
+.pg-icon{width:64px;height:64px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;background:var(--soft);color:var(--m)}
+.pg-icon.bad{background:var(--badbg);color:var(--bad)}
+.pg-icon svg{width:30px;height:30px}
+.pg-box{background:var(--soft);border-radius:var(--r);padding:18px;text-align:left;margin:0 0 20px}
+.pg-lbl{font-size:14px;font-weight:700;color:var(--m)}
+.pg-when{font:var(--hw,600) 23px/1.25 var(--hf);margin:6px 0 10px}
+.pg-row{font-size:16px;line-height:1.5;color:var(--mut)}
+.pg-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;text-align:center;padding:12px 18px;font:700 17px/1.2 var(--bf);border:2px solid var(--m);border-radius:var(--rb);background:var(--m);color:var(--on);cursor:pointer;text-decoration:none;margin:0 0 10px}
+.pg-btn.ghost{background:transparent;color:var(--m)}
+.pg-note{font-size:15px;color:var(--mut);margin:18px 0 0;text-align:center}
+.pg-note a{font-weight:600}
+.pg-spin{width:36px;height:36px;border:4px solid var(--soft);border-top-color:var(--m);border-radius:50%;margin:8px auto 18px;animation:pg-s 1s linear infinite}
+@keyframes pg-s{to{transform:rotate(360deg)}}
+.pg-foot{margin-top:auto;padding:14px 16px 26px;text-align:center;font-size:14px;line-height:1.6;color:var(--mut);display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px}
+@media(prefers-reduced-motion:reduce){.pg-spin{animation-duration:3s}}

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<base href="../">
+<title>Book your date online | The Lumen Loft</title>
+<meta name="description" content="Pick an open date at The Lumen Loft, see the price and the deposit, and ask to hold it online.">
+<meta name="theme-color" content="#16181d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%2316181d%27/%3E%3Ctext%20x=%2732%27%20y=%2744%27%20font-family=%27Georgia,serif%27%20font-size=%2736%27%20text-anchor=%27middle%27%20fill=%27%23c8693a%27%3EL%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Instrument+Sans:wght@400..700&amp;family=Instrument+Serif:ital@1&amp;display=swap">
+<link rel="stylesheet" href="pages.css">
+<style>
+:root{color-scheme:dark;--pg:#16181d;--card:#1e2128;--ink:#f2f0ec;--mut:#b9b5ad;--m:#c8693a;--on:#16181d;--a:#c8693a;--soft:#2a2e37;--ln:rgba(242,240,236,.16);--link:#e08a5b;--top:#16181d;--topink:#f2f0ec;--topmut:#b9b5ad;--bad:#f0a07c;--badbg:#3a2a24;--hf:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;--bf:"Instrument Sans",system-ui,sans-serif;--hw:700;--r:0px;--rb:0px}
+.rs-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 clamp(16px,5vw,64px);height:60px;border-bottom:1px solid var(--ln)}
+.rs-logo{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);text-decoration:none;font:700 19px/1 var(--hf);white-space:nowrap}
+.rs-logo i{width:12px;height:12px;background:var(--m);flex:none}
+.rs-back{display:inline-flex;align-items:center;min-height:44px;color:var(--mut);font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.rs-main{width:100%;max-width:1040px;margin:0 auto;padding:clamp(24px,5vw,56px) clamp(16px,5vw,64px) 40px}
+.rs-kick{font-size:15px;font-weight:600;color:var(--link);margin:0 0 8px}
+.rs-h1{font:700 clamp(36px,7.5vw,64px)/1 var(--hf);letter-spacing:-.03em;margin:0 0 12px;text-wrap:balance}
+.rs-h1 em{font:italic 400 1.04em/1 "Instrument Serif",Georgia,serif;color:var(--link);letter-spacing:-.01em}
+.rs-lede{margin:0 0 26px;color:var(--mut);max-width:34em}
+.rs-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 22px;padding:0;list-style:none}
+.rs-steps li{border-top:3px solid var(--ln);padding-top:8px;font-size:14.5px;font-weight:600;color:var(--mut);line-height:1.3}
+.rs-steps li.on{border-color:var(--m);color:var(--ink)}
+.rs-steps li.done{border-color:var(--m)}
+.rs-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+.rs-panel{background:var(--card);border:1px solid var(--ln);padding:20px 14px 22px}
+.rs-panel h2{font:700 26px/1.1 var(--hf);letter-spacing:-.02em;margin:0 0 6px}
+.rs-panel h2:focus{outline:0}
+.rs-sub{margin:0 0 16px;color:var(--mut);font-size:16px}
+.rs-live{font-size:15px;color:var(--mut);margin:10px 0 0;min-height:24px}
+.rs-status{margin:14px 0 0;padding:14px 16px;background:var(--soft);font-size:16.5px;line-height:1.45;min-height:54px}
+.rs-status b{font-weight:700}
+.rs-status.no{background:var(--badbg);color:var(--bad)}
+.rs-alts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rs-alts button,.rs-chip{min-height:46px;padding:8px 14px;border:1.5px solid var(--ln);background:transparent;color:var(--ink);font:600 16px/1.2 var(--bf);cursor:pointer}
+.rs-alts button{border-color:var(--m)}
+.rs-lab{display:block;font-weight:700;margin:22px 0 10px;font-size:16px}
+.rs-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rs-chip[aria-pressed="true"]{background:var(--ink);color:var(--pg);border-color:var(--ink)}
+.rs-err{color:var(--bad);font-weight:600;font-size:15.5px;margin:12px 0 0;min-height:22px}
+.rs-acts{display:flex;flex-direction:column-reverse;gap:10px;margin-top:14px}
+.rs-acts .pg-btn{margin:0}
+.rs-sum{margin:0;padding:0;list-style:none;border-top:1px solid var(--ln)}
+.rs-sum li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--ln);font-size:16.5px}
+.rs-sum li span:first-child{color:var(--mut)}
+.rs-sum li span:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.rs-sum li.big span:last-child{font:700 24px/1.1 var(--hf);color:var(--link)}
+.rs-incl{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15.5px;color:var(--mut)}
+.rs-incl li::before{content:"";display:inline-block;width:7px;height:7px;background:var(--m);margin-right:10px;vertical-align:2px}
+.rs-sample{border:1.5px solid var(--m);padding:14px 16px;margin:0 0 18px;font-size:16px;line-height:1.5}
+.rs-sample b{display:block;color:var(--link);margin-bottom:2px}
+.rs-fld{margin:0 0 14px}
+.rs-fld label{display:block;font-weight:600;font-size:15.5px;margin:0 0 6px}
+.rs-fld label em{font-style:normal;font-weight:400;color:var(--mut)}
+.rs-fld input{display:block;width:100%;min-height:52px;padding:12px 14px;font:400 17px/1.3 var(--bf);color:var(--ink);background:var(--pg);border:1.5px solid var(--ln);border-radius:0;-webkit-appearance:none;appearance:none}
+.rs-fld input:focus{border-color:var(--m);outline:0}
+.rs-fld.bad input{border-color:var(--bad)}
+.rs-fld p{margin:6px 0 0;color:var(--bad);font-size:15px;font-weight:600;display:none}
+.rs-fld.bad p{display:block}
+.rs-fine{font-size:14.5px;color:var(--mut);margin:14px 0 0}
+.rs-aside{border:1px solid var(--ln);padding:18px 16px}
+.rs-aside h3{font:700 19px/1.2 var(--hf);margin:0 0 10px}
+.rs-aside p{margin:0 0 10px;font-size:15.5px;color:var(--mut)}
+.rs-aside p:last-child{margin:0}
+.rs-pick{font-weight:600;color:var(--ink)!important}
+[hidden]{display:none!important}
+@media(max-width:480px){#rs-cal{margin-inline:-13px}}
+@media(min-width:560px){.rs-panel{padding:26px 24px 28px}.rs-chips{grid-template-columns:repeat(4,minmax(0,1fr))}.rs-acts{flex-direction:row;justify-content:space-between}.rs-acts .pg-btn{width:auto;min-width:200px}}
+@media(min-width:900px){.rs-grid{grid-template-columns:minmax(0,1fr) 300px;gap:28px}.rs-aside{position:sticky;top:20px}}
+</style>
+</head>
+<body>
+<header class="rs-top"><a class="rs-logo" href="lumen/"><i></i>The Lumen Loft</a><a class="rs-back" href="lumen/">Back to the site</a></header>
+<main class="rs-main" id="rv-site">
+<p class="rs-kick">Online booking</p>
+<h1 class="rs-h1">Book your <em>date</em></h1>
+<p class="rs-lede">Pick an open date, see the price and the deposit, and ask us to hold it. It takes about a minute.</p>
+<ol class="rs-steps" id="rs-steps" aria-label="Steps"><li class="on">1. Date and guests</li><li>2. Your price</li><li>3. Request it</li></ol>
+<div class="rs-grid">
+<div>
+<section class="rs-panel" id="rs-1" aria-labelledby="rs-1h">
+<h2 id="rs-1h" tabindex="-1">Pick your date</h2>
+<p class="rs-sub">Open dates show their starting price. Taken dates are crossed out.</p>
+<div id="rs-cal"></div>
+<p class="rs-live" id="rs-live" aria-live="polite"></p>
+<div class="rs-status" id="rs-status" aria-live="polite">Tap a day to see if it is open and what it costs.</div>
+<span class="rs-lab" id="rs-glab">How many guests?</span>
+<div class="rs-chips" id="rs-guests" role="group" aria-labelledby="rs-glab"></div>
+<p class="rs-err" id="rs-e1" role="alert"></p>
+<div class="rs-acts"><span></span><button type="button" class="pg-btn" id="rs-next1">Continue</button></div>
+</section>
+<section class="rs-panel" id="rs-2" aria-labelledby="rs-2h" hidden>
+<h2 id="rs-2h" tabindex="-1">Your price</h2>
+<p class="rs-sub">Here is what holding this date looks like.</p>
+<ul class="rs-sum" id="rs-sum"></ul>
+<ul class="rs-incl" id="rs-incl"></ul>
+<div class="rs-acts"><button type="button" class="pg-btn ghost" id="rs-back2">Change the date</button><button type="button" class="pg-btn" id="rs-next2">Continue</button></div>
+</section>
+<form class="rs-panel" id="rs-3" aria-labelledby="rs-3h" novalidate hidden>
+<h2 id="rs-3h" tabindex="-1">Request this date</h2>
+<p class="rs-sub" id="rs-3sub"></p>
+<div class="rs-sample"><b>No payment today</b>This is a sample venue, so no card is charged. On a real venue this is their own booking and payment page.</div>
+<div class="rs-fld" id="rs-f-name"><label for="rs-name">Your name</label><input id="rs-name" name="name" autocomplete="name" autocapitalize="words"><p>Please tell us your name.</p></div>
+<div class="rs-fld" id="rs-f-email"><label for="rs-email">Email</label><input id="rs-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"><p>Please enter an email like name@example.com.</p></div>
+<div class="rs-fld"><label for="rs-phone">Phone <em>(optional)</em></label><input id="rs-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"></div>
+<div class="rs-acts"><button type="button" class="pg-btn ghost" id="rs-back3">Back</button><button type="submit" class="pg-btn" id="rs-send">Request this date</button></div>
+<p class="rs-fine">We will email you about this date. Nothing is charged and the date is not held until the venue confirms.</p>
+</form>
+<section class="rs-panel" id="rs-4" aria-labelledby="rs-4h" hidden>
+<h2 id="rs-4h" tabindex="-1">Your request is in</h2>
+<p class="rs-sub" id="rs-4sub">Check your inbox for our reply.</p>
+<div class="rs-acts"><button type="button" class="pg-btn ghost" id="rs-again">Request another date</button><a class="pg-btn" href="lumen/">Back to The Lumen Loft</a></div>
+</section>
+</div>
+<aside class="rs-aside" aria-label="Good to know">
+<h3>Good to know</h3>
+<p class="rs-pick" id="rs-pick">No date picked yet.</p>
+<p id="rs-dep"></p>
+<p>Want to see the loft first? Tours run Wednesdays at 5:30 PM and Saturdays at 11 AM and 2 PM.</p>
+<p>Questions? Call <a href="tel:5550102180">(555) 010-2180</a>.</p>
+</aside>
+</div>
+</main>
+<footer class="pg-foot"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></footer>
+<script>window.RV_SITE = 'lumen'; window.RV_BARE = true; window.RV_THEME = { scheme: 'dark', radius: 0, g: '#c8693a', on: '#16181d' };</script>
+<script src="config.js"></script>
+<script src="venues/lumen.js"></script>
+<script src="live.js"></script>
+<script src="lumen/reserve.js"></script>
+</body>
+</html>
