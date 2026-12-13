@@ -459,7 +459,7 @@ function doGet(e) {
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
-  if (q.api === 'go') return goClick(q.lead, q.u, q.t);
+  if (q.api === 'go') return q.json ? json(goTap(q.lead, q.u, q.t)) : goClick(q.lead, q.u, q.t);
   if (q.api === 'kb') { const r = kbApprove(q.row, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);
@@ -1684,8 +1684,15 @@ function afterWedding() {
 /* ---------- Link taps: a tap on any button in our emails stops the follow-ups of that chain ---------- */
 /* Every button to an outside page (booking link, scheduling link, hold-your-date link, review link) goes through ?api=go first. */
 function trackUrl(id, url) {
-  if (!id || !url || /[?&]api=go&/.test(url)) return url;
-  return ScriptApp.getService().getUrl() + '?api=go&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&u=' + encodeURIComponent(url) + '&t=' + sign(id + ':go:' + url);
+  if (!id || !url || /[?&]api=go&|go\.html\?/.test(url)) return url;
+  const q = 'site=' + SITE + '&lead=' + encodeURIComponent(id) + '&u=' + encodeURIComponent(url) + '&t=' + sign(id + ':go:' + url);
+  return siteRoot() ? siteRoot() + 'go.html?' + q : ScriptApp.getService().getUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
+}
+/* Called by go.html on the venue's site: records the tap and answers where to send them. */
+function goTap(id, u, t) {
+  if (!id || !u || !/^https?:\/\//i.test(u) || t !== sign(id + ':go:' + u)) return { ok: false };
+  try { tapped(id, u); } catch (err) { Logger.log('Tap record failed: ' + err); }
+  return { ok: true, u: u };
 }
 function goClick(id, u, t) {
   if (!id || !u || !/^https?:\/\//i.test(u) || t !== sign(id + ':go:' + u)) return page('oops', 'That link doesn\'t look right', 'Reply to our email and we will send it again.');

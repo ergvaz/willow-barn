@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Opening your link</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#faf8f3;font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18231d}
+main{width:calc(100% - 40px);max-width:420px;text-align:center}
+.spin{width:34px;height:34px;margin:0 auto 18px;border:3px solid #e4e0d4;border-top-color:#555;border-radius:50%;animation:s 0.9s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+p{font-size:17px;line-height:1.5;margin:0 0 18px}
+a.btn{display:inline-block;background:#18231d;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:999px;min-height:24px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="spin" id="spin" aria-hidden="true"></div>
+  <p id="msg" aria-live="polite">Opening your link...</p>
+  <a class="btn" id="go" hidden>Continue</a>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), u = q.get('u') || '', done = false;
+  var msg = document.getElementById('msg'), btn = document.getElementById('go'), spin = document.getElementById('spin');
+  function fallback(text) {
+    if (done) return; done = true; spin.hidden = true;
+    if (/^https:\/\//i.test(u)) { var h = ''; try { h = new URL(u).hostname; } catch (e) {} msg.textContent = text || 'Tap below to continue' + (h ? ' to ' + h : '') + '.'; btn.href = u; btn.hidden = false; }
+    else msg.textContent = "This link didn't work. Reply to our email and we'll send it again.";
+  }
+  if (!window.ENGINE || !q.get('lead') || !q.get('t')) return fallback();
+  setTimeout(function () { fallback(); }, 6000);
+  fetch(window.ENGINE + '?api=go&json=1&' + q.toString())
+    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (done) return;
+      if (r && r.ok && r.u) { done = true; location.replace(r.u); }
+      else { done = true; spin.hidden = true; msg.textContent = "This link didn't work. Reply to our email and we'll send it again."; }
+    })
+    .catch(function () { fallback(); });
+})();
+</script>
+</body>
+</html>
