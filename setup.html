@@ -378,6 +378,9 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
   </div></div>
   <div class="q"><span class="l">Tell me about</span><div class="chips" id="alerts"></div><p class="sub" style="margin:8px 0 0">By email for now. Texts start once your text number is approved.</p></div>
   <div class="q"><span class="l">Morning summary email</span><div class="chips" data-chips="al.summary" data-opts="-1:Off|6:6 AM|7:7 AM|8:8 AM|9:9 AM"></div></div>
+  <div class="q"><span class="l">Answer couples who email you directly</span><div class="chips" data-chips="w1.inbox" data-opts="all:Yes, watch my inbox|off:No, only my form"></div><p class="sub" style="margin:8px 0 0">Includes The Knot, WeddingWire and Zola leads. We never answer vendors, bills or couples who already booked. If we're unsure, we ask you first.</p></div>
+  <div class="q"><label for="f-next">Link that holds a date <small>(optional: your proposal or contract page)</small></label><input id="f-next" type="text" inputmode="url" data-k="w1.next" placeholder="yourvenue.com/hold-your-date"><p class="sub" style="margin:6px 0 0">Sent after a tour. Without it, couples reply "hold it" and we pass them to you.</p></div>
+  <div class="q"><label for="f-review">Your Google review link <small>(optional)</small></label><input id="f-review" type="text" inputmode="url" data-k="w1.review" placeholder="g.page/r/your-venue/review"><p class="sub" style="margin:6px 0 0">Sent with a thank-you 3 days after each wedding, one reminder at day 10. You can switch it off for any couple.</p></div>
  </div>
 </section>
 
@@ -485,6 +488,7 @@ var DEF = {
   info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. A 30% deposit holds the date. Rain plan: the covered willow pavilion. Any licensed caterer. Music until 10:30 PM.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '' },
   fu: { plan: 'standard', quiet: true },
   al: { hot: true, all: false, reply: true, tour: true, via: 'email', summary: 7 },
+  w1: { inbox: 'all', next: '', review: '' },
   look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [], logo: null },
   meta: { step: 0, sent: '' }
 };
@@ -782,7 +786,7 @@ function renderReview() {
     ['Approvals', 5, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
     ['Tours and dates', 6, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
     ['What it knows', 8, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
-    ['Follow-ups and alerts', 10, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
+    ['Follow-ups and alerts', 10, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off'], ['Emails to your inbox', (P.w1 || {}).inbox === 'off' ? 'Form only' : 'Answered'], ['Review link', (P.w1 || {}).review ? 'Added' : 'Not yet']]],
     ['Starting numbers', 14, [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()]]],
     ['Your look', 11, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
   ];
