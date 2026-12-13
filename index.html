@@ -1,33 +1,24 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check your date | Willow Barn</title><link rel="stylesheet" href="style.css"><script src="config.js"></script><script src="look.js"></script></head><body>
-<div class="top"><h1>Willow Barn</h1><p>A restored 1890s barn on 40 acres of willow and meadow</p></div>
-<div class="card"><h2>Check your date</h2><p class="sub">You'll get a personal reply in under a minute.</p>
-<form id="f">
-<label>Your name<input name="name" required autocomplete="name"></label>
-<label>Partner's name<input name="partner"></label>
-<label>Email<input name="email" type="email" required autocomplete="email"></label>
-<label>Phone<input name="phone" type="tel" autocomplete="tel"></label>
-<label>Date you have in mind (leave blank if flexible)<input name="date" type="date"></label>
-<label>About how many guests?<input name="guests" type="number" inputmode="numeric"></label>
-<label>Budget (for example $5k to $8k)<input name="budget"></label>
-<label>Anything else?<textarea name="message" rows="3"></textarea></label>
-<button id="b">Check my date</button></form><p id="m"></p></div>
-<script>
-document.getElementById('f').onsubmit = async function (e) {
-  e.preventDefault();
-  var d = {}; new FormData(this).forEach(function (v, k) { d[k] = v; });
-  var m = document.getElementById('m'), b = document.getElementById('b');
-  b.disabled = true; b.textContent = 'Checking...'; m.textContent = '';
-  try {
-    var r = await fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) }).then(function (x) { return x.json(); });
-    if (!r.ok) throw new Error(r.error || 'failed');
-    document.getElementById('f').style.display = 'none';
-    document.querySelector('.sub').style.display = 'none';
-    document.querySelector('h2').textContent = 'Check your inbox';
-    m.innerHTML = 'Your reply from Hannah is on its way. It has prices, your date, and tour times you can book with one tap.';
-  } catch (err) {
-    m.textContent = (err && err.message && err.message !== 'failed' && !/fetch|JSON/i.test(err.message)) ? err.message : 'Something went wrong. Please try again.';
-    b.disabled = false; b.textContent = 'Check my date';
-  }
-};
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Willow Barn | Barn wedding venue on 40 acres in Cedar Hollow</title>
+<meta name="description" content="Willow Barn is a restored 1890s barn on 40 acres of willow and meadow in Cedar Hollow. Check your date and get prices and tour times by email in about a minute.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%232f5d46%27/%3E%3Ctext%20x=%2732%27%20y=%2744%27%20font-family=%27Georgia,serif%27%20font-size=%2736%27%20text-anchor=%27middle%27%20fill=%27%23ffffff%27%3EW%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=Hanken+Grotesk:wght@400;500;600;700;800&amp;display=swap">
+<link rel="preload" as="image" href="assets/img/hero.webp" fetchpriority="high">
+<style>html{color-scheme:light dark}body{margin:0;background:light-dark(#ffffff,#0f1712)}#rv-site{min-height:100vh}</style>
+</head>
+<body>
+<div id="rv-site"></div>
+<noscript><p style="padding:24px;font:17px/1.5 system-ui,sans-serif">Willow Barn: this page needs JavaScript to show the venue and check your date. You can also call (555) 010-4477.</p></noscript>
+<script>window.RV_SITE = 'willow';</script>
+<script src="config.js"></script>
+<script src="venues/willow.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

@@ -1,25 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your tour | Willow Barn</title><link rel="stylesheet" href="style.css"><script src="config.js"></script><script src="look.js"></script></head><body>
-<div class="top"><h1>Willow Barn</h1><p>A restored 1890s barn on 40 acres of willow and meadow</p></div>
-<div class="card center" id="c"><div class="spin"></div><h2>Booking your tour...</h2><p class="msg">This takes a few seconds.</p></div>
-<script>
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var OK = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2f5d46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-var BAD = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#b5532a" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg>';
-function show(r) {
-  var t = r.tour, h = '<div class="icon' + (r.ok ? '' : ' bad') + '">' + (r.ok ? OK : BAD) + '</div><h2>' + esc(r.title) + '</h2><p class="msg">' + esc(r.msg) + '</p>';
-  if (t) h += '<div class="box"><div class="lbl">Your tour</div><div class="when">' + esc(t.when) + '</div><div class="row">' + esc(t.length) + '</div><div class="row">' + esc(t.address) + '</div><div class="row">' + esc(t.note) + '</div></div>' +
-    '<a class="btn" target="_blank" rel="noopener" href="' + esc(t.calendar) + '">Add to my calendar</a><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(t.map) + '">Get directions</a>';
-  h += '<div class="foot">Questions? Call ' + esc(VENUE.phone) + ' or reply to our email.</div>';
-  document.getElementById('c').innerHTML = h;
-  document.title = r.title + ' | ' + VENUE.name;
-}
-(async function () {
-  var q = new URLSearchParams(location.search);
-  if (!q.get('lead')) return show({ ok: false, title: 'That link doesn\'t look right', msg: 'Reply to our email and we\'ll sort it out.' });
-  try {
-    var u = ENGINE + '?api=book&lead=' + encodeURIComponent(q.get('lead')) + '&slot=' + encodeURIComponent(q.get('slot')) + '&t=' + encodeURIComponent(q.get('t'));
-    show(await fetch(u).then(function (x) { return x.json(); }));
-  } catch (e) { show({ ok: false, title: 'We couldn\'t reach our calendar', msg: 'Please try the button again in a minute, or reply to our email.' }); }
-})();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your tour | Willow Barn</title>
+<meta name="description" content="Your tour at Willow Barn.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f5d46">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%232f5d46%27/%3E%3Ctext%20x=%2732%27%20y=%2744%27%20font-family=%27Georgia,serif%27%20font-size=%2736%27%20text-anchor=%27middle%27%20fill=%27%23ffffff%27%3EW%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=Hanken+Grotesk:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="pages.css">
+<style>:root{color-scheme:light;--pg:#faf8f3;--card:#ffffff;--ink:#18231d;--mut:#55645b;--m:#2f5d46;--on:#ffffff;--a:#d9a441;--soft:#eef4f0;--ln:#e4e0d4;--link:#2f5d46;--top:#2f5d46;--topink:#ffffff;--topmut:#d7e7dd;--bad:#b5532a;--badbg:#fbeee6;--hf:"Cormorant Garamond",Georgia,serif;--bf:"Hanken Grotesk",system-ui,sans-serif;--hw:600;--r:18px;--rb:999px}</style>
+</head>
+<body>
+<header class="pg-top"><a href="./" id="pg-name">Willow Barn</a><p>A restored 1890s barn on 40 acres of willow and meadow</p></header>
+<main class="pg-card center" id="pg-card" data-state="loading" aria-live="polite"><div class="pg-spin" aria-hidden="true"></div><h1>Booking your tour</h1><p class="pg-msg">This takes a few seconds.</p></main>
+<footer class="pg-foot"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></footer>
+<script>window.RV_BOOK = { site: 'willow', name: 'Willow Barn', phone: '(555) 010-4477' };</script>
+<script src="config.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
