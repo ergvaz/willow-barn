@@ -148,6 +148,24 @@ function submissions(k) {
   return { ok: true, venue: VENUE.name, engine: ScriptApp.getService().getUrl(), photosFolder: folder ? 'https://drive.google.com/drive/folders/' + folder : '',
     subs: v.map(r => { let x = null; try { x = JSON.parse(r[2]); } catch (e) {} return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), venue: r[1], prefs: x }; }) };
 }
+/* Results report (day 7 launch report, day 30 before-vs-after) for admin.html. Baseline = the venue's own
+ * "starting numbers" from setup.html (prefs.base). Counts come from the Leads sheet since the setup was sent. */
+function results(k) {
+  if (k !== adminKey()) return { ok: false, error: 'Admin key not valid' };
+  const P = loadPrefs(), start = P.sentAt ? new Date(P.sentAt).getTime() : 0, now = Date.now();
+  const leads = rows().map(x => x.lead).filter(l => l.id && !/test/i.test(String(l.name)));
+  const ts = l => l.created instanceof Date ? l.created.getTime() : new Date(l.created).getTime();
+  const win = from => {
+    const L = leads.filter(l => { const t = ts(l); return t && t >= from; });
+    const secs = L.map(l => Number(l.replySecs)).filter(n => n > 0).sort((a, b) => a - b);
+    const off = L.filter(l => { const d = new Date(ts(l)), h = d.getHours(), w = d.getDay(); return h < 8 || h >= 18 || w === 0 || w === 6; });
+    return { inquiries: L.length, answered: secs.length, medianSecs: secs.length ? secs[Math.floor(secs.length / 2)] : null,
+      afterHours: off.length, tours: L.filter(l => l.tourAt).length, followups: L.reduce((a, l) => a + (Number(l.followups) || 0), 0),
+      cold: L.filter(l => l.status === 'Cold').length };
+  };
+  return { ok: true, venue: VENUE.name, liveSince: P.sentAt || '', base: P.base || null,
+    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start) };
+}
 function publicLook() {
   const L = (loadPrefs().look) || {};
   return { ok: true, name: VENUE.name, tagline: VENUE.tagline, phone: VENUE.phone, main: VENUE.colors.main, accent: VENUE.colors.accent, font: L.font || 'serif', shape: L.shape || 'pill' };
@@ -251,6 +269,7 @@ function doGet(e) {
   if (q.api === 'prefs') return json(prefsForPage(q.k));
   if (q.api === 'look') return json(publicLook());
   if (q.api === 'subs') return json(submissions(q.k));
+  if (q.api === 'results') return json(results(q.k));
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);

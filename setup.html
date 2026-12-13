@@ -429,6 +429,25 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
+<section class="step" data-min="1">
+ <div class="main">
+  <h1>Your starting numbers</h1><p class="lead">So your 30-day results report can show before and after. Rough guesses are fine, and only we see them.</p>
+  <div class="two">
+   <div class="q"><label for="f-binq">Wedding inquiries a month</label><input id="f-binq" type="number" inputmode="numeric" min="0" data-k="base.inq" data-num placeholder="e.g. 15"></div>
+   <div class="q"><label for="f-btours">Tours a month</label><input id="f-btours" type="number" inputmode="numeric" min="0" data-k="base.tours" data-num placeholder="e.g. 6"></div>
+   <div class="q"><label for="f-bbooked">Weddings booked in the last 12 months</label><input id="f-bbooked" type="number" inputmode="numeric" min="0" data-k="base.booked" data-num placeholder="e.g. 30"></div>
+   <div class="q"><label for="f-bworth">A typical wedding is worth <small>($, all in)</small></label><input id="f-bworth" type="number" inputmode="numeric" min="0" step="500" data-k="base.worth" data-num placeholder="e.g. 9000"></div>
+  </div>
+  <div class="q" style="margin-top:6px"><span class="l">How fast does a couple usually hear back today?</span>
+   <div class="opts c2">
+    <label class="opt"><input type="radio" name="base.reply" value="hour"><span class="dot"></span><span><b>Within an hour</b></span></label>
+    <label class="opt"><input type="radio" name="base.reply" value="same"><span class="dot"></span><span><b>Same day</b></span></label>
+    <label class="opt"><input type="radio" name="base.reply" value="next"><span class="dot"></span><span><b>Next day</b></span></label>
+    <label class="opt"><input type="radio" name="base.reply" value="later"><span class="dot"></span><span><b>2 days or more</b></span></label>
+   </div></div>
+ </div>
+</section>
+
 <section class="step" data-min="0">
  <div class="main" id="rev"></div>
 </section>
@@ -458,6 +477,7 @@ var V = window.VENUE || {};
 var DEF = {
   biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: V.phone || '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN', legal: '', ein: '' },
   conn: {}, help: {}, web: { has: 'yes', newSite: 'no' },
+  base: { inq: 18, tours: 6, booked: 24, worth: 9000, reply: 'next' },
   ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm', long: false, emoji: false, avoid: '' },
   ap: { msgs: 'first', week1: true, tours: 'auto' },
   tours: { bookStyle: ['slots'], schedLink: '', bookLink: '', slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
@@ -471,7 +491,7 @@ var DEF = {
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
 var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
 var FRESH = !localStorage.getItem(STORE);
-if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.ai.name = ''; P.info.facts = ''; }
+if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.info.facts = ''; }
 P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
 if (P.look.logo && (P.look.logo.up || P.look.logo.id === 'tmp')) P.look.logo = null;
 function get(k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, P); }
@@ -763,6 +783,7 @@ function renderReview() {
     ['Tours and dates', 6, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
     ['What it knows', 8, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
     ['Follow-ups and alerts', 10, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off']]],
+    ['Starting numbers', 14, [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()]]],
     ['Your look', 11, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
   ];
   var need = [!P.biz.venue && 'venue name', !EMAIL.test(P.biz.email || '') && 'alert email', !P.ai.name && 'reply name'].filter(Boolean);
