@@ -172,7 +172,7 @@ const DEFAULTS = { OWNER_EMAIL: SETTINGS.OWNER_EMAIL, FOLLOWUP_DAYS: SETTINGS.FO
 // New columns are added at the end so older sheets keep working.
 const COLS = ['id', 'created', 'name', 'partner', 'email', 'phone', 'type', 'date', 'guests', 'budget',
   'message', 'status', 'replyBy', 'replySecs', 'tourAt', 'remind24', 'remind2', 'followups', 'lastNote',
-  'threadId', 'msgId', 'subject', 'eventId', 'seen', 'site', 'source', 'paused', 'outcome', 'after', 'afterAt', 'needsAt'];
+  'threadId', 'msgId', 'subject', 'eventId', 'seen', 'site', 'source', 'paused', 'outcome', 'after', 'afterAt', 'needsAt', 'smsOk'];
 const H = 3600 * 1000, DAY = 24 * H, TAG = 'X-Reply-Vow';
 const props = () => PropertiesService.getScriptProperties();
 
@@ -473,7 +473,7 @@ function doGet(e) {
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
   let out;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -492,6 +492,8 @@ function submitInquiry(d, o) {
     flex: d.flex === true || d.flex === 'true' || d.flex === 1 || d.flex === '1',
     tourPref: (Array.isArray(d.tourPref) ? d.tourPref : d.tourPref ? [d.tourPref] : []).map(x => clean(x, 40)).filter(Boolean).slice(0, 8)
   };
+  // "Text me tour reminders" box on the form: kept with the date it was given, as proof of consent
+  if ((d.smsOk === true || d.smsOk === 'true' || d.smsOk === 1 || d.smsOk === '1') && lead.phone) lead.smsOk = 'yes ' + new Date(started).toISOString() + ' via ' + (lead.source || 'form');
   if (!lead.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return { ok: false, error: 'Please add your name and a valid email.' };
   if (lead.date && !/^\d{4}-\d{2}-\d{2}$/.test(lead.date)) lead.date = '';
   // Extra answers from the form are kept with the message in the sheet (the reply itself uses the clean message).
@@ -818,9 +820,11 @@ function tick() {
       if (!l.remind24 && now >= t - 24 * H && now < t - 2 * H) {
         threadSend(row, `Just a reminder that your tour is tomorrow at ${fmtClock(t)}. We can't wait to see you.`, { tour: t, pre: 'Your tour is tomorrow', noDraft: true, badge: 'Tomorrow', title: 'See you tomorrow' });
         update(row, { remind24: 'sent' });
+        if (typeof smsTourReminder === 'function') try { smsTourReminder(row, '24'); } catch (err) { Logger.log('Text reminder failed: ' + err); }
       } else if (!l.remind2 && now >= t - 2 * H && now < t) {
         threadSend(row, `See you in 2 hours! ${VENUE.meetSpot}`, { tour: t, pre: 'See you in 2 hours', noDraft: true, badge: 'Today', title: 'See you in 2 hours' });
         update(row, { remind2: 'sent' });
+        if (typeof smsTourReminder === 'function') try { smsTourReminder(row, '2'); } catch (err) { Logger.log('Text reminder failed: ' + err); }
       } else if (now >= t + VENUE.tourMinutes * 60000) {
         try { tourEnded(row); } catch (err) { Logger.log('Tour end failed for ' + l.id + ': ' + err); }
       }
@@ -841,6 +845,7 @@ function tick() {
     }
   });
   try { afterWedding(); } catch (err) { Logger.log('After-wedding failed: ' + err); }
+  if (typeof textingTick === 'function') try { textingTick(); } catch (err) { Logger.log('Texting failed: ' + err); }
 }
 
 /* True while a first reply written in approval mode is still sitting in Gmail Drafts (or was discarded). */

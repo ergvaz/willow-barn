@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texting terms | Willow Barn</title>
+<meta name="description" content="Texting terms and privacy for tour reminders.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f5d46">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%232f5d46%27/%3E%3Ctext%20x=%2732%27%20y=%2744%27%20font-family=%27Georgia,serif%27%20font-size=%2736%27%20text-anchor=%27middle%27%20fill=%27%23ffffff%27%3EW%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=Hanken+Grotesk:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="pages.css">
+<style>:root{color-scheme:light;--pg:#faf8f3;--card:#ffffff;--ink:#18231d;--mut:#55645b;--m:#2f5d46;--on:#ffffff;--a:#d9a441;--soft:#eef4f0;--ln:#e4e0d4;--link:#2f5d46;--top:#2f5d46;--topink:#ffffff;--topmut:#d7e7dd;--bad:#b5532a;--badbg:#fbeee6;--hf:"Cormorant Garamond",Georgia,serif;--bf:"Hanken Grotesk",system-ui,sans-serif;--hw:600;--r:18px;--rb:999px}</style>
+</head>
+<style>.pg-card.terms{max-width:720px;text-align:left}.terms h1{margin-bottom:6px}.terms h2{font-family:var(--hf);font-weight:var(--hw);font-size:24px;margin:26px 0 6px}.terms p,.terms li{line-height:1.6}.terms ul{padding-left:20px}.terms .upd{color:var(--mut);font-size:14px}</style>
+</head>
+<body>
+<header class="pg-top"><a href="./" id="pg-name">Willow Barn</a><p id="pg-tag"></p></header>
+<main class="pg-card terms">
+<h1>Texting terms</h1>
+<p class="upd">Last updated December 14, 2026</p>
+<h2>What you get</h2>
+<p><b class="vn">Willow Barn</b> tour reminders. If you tick the "Text me tour reminders" box when you ask about a date, we text you twice for each tour you book: the day before, and two hours before. If you call us and we miss it, we may send one text with a link to check your date. We never send marketing texts.</p>
+<h2>How often</h2>
+<p>About 2 texts per tour you book. Message frequency varies. Message and data rates may apply.</p>
+<h2>How to stop</h2>
+<p>Reply <b>STOP</b> to any text and we stop right away. You get one text confirming it, then nothing more. Reply <b>START</b> to get reminders again. Reply <b>HELP</b> for help, or call <a class="vp" href="tel:5550104477">(555) 010-4477</a>.</p>
+<p>Ticking the box is never needed to tour or book. Carriers are not liable for delayed or undelivered messages.</p>
+<h2>Privacy</h2>
+<ul>
+<li>We use your number only to send these reminders and to answer you.</li>
+<li>We do not sell or share your mobile number or your consent to receive texts with anyone else for their marketing.</li>
+<li>Your number is kept with your inquiry so we know who you are. Ask us any time and we delete it.</li>
+<li>Texts are sent through Twilio, our texting provider, only on our behalf.</li>
+</ul>
+<h2>Questions</h2>
+<p>Call <a class="vp" href="tel:5550104477">(555) 010-4477</a> or reply to any of our emails.</p>
+</main>
+<footer class="pg-foot"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></footer>
+<script>
+(function () {
+  var V = { willow: ['Willow Barn', '(555) 010-4477', ''], lumen: ['The Lumen Loft', '(555) 010-2180', 'lumen/'], larkspur: ['Larkspur Gardens', '(555) 010-7714', 'larkspur/'] };
+  var k = (location.search.match(/[?&]site=([a-z]+)/) || [])[1], v = V[k] || V.willow;
+  document.title = 'Texting terms | ' + v[0];
+  var n = document.getElementById('pg-name'); n.textContent = v[0]; n.setAttribute('href', './' + v[2]);
+  Array.prototype.forEach.call(document.querySelectorAll('.vn'), function (e) { e.textContent = v[0]; });
+  Array.prototype.forEach.call(document.querySelectorAll('.vp'), function (e) { e.textContent = v[1]; e.setAttribute('href', 'tel:' + v[1].replace(/\D/g, '')); });
+})();
+</script>
+</body>
+</html>
