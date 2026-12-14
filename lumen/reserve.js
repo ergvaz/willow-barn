@@ -61,6 +61,16 @@
   });
   $('name').addEventListener('input', function () { if ($('f-name').classList.contains('bad')) field('name', okName()); });
   $('email').addEventListener('input', function () { if ($('f-email').classList.contains('bad')) field('email', okEmail()); });
+  /* Once a real email is typed, the engine is told (one time per email and date). If they never press Send, it emails them once later with a link back here. */
+  var told = '';
+  function tellStarted() {
+    var em = $('email').value.trim().toLowerCase();
+    if (!okEmail() || !st.date || st.sent || told === em + '|' + st.date || !RV.live.started) return;
+    told = em + '|' + st.date;
+    RV.live.started({ name: $('name').value.trim(), email: em, date: st.date, guests: st.guests });
+  }
+  $('email').addEventListener('change', tellStarted);
+  $('email').addEventListener('blur', tellStarted);
   $('3').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!st.date || RV.isBooked(st.date)) { show(1); $('e1').textContent = 'That date was just taken. Please pick another open date.'; return; }
@@ -81,6 +91,12 @@
     if (st.date && RV.isBooked(st.date)) { var k = st.date; st.date = ''; if (st.step !== 4) { if (st.step !== 1) show(1); paint(); taken(k); return; } }
     paint();
   });
+  /* The "Finish holding your date" email links here with ?date=YYYY-MM-DD&g=<guests>: start with those filled in. */
+  (function () {
+    var q = {}; String(location.search || '').replace(/^\?/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) { try { q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')); } catch (e) { } } });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(q.date || '') && RV.parse(q.date).getTime() > Date.now() && !RV.isBooked(q.date)) { st.date = q.date; cal.set(q.date); }
+    if (q.g && V.guestOptions.some(function (g) { return g[0] === q.g; })) st.guests = q.g;
+  })();
   setTimeout(function () { gaveUp = true; paint(); }, 9000);
   paint();
 })();

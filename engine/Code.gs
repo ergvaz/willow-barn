@@ -40,6 +40,7 @@ const VENUES = {
   tourTimes: [[4, 16], [6, 10], [6, 13], [0, 12]], // [weekday 0=Sun, hour]
   tourLength: 'about 45 minutes', tourMinutes: 45,
   planQuestion: 'will the ceremony be here too, or just the reception?',
+  planQuestionEvent: 'is it a party, a dinner or something else, and are you thinking daytime or evening?',
   faq: [
     ['Rain plan', /rain|weather/i, 'If it rains, the ceremony moves under the covered willow pavilion, and the barn doors open right onto it.'],
     ['Caterers', /cater|food|menu/i, 'Any licensed and insured caterer is welcome, with no catering minimum. We share a list of five we love.'],
@@ -87,6 +88,7 @@ const VENUES = {
     tourTimes: [[3, 17.5], [6, 11], [6, 14]], // Wed 5:30 PM, Sat 11 AM and 2 PM (17.5 = 5:30 PM)
     tourLength: 'about 30 minutes', tourMinutes: 30, tourDays: 'Wednesday evenings and Saturdays',
     planQuestion: 'are you picturing the ceremony on the rooftop, or inside the Main Hall?',
+    planQuestionEvent: 'are you picturing a seated dinner, or more of a standing reception with the rooftop open?',
     faq: [
       ['Rain plan', /rain|weather|wind/i, 'If the weather turns, the ceremony moves into the Main Hall in front of the west windows, so you keep the skyline behind you. We make the call together by noon that day.'],
       ['Caterers', /cater|food|menu/i, 'Any licensed caterer is welcome and there is no food minimum. The loft has a full prep kitchen, and we share a list of six caterers who know the space well.'],
@@ -132,6 +134,7 @@ const VENUES = {
     tourTimes: [[2, 10], [3, 14], [4, 16], [5, 11], [6, 10]], // by request, Tuesday to Saturday
     tourLength: 'about an hour', tourMinutes: 60, tourDays: 'by appointment, Tuesday to Saturday',
     planQuestion: 'are you picturing the ceremony in the rose garden, or under glass in the Conservatory?',
+    planQuestionEvent: 'are you picturing the garden itself, or the Conservatory if the weather turns?',
     faq: [
       ['Roses in bloom', /bloom|flower|season|roses/i, 'The roses are at their fullest from late May to early July, with a second flush in September. The Conservatory is green all year.'],
       ['Rain plan', /rain|weather|wet/i, 'If it rains, the ceremony moves under glass in the Conservatory. You still see the garden on every side, and nobody gets wet.'],
@@ -411,7 +414,7 @@ function nextStepNote() {
 
 /* Extra writing rules built from the venue's choices. */
 function rules() {
-  const A = SETTINGS.AI, P = loadPrefs(), x = [RULES];
+  const A = SETTINGS.AI, P = loadPrefs(), x = [RULES.replace('personally today', 'personally ' + backAI())];
   x.push(A.persona === 'assistant'
     ? `You are ${VENUE.owner}, ${VENUE.name}'s virtual assistant. In a first email, say so in one short clause.`
     : `Write as ${VENUE.owner} on the ${VENUE.name} team, in first person.`);
@@ -421,7 +424,7 @@ function rules() {
   if (A.avoid) x.push('Never use these words or phrases: ' + clean(A.avoid, 300) + '.');
   if (SETTINGS.PRICE === 'none') x.push('Do NOT share any prices. Say pricing depends on the date and guest count and is best covered on a tour.');
   if (SETTINGS.PRICE === 'range') x.push('When pricing comes up, give the range from lowest to highest for that day type instead of one number.');
-  if (SETTINGS.NEVER.length) x.push('Never answer questions about: ' + SETTINGS.NEVER.map(s => clean(s, 60)).join(', ') + '. For those, say the owner will reply personally today.');
+  if (SETTINGS.NEVER.length) x.push('Never answer questions about: ' + SETTINGS.NEVER.map(s => clean(s, 60)).join(', ') + '. For those, say the owner will reply personally ' + backAI() + '.');
   if (SITE === 'willow' && P.style) x.push('Match the voice of these past emails from the venue (style only, do not copy facts from them):\n' + P.style.slice(0, 4000));
   return x.join('\n');
 }
@@ -470,6 +473,7 @@ function doGet(e) {
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'go') return q.json ? json(goTap(q.lead, q.u, q.t)) : goClick(q.lead, q.u, q.t);
+  if (q.api === 'away') return awayGet(q);
   if (q.api === 'kb') { const r = kbApprove(q.row, q.t); return page(r.kind, r.title, r.msg); }
   if ((q.api === 'booked' || q.api === 'details') && typeof bookedGet === 'function') return bookedGet(q); // Booked.gs: owner links and the details page
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
@@ -484,7 +488,7 @@ function doGet(e) {
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
   let out;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -512,6 +516,9 @@ function submitInquiry(d, o) {
 
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
+    try { startedDone(SITE, lead.email); } catch (err) { Logger.log('Unfinished-booking check failed: ' + err); }
+    const twin = sameCouple(lead);
+    if (twin) return joinCouple(twin, lead, started);
     const facts = availabilityFacts(lead);
     let body = claudeFirst(lead, facts), by = 'Claude';
     if (!body) { body = templateFirst(lead, facts); by = 'Template'; }
@@ -584,17 +591,26 @@ const RULES = [
 function claudeFirst(lead, facts) {
   return askClaude(`You write the first email reply for ${VENUE.name}, a wedding and event venue, as ${VENUE.owner}.\n${rules()}\n` +
     `Write 70 to 140 words in 2 or 3 short paragraphs. If availability says taken or flexible, offer the listed dates. ` +
-    `Answer any question they asked. End with this one question: ${VENUE.planQuestion} Below your text ${nextStepNote()}\n\nVENUE FACTS:\n${venueFacts()}`,
+    `Answer any question they asked. End with this one question: ${planQ(lead)} Below your text ${nextStepNote()}\n\nVENUE FACTS:\n${venueFacts()}`,
     'NEW INQUIRY:\n' + JSON.stringify({ name: lead.name, partner: lead.partner, eventType: lead.type,
       requestedDate: lead.date ? fmtDate(lead.date) : 'flexible', flexibleOnDate: !!lead.flex, guests: lead.guests, budget: lead.budget, message: lead.message,
       tourDaysThatSuitThem: (lead.tourPref || []).join(', ') }) +
     '\n\nAVAILABILITY (computed, always correct):\n' + JSON.stringify(facts));
 }
 
+/* Weddings, other events, and planners asking for a client each get their own wording. */
+function isWedding(l) { return !String(l.type || '').trim() || /wedding|elope/i.test(String(l.type)); }
+function isPlanner(l) { return /\b(my|our) (client|bride|couple)s?\b|on behalf of|\b(wedding|event) (planner|coordinator)\b|\bi'?m (a|the) planner\b/i.test(String(l.message || '')); }
+function forWhat(l) { return isPlanner(l) ? (isWedding(l) ? ' for your clients\' wedding' : ' for your clients\' event') : isWedding(l) ? ' for your wedding' : (/^(corporate|company|business)/i.test(String(l.type)) || /\b(corporate|company|business|our team|staff|office|offsite|holiday party for)\b/i.test(String(l.message || ''))) ? ' for your company event' : ' for your event'; }
+function planQ(l) {
+  if (isPlanner(l)) return 'what matters most to your clients for the day, so I can show you the right spaces?';
+  if (isWedding(l)) return VENUE.planQuestion;
+  return VENUE.planQuestionEvent || 'what kind of event are you planning, and what matters most to you for the day?';
+}
 function templateFirst(lead, f) {
   const P = [];
-  let p1 = (SETTINGS.AI.persona === 'assistant' ? `I'm ${VENUE.owner}, ${VENUE.name}'s virtual assistant. ` : '') + `Thank you for thinking of ${VENUE.name}${lead.type === 'Wedding' ? ' for your wedding' : ''}! `;
-  if (f.status === 'check') p1 += `${fmtDate(lead.date)} needs a personal look from our team, so we'll check it and get back to you today.`;
+  let p1 = (SETTINGS.AI.persona === 'assistant' ? `I'm ${VENUE.owner}, ${VENUE.name}'s virtual assistant. ` : '') + `Thank you for thinking of ${VENUE.name}${forWhat(lead)}! `;
+  if (f.status === 'check') p1 += `${fmtDate(lead.date)} needs a personal look from our team, so we'll check it and get back to you ${backWhen()}.`;
   else if (f.status === 'flexible') p1 += `Since you're flexible, a few Saturdays still open are ${list(f.options)}. Other days of the week have more choice and cost less.`;
   else if (f.status === 'taken') p1 += `I'm sorry, ${fmtDate(lead.date)} is already spoken for. The closest dates still open are ${list(f.options)}.`;
   else if (f.priceShared === false) p1 += `Good news: ${fmtDate(lead.date)} is open right now. Pricing depends on your date and guest count, so I'd love to walk you through it on a tour.`;
@@ -606,10 +622,10 @@ function templateFirst(lead, f) {
   if (f.status === 'open' && !f.fitsBudget) extra.push(`If budget matters, weekday and off-season dates start at ${money(f.cheapest)} with everything included.`);
   if (extra.length) p2 += ' ' + extra.join(' ');
   P.push(p2);
-  if (!canTour() && bookLink()) P.push(`When you're ready, you can hold your date online with the button below. Quick question in the meantime: ${VENUE.planQuestion}`);
-  else if (!canTour()) P.push(`Reply with a few days that work for a visit and I'll set it up. Quick question in the meantime: ${VENUE.planQuestion}`);
+  if (!canTour() && bookLink()) P.push(`When you're ready, you can hold your date online with the button below. Quick question in the meantime: ${planQ(lead)}`);
+  else if (!canTour()) P.push(`Reply with a few days that work for a visit and I'll set it up. Quick question in the meantime: ${planQ(lead)}`);
   else P.push((useOurTimes() && (lead.tourPref || []).length ? `You mentioned ${list(lead.tourPref.map(x => String(x).toLowerCase()))} would suit you for a visit, so the closest open times are below. ` : '') +
-    `Quick question so I can plan your visit: ${VENUE.planQuestion}`);
+    `Quick question so I can plan your visit: ${planQ(lead)}`);
   return P.join('\n\n');
 }
 
@@ -637,13 +653,13 @@ function answerReply(l, text) {
     const fa = faqAnswers(text);
     if (action === 'cancel') body = `No problem at all, your tour on ${fmtTime(Number(l.tourAt))} is cancelled. Whenever you're ready, just reply here and we'll find a new time.`;
     else if (action === 'move') body = useOurTimes() ? `Of course! Here are the next open tour times. Tap the one that works and I'll move your visit.` : schedLink() ? `Of course! Use the button below to pick a new time that works.` : `Of course! Which days work best for you? I'll find a new time.`;
-    else if (action === 'lost') body = `Thank you so much for letting me know, and congratulations! I hope your day is everything you're dreaming of.`;
+    else if (action === 'lost') body = isWedding(l) && !isPlanner(l) ? `Thank you so much for letting me know, and congratulations! I hope your day is everything you're dreaming of.` : `Thank you so much for letting me know. I hope it's a wonderful event, and we'd love to host you another time.`;
     else if (fa.length) body = fa.join(' ') + (offer ? (canTour() ? '\n\nThe best way to picture your day is to walk it. Tap a tour time below.' : bookLink() ? '\n\nWhenever you\'re ready, you can hold your date with the button below.' : '') : '');
-    else body = `Thank you for your note! I'm reading it now and will get back to you personally today.` + (offer && canTour() ? ' In the meantime, you can grab a tour time below.' : '');
+    else body = (awayUntil() ? `Thank you for your note! ${SETTINGS.AI.persona === 'assistant' ? VENUE.human + ' is' : 'I\'m'} away until ${backDay()}, and ${SETTINGS.AI.persona === 'assistant' ? 'will' : 'I\'ll'} get back to you personally then.` : `Thank you for your note! I'm reading it now and will get back to you personally today.`) + (offer && canTour() ? ' In the meantime, you can grab a tour time below.' : '');
   }
   let needsOwner = false;
   if (/\[\[OWNER\]\]/.test(body)) { needsOwner = true; body = body.replace(/\s*\[\[OWNER\]\]\s*/g, ' ').trim(); }
-  if (by === 'Template' && /get back to you personally today/.test(body)) needsOwner = true;
+  if (by === 'Template' && /get back to you personally (today|then)/.test(body)) needsOwner = true;
   return { body, action, offer, by, needsOwner };
 }
 
@@ -669,10 +685,10 @@ function faqAnswers(text) { return VENUE.faq.filter(f => f[1].test(text || '')).
 
 /* ======================= 7. TOUR BOOKING ======================= */
 function tourSlots(n) {
-  const cal = CalendarApp.getDefaultCalendar(), out = [], now = Date.now(), blocked = SETTINGS.EVENT ? SETTINGS.EVENT.blocked : [];
+  const cal = CalendarApp.getDefaultCalendar(), out = [], now = Date.now(), blocked = SETTINGS.EVENT ? SETTINGS.EVENT.blocked : [], away = awayUntil();
   for (let i = 0; i < 40 && out.length < n; i++) {
     const d = new Date(now + i * DAY);
-    if (blocked.indexOf(iso(d)) >= 0) continue;
+    if (blocked.indexOf(iso(d)) >= 0 || (away && iso(d) < away)) continue; // no tours offered while the owner is away
     const day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), tours = cal.getEvents(day0, new Date(day0.getTime() + DAY)).filter(x => /^(Tour|REQUESTED tour)/.test(x.getTitle()) && !otherVenueTour(x)).length;
     let left = (SETTINGS.TOURS_PER_DAY || 99) - tours;
     VENUE.tourTimes.filter(t => t[0] === d.getDay()).sort((a, b) => a[1] - b[1]).forEach(t => {
@@ -804,7 +820,7 @@ function morningSummary() {
       alertOwner('Your morning summary', lines.filter(x => x !== '').join('\n\n'), null,
         { badge: Utilities.formatDate(now, Session.getScriptTimeZone(), 'EEEE, MMMM d'), tone: 'info', title: 'Good morning' + (VENUE.human ? ', ' + VENUE.human : ''),
           body: `Here is ${VENUE.name} today.` + (list.length ? '' : ' Nothing new since yesterday.'),
-          stats: [[String(fresh.length), 'New inquiries'], [String(tours.length), 'Tours today'], [String(asks.length), 'Waiting for your OK']], list, buttons: sheetButtons() });
+          stats: [[String(fresh.length), 'New inquiries'], [String(tours.length), 'Tours today'], [String(asks.length), 'Waiting for your OK']], list, buttons: sheetButtons().concat([awayButton()]) });
     } catch (err) { Logger.log('Summary failed for ' + key + ': ' + err); }
   });
 }
@@ -820,12 +836,16 @@ function tick() {
     useVenue(k);
     try { readInbox(all); } catch (err) { Logger.log('Inbox failed for ' + k + ': ' + err); }
     try { spotSchedulerTours(all); } catch (err) { Logger.log('Scheduler check failed for ' + k + ': ' + err); }
+    try { spotBookedOnCalendar(all); } catch (err) { Logger.log('Booked check failed for ' + k + ': ' + err); }
   });
   all = rows();
+  try { unfinishedTick(all); } catch (err) { Logger.log('Unfinished bookings failed: ' + err); }
+  try { welcomeBack(all); } catch (err) { Logger.log('Welcome back failed: ' + err); }
   all.forEach(row => {
     const l = row.lead;
     useVenue(siteOf(l)); // every row is worked on as its own venue
     try { checkReplies(row); } catch (err) { Logger.log('Reply check failed for ' + l.id + ': ' + err); }
+    if (l.status === 'Tour booked' && l.tourAt && Number(l.tourAt) > now) { try { if (tourChanged(row)) return; } catch (err) { Logger.log('Tour check failed for ' + l.id + ': ' + err); } }
     if (l.status === 'Tour booked' && l.tourAt) {
       const t = Number(l.tourAt);
       if (!l.remind24 && now >= t - 24 * H && now < t - 2 * H) {
@@ -915,7 +935,9 @@ function checkReplies(row) {
   const why = handoffReason(l, text);
   if (why) {
     props().setProperty('Q_' + l.id, text.slice(0, 1500));
-    threadSend(row, `Thank you for your note! ${VENUE.human} will reply to you personally today.`, { pre: VENUE.human + ' will reply personally today', noDraft: true });
+    const aw = awayUntil();
+    threadSend(row, aw ? `Thank you for your note! ${VENUE.human} is away until ${backDay()} and will reply to you personally then.` : `Thank you for your note! ${VENUE.human} will reply to you personally today.`,
+      { pre: VENUE.human + ' will reply personally ' + (aw ? 'on ' + backDay() : 'today'), noDraft: true });
     update(row, { lastNote: 'Handed to the owner: ' + why });
     flagNeeds(row, text, why, true);
     return;
@@ -981,10 +1003,10 @@ function sendMail(to, subject, text, html, thread, draft) {
 /* Send a follow-on email into the couple's thread. */
 function threadSend(row, body, o) {
   const l = row.lead, subj = String(l.subject || ('Your date at ' + VENUE.name)), subject = 'Re: ' + subj;
-  const mail = coupleMail({ pre: o.pre, body, name: l.name, slots: o.slots || [], leadId: l.id, tour: o.tour, links: o.links, badge: o.badge, title: o.title, buttons: o.buttons,
+  const mail = coupleMail({ pre: o.pre, body, name: l.name, hi: o.hi, slots: o.slots || [], leadId: l.id, tour: o.tour, links: o.links, badge: o.badge, title: o.title, buttons: o.buttons,
     slotIntro: Number(l.tourAt) > Date.now() ? 'Tap a new time to move your tour:' : 'Pick a tour time:' });
   const draft = SETTINGS.APPROVE === 'all' && !o.noDraft;
-  const r = sendMail(l.email, subject, mail.text, mail.html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null, draft);
+  const r = sendMail(toList(l), subject, mail.text, mail.html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null, draft);
   if (draft) props().setProperty('D_' + l.id, normBody(body));
   if (!l.threadId && r.threadId) update(row, { threadId: r.threadId, msgId: r.msgId, subject: subj });
   if (draft) alertOwner('Waiting for your OK: ' + l.name, 'An email to ' + l.name + ' is in your Gmail Drafts. Open it and tap Send.\n\n' + body, null,
@@ -1024,7 +1046,7 @@ function gmailButtons(what, threadId) {
 function mailVenue() { return { name: VENUE.name, tagline: VENUE.tagline, address: VENUE.address, phone: VENUE.phone, colors: VENUE.colors, heroUrl: VENUE.heroUrl || '' }; }
 function coupleMail(o) {
   const m = { design: (VENUE.mail || {}).design || 'barn', venue: mailVenue(), kind: 'couple', pre: o.pre || '', badge: o.badge || '', title: o.title || '',
-    greeting: 'Hi ' + first(o.name) + ',', body: o.body, signoff: signoff() + ',', signName: signName(), footerNote: SETTINGS.AI.footer ? AI_NOTE : '' };
+    greeting: 'Hi ' + (o.hi || first(o.name)) + ',', body: o.body, signoff: signoff() + ',', signName: signName(), footerNote: SETTINGS.AI.footer ? AI_NOTE : '' };
   if (o.tour) m.tour = { when: fmtTime(o.tour), length: VENUE.tourLength, where: VENUE.address, note: VENUE.directions + ' ' + VENUE.meetSpot, mapUrl: mapLink(), calUrl: calLink(o.tour) };
   const hasSlots = !!(o.slots && o.slots.length && o.leadId);
   if (hasSlots) {
@@ -1058,7 +1080,7 @@ function mailText(m) {
   return x.join('\n\n');
 }
 
-function page(kind, title, msg, ms) {
+function page(kind, title, msg, ms, extra) {
   const C = VENUE.colors, ok = kind === 'ok';
   const map = mapLink(), tag = rvMail_mix(rvMail_on(C.main), C.main, 0.22);
   const details = ms ? `<div class="box"><div class="lbl">Your tour</div><div class="when">${esc(fmtTime(ms))}</div>
@@ -1081,7 +1103,7 @@ h2{font:26px/1.2 Georgia,serif;margin:0 0 8px}p.msg{margin:0 0 20px;color:#4a554
     ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${C.main}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`
     : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#b5532a" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg>`}</div>
 <h2>${esc(title)}</h2><p class="msg">${esc(msg)}</p>${details}
-<div class="foot">Questions? Call ${esc(VENUE.phone)} or reply to our email.</div></div></body></html>`;
+${extra || `<div class="foot">Questions? Call ${esc(VENUE.phone)} or reply to our email.</div>`}</div></body></html>`;
   return HtmlService.createHtmlOutput(html).setTitle(title + ' | ' + VENUE.name).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -1647,14 +1669,30 @@ function afterTour(row) {
   const l = row.lead, now = Date.now(), t0 = Number(l.afterAt) || 0, step = Number(l.after) || 0;
   if (!t0) return;
   if (l.status === 'No-show') { if (now - t0 >= 7 * DAY) update(row, { status: 'Cold', lastNote: 'No-show, no answer' }); return; }
-  if (!l.outcome) { if (now - t0 >= 3 * H) update(row, { outcome: 'assumed', lastNote: 'No tap from the owner: assumed they came' }); else return; }
+  if (!l.outcome) { // the owner hasn't said how it went: nudge them once, and never thank a couple for a visit that may not have happened
+    if (now - t0 < 3 * H) return;
+    if (!props().getProperty('TQ_' + l.id)) {
+      props().setProperty('TQ_' + l.id, String(now));
+      alertOwner('Still need: how did ' + l.name + '\'s tour go?', `One tap tells us what to send ${l.name}:\n\n` + Object.keys(OUTCOMES).map(k => OUTCOMES[k] + ': ' + actUrl('outcome', l.id, k)).join('\n') +
+        '\n\nNo tap by tomorrow morning and we send a neutral note that works either way.', null,
+        { badge: 'Tour done', tone: 'info', title: 'How did ' + first(l.name) + '\'s tour go?', body: 'One tap picks the right follow-up. No tap by tomorrow morning and we send a neutral note that works whether they came or not.',
+          facts: leadFacts(l), buttons: Object.keys(OUTCOMES).map((k, i) => ({ label: OUTCOMES[k], url: actUrl('outcome', l.id, k), primary: i === 0 })) });
+      return;
+    }
+    if (now - t0 < 14 * H || new Date().getHours() < 9) return;
+    update(row, { outcome: 'assumed', lastNote: 'No tap from the owner: neutral note' }); l.outcome = 'assumed';
+  }
   if (step >= 99) return;
   if (now - t0 >= 14 * DAY) { update(row, { status: 'Cold', after: 99, lastNote: 'Toured, no answer' }); return; }
   if (isPaused(l)) return;
   const ns = nextStepText(), keen = l.outcome === 'loved', f = l.date ? availabilityFacts(l) : null, open = f && f.status === 'open';
   const send = (body, o) => { threadSend(row, body, Object.assign({ noDraft: true, links: false }, o)); update(row, { after: step + 1, lastNote: 'After-tour note ' + (step + 1) + ' sent' }); };
   const btn = ns.button ? { buttons: [ns.button] } : {};
-  if (step === 0 && now - t0 >= 2 * H) {
+  if (step === 0 && l.outcome === 'assumed') { // we don't know if they came: one note that fits both, then straight to the day 4 check-in
+    send(`Thanks again for planning a visit to ${VENUE.name}. If any questions came up, just reply here.\n\nAnd if plans changed and you couldn't make it, no problem at all. Reply with a day that works and I'll find you a new time.`,
+      { pre: 'Thanks for planning a visit', title: 'Thanks for planning a visit' });
+    update(row, { after: 2 });
+  } else if (step === 0 && now - t0 >= 2 * H) {
     send((keen ? `Thank you so much for visiting today! It was a joy showing you around, and I hope you can picture your day here.` :
       `Thank you for coming out to see ${VENUE.name} today! I hope it gave you a good feel for the place.`) +
       `\n\nIf any questions came up on the drive home, just reply here. ${keen ? ns.text : ''}`.trim(), Object.assign({ pre: 'Thank you for visiting', title: 'Thank you for visiting' }, btn));
@@ -1663,7 +1701,8 @@ function afterTour(row) {
     send(`Here's a quick recap of your visit, so it's all in one place.${l.date ? `\n\nYour date: ${fmtDate(l.date)}${open ? ', still open as of this morning.' : '.'}` : ''}${price} That includes ${P.includesShort}.` +
       `\n\nA signed agreement and a ${P.depositPct}% deposit hold the date. ${ns.text}`, Object.assign({ pre: 'Your visit, in one place', title: 'Your visit, in one place' }, btn));
   } else if (step === 2 && now - t0 >= 4 * DAY) {
-    send(`Just checking in: did any questions come up after your tour? I'm happy to help with anything, from guest count to the timeline of the day.`, { pre: 'Any questions from your tour?' });
+    send(l.outcome === 'assumed' ? `Just checking in: any questions I can help with? I'm happy to help with anything, from guest count to the timeline of the day, or to set up another visit.`
+      : `Just checking in: did any questions come up after your tour? I'm happy to help with anything, from guest count to the timeline of the day.`, { pre: 'Any questions?' });
   } else if (step === 3 && now - t0 >= 8 * DAY) {
     if (l.date && !open) { update(row, { after: 99, lastNote: 'Their date was taken, last note skipped' }); return; }
     send(l.date ? `One last note from me: ${fmtDate(l.date)} is still open. If it's the one, ${ns.text.charAt(0).toLowerCase() + ns.text.slice(1)} If not, no pressure at all, and congratulations either way.`
@@ -1697,7 +1736,9 @@ function afterWedding() {
     };
     const key = String(r[9] || email), reviewBtn = reviewOn ? { track: key, buttons: [{ label: 'Leave a review', url: SETTINGS.REVIEW_URL, primary: true }] } : {};
     if (!r[6] && now >= done + 3 * DAY && (thanksOn || reviewOn)) {
-      const body = (thanksOn ? `Congratulations again! It was an honor to be part of your day, and we hope it was everything you dreamed of.` : `Congratulations again on your wedding!`) +
+      const wed = !lead || isWedding(lead.lead);
+      const body = (wed ? (thanksOn ? `Congratulations again! It was an honor to be part of your day, and we hope it was everything you dreamed of.` : `Congratulations again on your wedding!`)
+        : (thanksOn ? `Thank you again for celebrating with us! It was a pleasure to host you, and we hope it was everything you hoped for.` : `Thank you again for celebrating with us!`)) +
         (reviewOn ? `\n\nIf you have a minute, a short review would mean the world to a small venue like ours. It helps the next couple find us.` : '');
       mail(body, Object.assign({ subject: 'Thank you from ' + VENUE.name, pre: 'Thank you from all of us', title: 'Thank you' }, reviewBtn));
       set(6, new Date()); if (reviewOn) set(7, new Date());
@@ -1771,10 +1812,110 @@ function spotSchedulerTours(all) {
     if (!ev || ev.getStartTime().getTime() < Date.now()) return;
     const ms = ev.getStartTime().getTime();
     update(row, { status: 'Tour booked', tourAt: ms, eventId: ev.getId(), followups: SETTINGS.FOLLOWUP_DAYS.length, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Booked on their scheduler' });
+    props().setProperty('SCHED_' + l.id, '1');
     alertOwner('Tour booked: ' + l.name, `${l.name} booked a tour for ${fmtTime(ms)} on your scheduling page. Follow-ups stopped and reminders are set.`, 'tour',
       { badge: 'Tour booked', title: first(l.name) + ' booked a tour', body: 'They used your scheduling page. Our follow-ups stopped and they will get reminders before the tour.',
         tour: { label: 'Tour', when: fmtTime(ms), length: VENUE.tourLength, where: l.name + ', ' + l.guests + ' guests' }, facts: leadFacts(l), buttons: pauseButtons(l) });
   });
+}
+
+/* ---------- Couples who booked without us seeing it (by phone, in person, in HoneyBook or similar) ----------
+ * We never mark them booked on a guess: we pause their follow-ups and ask the owner with two taps. */
+const BOOKING_TOOLS = /honeybook|tripleseat|dubsado|planningpod|perfectvenue|17hats|aisleplanner|iriscrm|venuesuite|eventective|gather\.?(app|events)|momentus/i;
+const BOOKED_WORDS = /\b(signed|paid|booked|retainer|deposit|contract|confirmed|payment received)\b/i;
+const STILL_SELLING = ['Inquiry', 'Tour booked', 'Toured', 'No-show'];
+function lastName(n) { const p = String(n || '').trim().toLowerCase().split(/\s+/); return p.length > 1 ? p[p.length - 1].replace(/[^a-z'-]/g, '') : ''; }
+function looksBooked(row, why) {
+  const l = row.lead;
+  if (props().getProperty('LB_' + l.id)) return; // asked once already: if the owner said "not them", never ask again
+  props().setProperty('LB_' + l.id, String(Date.now()));
+  update(row, { paused: 'maybebooked', lastNote: 'Looks booked: ' + why });
+  alertOwner('Did ' + l.name + ' book? Follow-ups paused', `${why}.\n\nWe paused follow-ups for ${l.name} so they aren't nudged after booking.\n\nThey booked: ${actUrl('outcome', l.id, 'booked')}\nNot them, keep going: ${actUrl('pause', l.id, 'resume')}`, null,
+    { badge: 'Booked?', tone: 'info', title: 'Did ' + first(l.name) + ' book?', body: why + '. We paused their follow-ups so they aren\'t nudged after booking. One tap to confirm.',
+      facts: leadFacts(l), buttons: [{ label: 'Yes, they booked', url: actUrl('outcome', l.id, 'booked'), primary: true }, { label: 'Not them, keep going', url: actUrl('pause', l.id, 'resume') }] });
+}
+function spotBookedOnCalendar(all) {
+  const open = all.filter(r => siteOf(r.lead) === SITE && STILL_SELLING.indexOf(r.lead.status) >= 0 && !isPaused(r.lead) && r.lead.date);
+  if (!open.length) return;
+  const evs = CalendarApp.getDefaultCalendar().getEvents(new Date(), new Date(Date.now() + 760 * DAY))
+    .filter(ev => (ev.isAllDayEvent() || (ev.getEndTime() - ev.getStartTime()) >= 4 * H) && !/^(Tour|REQUESTED tour)/.test(String(ev.getTitle())));
+  open.forEach(row => {
+    const l = row.lead, em = String(l.email || '').toLowerCase(), names = [lastName(l.name), lastName(l.partner)].filter(x => x.length >= 3);
+    const ev = evs.find(x => {
+      if (iso(x.getStartTime()) !== String(l.date)) return false;
+      const t = String(x.getTitle()), d = String(x.getDescription ? x.getDescription() : '').toLowerCase();
+      let g = []; try { g = (x.getGuestList ? x.getGuestList() : []).map(v => String(v.getEmail()).toLowerCase()); } catch (e) {}
+      return names.some(n => new RegExp('(^|[^a-z])' + n.replace(/[-']/g, '.') + '([^a-z]|$)', 'i').test(t)) || (em && (g.indexOf(em) >= 0 || d.indexOf(em) >= 0));
+    });
+    if (ev) looksBooked(row, `Their date has "${ev.getTitle()}" on your calendar`);
+  });
+}
+function toolEmail(all, msg) {
+  const text = (msg.getSubject() + '\n' + msg.getPlainBody()).slice(0, 6000), low = text.toLowerCase();
+  if (!BOOKED_WORDS.test(text)) return;
+  const tool = (String(msg.getFrom()).match(BOOKING_TOOLS) || ['your booking tool'])[0];
+  const row = all.find(r => {
+    const l = r.lead; if (siteOf(l) !== SITE || STILL_SELLING.indexOf(l.status) < 0 || isPaused(l)) return false;
+    const full = String(l.name || '').trim().toLowerCase();
+    return (l.email && low.indexOf(String(l.email).toLowerCase()) >= 0) || (full.indexOf(' ') > 0 && low.indexOf(full) >= 0);
+  });
+  if (row) looksBooked(row, `A ${tool.charAt(0).toUpperCase() + tool.slice(1)} email says "${clean(msg.getSubject(), 80)}"`);
+}
+
+/* ---------- The same couple writing from two addresses (partner fills in the form too) ---------- */
+function toList(l) { const e2 = props().getProperty('E2_' + l.id); return e2 && e2 !== String(l.email).toLowerCase() ? l.email + ', ' + e2 : l.email; }
+function peopleOf(x) { return [x.name, x.partner].map(n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ')).filter(n => n.indexOf(' ') > 0); }
+function sameCouple(lead) {
+  if (props().getProperty('JOIN_COUPLES') === 'off') return null;
+  const mine = peopleOf(lead), lasts = [lastName(lead.name), lastName(lead.partner)].filter(x => x.length >= 3);
+  if (!mine.length && !lasts.length) return null;
+  const since = Date.now() - 180 * DAY;
+  return rows().find(r => {
+    const l = r.lead;
+    if (siteOf(l) !== SITE || STILL_SELLING.indexOf(l.status) < 0 || String(l.email).toLowerCase() === lead.email || new Date(l.created).getTime() < since) return false;
+    const sameDay = !lead.date || !l.date || String(l.date) === lead.date;
+    if (sameDay && peopleOf(l).some(n => mine.indexOf(n) >= 0)) return true; // a full name matches, either way round, and the dates agree
+    const theirs = [lastName(l.name), lastName(l.partner)].filter(x => x.length >= 3);
+    return !!lead.date && String(l.date) === lead.date && theirs.some(n => lasts.indexOf(n) >= 0); // same date and a shared last name
+  }) || null;
+}
+function joinCouple(row, lead, started) {
+  const l = row.lead;
+  props().setProperty('E2_' + l.id, lead.email);
+  const tour = l.status === 'Tour booked' && Number(l.tourAt) > Date.now();
+  const body = `Looks like you and ${first(l.name)} both reached out, so I've added you to this email and you're both in the loop.` +
+    (tour ? `\n\nYour tour is set for ${fmtTime(Number(l.tourAt))}. See you both then!` : l.status === 'Inquiry' && canTour() ? `\n\nThe best way to picture your day is to walk it. Tap a tour time below.` : `\n\nAny questions, just reply here.`);
+  threadSend(row, body, { hi: first(lead.name) + ' and ' + first(l.name), slots: !tour && l.status === 'Inquiry' && useOurTimes() ? offerSlots(3) : [], links: !tour && l.status === 'Inquiry', pre: 'You\'re both in the loop' });
+  update(row, { lastNote: 'Partner joined: ' + lead.email });
+  alertOwner('Same couple: ' + lead.name + ' joined ' + l.name, `${lead.name} (${lead.email}) wrote in too. They look like the same couple as ${l.name}, so we added them to the same email thread instead of starting over.`, null,
+    { badge: 'Same couple', tone: 'info', title: first(lead.name) + ' joined ' + first(l.name) + '\'s conversation', body: `They wrote in from ${lead.email}. We added them to the same email thread instead of sending a second first reply.`,
+      facts: leadFacts(l), buttons: (l.threadId ? gmailButtons('thread', l.threadId) : []) });
+  return { ok: true, id: l.id, site: SITE, replyBy: 'Template', seconds: Math.round((Date.now() - started) / 1000), joined: true };
+}
+
+/* ---------- A booked tour that was cancelled or moved on the calendar (by the owner, or by the couple on the venue's scheduler) ---------- */
+function tourChanged(row) {
+  const l = row.lead, cal = CalendarApp.getDefaultCalendar(), sched = !!props().getProperty('SCHED_' + l.id);
+  if (!l.eventId) return false;
+  let ev = null; try { ev = cal.getEventById(String(l.eventId)); } catch (e) { ev = null; }
+  if (ev) {
+    const ms = ev.getStartTime().getTime();
+    if (ms === Number(l.tourAt)) return false;
+    update(row, { tourAt: ms, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Tour moved on the calendar' });
+    if (!sched) threadSend(row, `Quick update: your tour is now ${fmtTime(ms)}. Everything else stays the same.`, { tour: ms, pre: 'Your tour is now ' + fmtTime(ms), noDraft: true, badge: 'Tour moved', title: 'Your tour is moved' });
+    alertOwner('Tour moved: ' + l.name, `${l.name}'s tour moved to ${fmtTime(ms)} on your calendar. ${sched ? 'Their scheduler already emailed them.' : 'We emailed them the new time.'} Reminders follow the new time.`, 'tour',
+      { badge: 'Tour moved', title: first(l.name) + '\'s tour is now ' + fmtTime(ms), body: (sched ? 'It was moved on your scheduler, which emailed them.' : 'You moved it on your calendar, so we emailed them the new time.') + ' Reminders follow the new time.', facts: leadFacts(l), buttons: pauseButtons(l) });
+    return false;
+  }
+  // the event is gone: no reminders for a tour that isn't happening
+  update(row, { status: 'Inquiry', tourAt: '', eventId: '', remind24: '', remind2: '', followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: sched ? 'Cancelled on the scheduler' : 'Tour removed from the calendar' });
+  if (sched && !isPaused(l)) threadSend(row, `I saw your tour was cancelled, and that's completely fine. Whenever you'd like to come see us, pick a new time below, or just reply with a day that works.`,
+    { links: true, pre: 'Want a new tour time?', noDraft: true, title: 'Want a new time?' });
+  alertOwner('Tour cancelled: ' + l.name, sched ? `${l.name} cancelled their tour on your scheduler. We sent one kind note with your scheduling link. Reminders are off.` :
+    `${l.name}'s tour was removed from your calendar, so their reminders are off. We didn't email them, in case you already talked. Reply in their thread if they need a new time.`, 'tour',
+    { badge: 'Tour cancelled', tone: 'info', title: first(l.name) + '\'s tour is off', body: sched ? 'They cancelled on your scheduler. We sent one kind note with your scheduling link, and reminders are off.' :
+      'It was removed from your calendar, so reminders are off. We didn\'t email them, in case you already talked.', facts: leadFacts(l), buttons: (l.threadId ? gmailButtons('thread', l.threadId) : []) });
+  return true;
 }
 
 /* ---------- Booked dates from the venue's calendar ---------- */
@@ -1865,7 +2006,7 @@ function readInbox(all) {
   if (!q) return;
   const seen = rvLabel('seen'), threads = GmailApp.search(q, 0, 15);
   const known = {}; all.forEach(r => { if (r.lead.threadId) known[String(r.lead.threadId)] = r; });
-  const leadBy = em => all.find(r => String(r.lead.email).toLowerCase() === em && ['Cold', 'Lost'].indexOf(r.lead.status) < 0);
+  const leadBy = em => all.find(r => (String(r.lead.email).toLowerCase() === em || props().getProperty('E2_' + r.lead.id) === em) && ['Cold', 'Lost'].indexOf(r.lead.status) < 0);
   const clients = new Set(bookedTab().getDataRange().getValues().slice(1).map(r => addrOf(r[3])).filter(Boolean));
   threads.forEach(th => {
     try {
@@ -1874,6 +2015,7 @@ function readInbox(all) {
       const msgs = th.getMessages().filter(m => !m.isDraft() && !m.getHeader(TAG)), msg = msgs[msgs.length - 1];
       if (!msg || byOwner(msg.getFrom()) || isAutoReply(msg)) return;
       if (typeof isReviewMail === 'function' && isReviewMail(msg)) return; // review notifications (Reviews.gs), never a lead
+      if (BOOKING_TOOLS.test(msg.getFrom())) { toolEmail(all, msg); return; } // HoneyBook, Tripleseat...: maybe a couple signed there
       const src = sourceOf(msg.getFrom(), msg.getPlainBody() || ''), d = parseInquiry(msg, src);
       if (d.email && clients.has(d.email)) return; // already booked: theirs to answer, never ours
       const existing = d.email && leadBy(d.email);
@@ -1986,15 +2128,16 @@ function flagNeeds(row, text, why, answered) {
   const l = row.lead, pause = !/not covered/.test(why);
   update(row, Object.assign({ needsAt: Date.now() }, pause ? { paused: 'ai' } : {}));
   if (pause) stopNudges(row);
-  alertOwner('Needs you: ' + l.name, `${why}\n\n${l.name} wrote:\n${text}\n\n${answered ? 'We told them you will reply personally today.' : ''}`, null,
-    { badge: 'Needs you', title: first(l.name) + ' needs you', body: why + (answered ? ' We told them you will reply personally today.' : '') + (pause ? ' The assistant is paused for them until you hand back.' : ''),
+  const told = answered ? ' We told them you will reply personally ' + backWhen() + '.' : '', away = awayUntil() ? ' You\'re set as away, so we won\'t remind you again until you\'re back.' : '';
+  alertOwner('Needs you: ' + l.name, `${why}\n\n${l.name} wrote:\n${text}\n\n${told.trim()}${away}`, null,
+    { badge: 'Needs you', title: first(l.name) + ' needs you', body: why + told + (pause ? ' The assistant is paused for them until you hand back.' : '') + away,
       quote: { who: first(l.name) + ' wrote', text: text }, facts: leadFacts(l),
-      buttons: gmailButtons('thread', l.threadId).concat(pause ? [{ label: 'Hand back to the assistant', url: actUrl('pause', l.id, 'resume') }] : pauseButtons(l)) });
+      buttons: gmailButtons('thread', l.threadId).concat(pause ? [{ label: 'Hand back to the assistant', url: actUrl('pause', l.id, 'resume') }] : pauseButtons(l)).concat([awayButton()]) });
 }
 /* Second alert when a "needs you" question is still open after 4 hours. */
 function nudgeOwner(row) {
   const l = row.lead, t = Number(l.needsAt) || 0;
-  if (!t || Date.now() - t < 4 * H) return;
+  if (!t || Date.now() - t < 4 * H || awayUntil()) return; // away: held for the welcome-back email
   update(row, { needsAt: '' });
   alertOwner('Still waiting: ' + l.name, `${l.name} is still waiting for your answer (4 hours).`, null,
     { badge: 'Needs you', tone: 'hot', title: first(l.name) + ' is still waiting', body: 'It has been 4 hours. A quick reply keeps them warm.', buttons: gmailButtons('thread', l.threadId) });
@@ -2022,4 +2165,138 @@ function selfTestInbox() {
   put(`Test Direct ${n} <${tag('direct' + n)}>`, '', 'Wedding next fall? (self-test ' + n + ')', 'Hi! We are getting married October 9, 2027, about 90 guests. Is the barn available and can we tour? (self-test)');
   put('Growth Team <seo-test@example.com>', '', 'Boost your venue SEO (self-test)', 'We offer marketing services and backlinks for your venue. Unsubscribe here.');
   Logger.log('3 sample emails are in the inbox, to ' + to + '. Run tick() to read them.');
+}
+
+/* ======================= UNFINISHED ONLINE BOOKINGS ======================= */
+/* The venue's online booking page (ours) tells us as soon as a couple types their email on the last step.
+ * If they never press Send, they get ONE friendly email about 2 hours later with a link back to that date,
+ * and the owner gets a heads-up. Sending the request, or an earlier inquiry from the same email, cancels it.
+ * Kept in Script Property STARTED. Switch off with Script Property UNFINISHED = off. */
+const STARTED_WAIT_H = 2, STARTED_KEEP_DAYS = 30, STARTED_PER_SITE_DAY = 30;
+function startedAll() { try { return JSON.parse(props().getProperty('STARTED') || '{}') || {}; } catch (e) { return {}; } }
+function startedSave(S) { props().setProperty('STARTED', JSON.stringify(S)); }
+function startedKey(site, email) { return site + '|' + String(email || '').toLowerCase(); }
+function startedBooking(d) {
+  d = d || {};
+  if (String(props().getProperty('UNFINISHED') || '').toLowerCase() === 'off') return { ok: true, off: true };
+  const site = String(d.site || '').trim().toLowerCase();
+  if (!isVenue(site)) return { ok: false, error: 'unknown venue' };
+  useVenue(site);
+  if (!bookLink()) return { ok: true, skipped: 'no online booking' };
+  const email = clean(d.email, 120).toLowerCase(), date = clean(d.date, 10), now = Date.now();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { ok: false, error: 'bad email' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || parse(date).getTime() < now) return { ok: false, error: 'bad date' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const S = startedAll(), k = startedKey(site, email), had = S[k];
+    if (had && (had.sent || had.done || now - had.at < STARTED_KEEP_DAYS * DAY && had.date === date)) { if (!had.sent && !had.done) { had.name = clean(d.name, 80) || had.name; had.guests = clean(d.guests, 30) || had.guests; startedSave(S); } return { ok: true }; }
+    const today = Object.keys(S).filter(x => x.indexOf(site + '|') === 0 && now - S[x].at < DAY).length;
+    if (today >= STARTED_PER_SITE_DAY) return { ok: true, skipped: 'busy' }; // a cap so the page can't be used to send lots of emails
+    // Already a couple we're talking to? Then the normal emails cover them.
+    if (rows().some(r => siteOf(r.lead) === site && String(r.lead.email).toLowerCase() === email && ['Lost', 'Cold'].indexOf(r.lead.status) < 0)) return { ok: true, skipped: 'known' };
+    S[k] = { at: now, site, email, name: clean(d.name, 80), date, guests: clean(d.guests, 30) };
+    startedSave(S);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/* Sending the booking request (or any inquiry from that email) means they finished. */
+function startedDone(site, email) {
+  const S = startedAll(), k = startedKey(site, email);
+  if (S[k] && !S[k].sent && !S[k].done) { S[k].done = Date.now(); startedSave(S); }
+}
+function finishUrl(e) { const u = bookLink(); return u ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'date=' + encodeURIComponent(e.date) + (e.guests ? '&g=' + encodeURIComponent(e.guests) : '') : ''; }
+/* Runs on every tick. */
+function unfinishedTick(all) {
+  const S = startedAll(), now = Date.now(), hr = new Date().getHours();
+  let changed = false;
+  Object.keys(S).forEach(k => {
+    const e = S[k];
+    if (now - e.at > STARTED_KEEP_DAYS * DAY) { delete S[k]; changed = true; return; } // kept a month so one email never gets a second nudge
+    if (e.sent || e.done) return;
+    if (now - e.at > 2 * DAY) { e.done = now; e.why = 'too old'; changed = true; return; } // missed the window (engine was off): don't send a stale nudge
+    if (now - e.at < STARTED_WAIT_H * H) return;
+    if (all.some(r => siteOf(r.lead) === e.site && String(r.lead.email).toLowerCase() === e.email && new Date(r.lead.created).getTime() > e.at - 30 * DAY)) { e.done = now; e.why = 'sent an inquiry'; changed = true; return; }
+    useVenue(e.site);
+    if (!bookLink()) { e.done = now; e.why = 'no online booking'; changed = true; return; }
+    if (hr < 9 || hr >= 20) return; // wait for daytime
+    const f = availabilityFacts({ date: e.date, budget: '' }), when = fmtDate(e.date), url = finishUrl(e);
+    if (f.status === 'taken') { e.done = now; e.why = 'date was taken'; changed = true; return; } // never tease a date that's gone
+    const body = `You were almost done asking to hold ${when}${e.guests ? ' for ' + String(e.guests).toLowerCase() + ' guests' : ''}, but the request wasn't sent, so the date isn't held yet.\n\n` +
+      `It only takes a minute to finish, and nothing is charged until ${VENUE.human || VENUE.owner} confirms the date with you. If you have a question first, just reply to this email.`;
+    const mail = coupleMail({ pre: 'Your date isn\'t held yet', badge: 'Almost there', title: 'Finish holding your date', body, name: e.name || 'there',
+      buttons: [{ label: 'Finish holding my date', url, primary: true }] });
+    sendMail(e.email, 'Your date at ' + VENUE.name + ', ' + when, mail.text, mail.html);
+    e.sent = now; changed = true;
+    const who = e.name || e.email;
+    alertOwner('Started booking, didn\'t finish: ' + who, `${who} started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.\n\nEmail: ${e.email}`, null,
+      { badge: 'Unfinished booking', title: who + ' didn\'t finish booking', body: `They started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.`,
+        facts: [['Date', when], ['Guests', e.guests], ['Name', e.name], ['Email', e.email]] });
+  });
+  if (changed) startedSave(S);
+}
+
+/* ======================= OWNER AWAY ======================= */
+/* The owner sets "away until <date>" from a link in the morning summary or any "Needs you" alert (or runs setAway() in the editor).
+ * While away: couples are told the owner replies on the day they're back (not "today"), no tour times are offered before that day,
+ * "Still waiting" reminders are held, and on the day they're back one "Welcome back" email lists everyone waiting.
+ * Script Property AWAY_<venue> = the day they're back (YYYY-MM-DD). */
+function awayUntil() { const v = String(props().getProperty('AWAY_' + SITE) || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) && v > iso(new Date()) ? v : ''; }
+function backDay() { const a = awayUntil(); return a ? Utilities.formatDate(parse(a), Session.getScriptTimeZone(), 'EEEE, MMMM d') : ''; }
+function backWhen() { return awayUntil() ? 'on ' + backDay() : 'today'; }
+function backAI() { return awayUntil() ? 'on ' + backDay() + ' (they are away until then; never promise today)' : 'today'; }
+function awayLink() { return ScriptApp.getService().getUrl() + '?api=away&site=' + SITE + '&t=' + sign('away:' + SITE); }
+function awayButton() { return { label: awayUntil() ? 'Away until ' + backDay() + ': change' : 'Going away? Set your away dates', url: awayLink() }; }
+function setAway(site, until) { // run from the editor too: setAway('willow', '2027-01-05'), or setAway('willow', '') to clear
+  useVenue(site);
+  if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= iso(new Date()) || parse(until).getTime() > Date.now() + 120 * DAY)) return { ok: false, error: 'Pick a day after today, within 4 months.' };
+  if (until) { props().setProperty('AWAY_' + SITE, until); props().deleteProperty('AWAY_BACK_' + SITE); }
+  else props().deleteProperty('AWAY_' + SITE);
+  return { ok: true, until: until || '' };
+}
+function awayGet(q) {
+  if (!isVenue(q.site)) return page('bad', 'Link not valid', 'This link is not valid.');
+  useVenue(q.site);
+  if (!q.t || q.t !== sign('away:' + SITE)) return page('bad', 'Link not valid', 'This link is not valid or has expired.');
+  if (q.until !== undefined) {
+    if (q.until === 'back') {
+      const was = awayUntil(); setAway(SITE, '');
+      if (was) try { welcomeBack(rows(), SITE); } catch (err) { Logger.log(err); }
+      return page('ok', 'Welcome back', 'You\'re set as here again. Couples hear "today" from you again, and tour times are offered as usual.', null, awayForm());
+    }
+    const r = setAway(SITE, String(q.until));
+    if (!r.ok) return page('bad', 'Pick another day', r.error, null, awayForm());
+    const tours = rows().map(x => x.lead).filter(l => siteOf(l) === SITE && ['Tour booked', 'Tour requested'].indexOf(l.status) >= 0 && Number(l.tourAt) > Date.now() && Number(l.tourAt) < parse(r.until).getTime() - 12 * H);
+    return page('ok', 'You\'re away until ' + backDay(), 'Enjoy it. Couples will hear you reply on ' + backDay() + ', no tour times are offered before then, and reminders wait for you.' +
+      (tours.length ? ' Heads up: ' + tours.length + (tours.length === 1 ? ' tour is' : ' tours are') + ' already booked while you\'re away: ' + tours.map(l => l.name + ', ' + fmtTime(Number(l.tourAt))).join('; ') + '. Move or cover ' + (tours.length === 1 ? 'it' : 'them') + ' yourself.' : ''), null, awayForm());
+  }
+  const a = awayUntil();
+  return page('ok', a ? 'You\'re away until ' + backDay() : 'Going away?', a ? 'Change the day you\'re back, or tap "I\'m back" to switch it off now.' : 'Pick the day you\'re back. Until then couples are told you\'ll reply that day, and no tour times are offered.', null, awayForm());
+}
+function awayForm() {
+  const C = VENUE.colors, a = awayUntil(), url = ScriptApp.getService().getUrl(), t = sign('away:' + SITE), min = iso(new Date(Date.now() + DAY)), max = iso(new Date(Date.now() + 120 * DAY));
+  return `<form method="get" action="${esc(url)}" target="_top" style="text-align:left;margin:0 0 12px">
+<input type="hidden" name="api" value="away"><input type="hidden" name="site" value="${esc(SITE)}"><input type="hidden" name="t" value="${esc(t)}">
+<label style="display:block;font-size:15px;font-weight:700;margin:0 0 6px" for="until">I'm back on</label>
+<input id="until" name="until" type="date" required min="${min}" max="${max}" value="${esc(a)}" style="width:100%;font-size:16px;padding:12px;border:1.5px solid #cfd6d1;border-radius:12px;margin:0 0 12px">
+<button class="btn" type="submit" style="width:100%;border:0;cursor:pointer">${a ? 'Change it' : 'Set away'}</button></form>` +
+    (a ? `<a class="btn ghost" target="_top" href="${esc(url + '?api=away&site=' + SITE + '&until=back&t=' + t)}">I'm back now</a>` : '');
+}
+/* The first tick on the day they're back (or when they tap "I'm back"): one email with everyone who waited. */
+function welcomeBack(all, only) {
+  Object.keys(VENUES).filter(k => !only || k === only).forEach(k => {
+    useVenue(k); const now = !!only;
+    const v = String(props().getProperty('AWAY_' + SITE) || '');
+    if (!now && (!v || awayUntil())) return; // not set, or still away
+    if (!now && props().getProperty('AWAY_BACK_' + SITE) === v) return;
+    props().setProperty('AWAY_BACK_' + SITE, v || 'now'); props().deleteProperty('AWAY_' + SITE);
+    const wait = all.filter(r => siteOf(r.lead) === SITE && Number(r.lead.needsAt) > 0);
+    const req = all.filter(r => siteOf(r.lead) === SITE && r.lead.status === 'Tour requested');
+    wait.forEach(r => update(r, { needsAt: '' }));
+    if (!wait.length && !req.length) return;
+    const L = [];
+    if (wait.length) L.push({ title: 'Waiting for your answer', text: wait.map(r => r.lead.name + (r.lead.lastNote ? ': ' + r.lead.lastNote : '')).join('\n') });
+    if (req.length) L.push({ title: 'Tour requests waiting for your OK', text: req.map(r => r.lead.name + ', ' + fmtTime(Number(r.lead.tourAt))).join('\n') });
+    alertOwner('Welcome back: ' + (wait.length + req.length) + ' waiting for you', 'Welcome back! These couples are waiting for you.\n\n' + L.map(x => x.title + ':\n' + x.text).join('\n\n'), null,
+      { badge: 'Welcome back', tone: 'info', title: 'Welcome back' + (VENUE.human ? ', ' + VENUE.human : ''), body: 'These couples were told you\'d reply today.', list: L, buttons: sheetButtons() });
+  });
 }
