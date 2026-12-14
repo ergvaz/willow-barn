@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your AI assistant</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2716%27%20fill=%27%230b8a87%27/%3E%3Ctext%20x=%2732%27%20y=%2744%27%20font-family=%27Arial,sans-serif%27%20font-weight=%27700%27%20font-size=%2734%27%20text-anchor=%27middle%27%20fill=%27%23ffffff%27%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{--ink:#17201f;--mut:#65706e;--ln:#e5eae9;--soft:#f5f8f8;--t:#0b8a87;--td:#086e6c;--tl:#e8f5f4;--c:#e8553d;--cl:#fdeeea;--au:#b7791f;--aul:#fdf5e4;--sans:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,button{font-size:16px}
+.top{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--ln)}
+.top .in{max-width:1400px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--t);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.ttl{min-width:0}.ttl b{display:block;font-size:16px;line-height:1.2}.ttl small{display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--tl);color:var(--td)}
+.pill.c{background:var(--cl);color:#b23a26}.pill.au{background:var(--aul);color:#7a5212}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.btn{border:0;background:var(--t);color:#fff;border-radius:999px;padding:9px 16px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--td)}
+.btn.line{background:#fff;color:var(--td);box-shadow:inset 0 0 0 1.5px #c9e2e0}
+.btn:disabled{opacity:.55;cursor:default}
+.wrap{max-width:1400px;margin:0 auto;padding:18px 18px 40px;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;align-items:start}
+#banner{grid-column:1/-1}#banner:empty{display:none}
+.note{border-radius:14px;padding:10px 14px;font-size:14.5px;background:var(--aul);color:#6d4c14;margin:0}
+.note.bad{background:var(--cl);color:#a3311e}
+/* board */
+.board{min-width:0}
+.bh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 12px}
+.bh h1{font-size:22px}.bh p{margin:0;color:var(--mut);font-size:14.5px}
+.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(212px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.col{background:var(--soft);border-radius:16px;padding:10px;min-height:120px;scroll-snap-align:start}
+.col h2{font-size:14.5px;display:flex;align-items:center;gap:8px;padding:4px 4px 10px;font-weight:700}
+.col h2 .n{margin-left:auto;background:#fff;border-radius:999px;padding:1px 9px;font-size:13px;color:var(--mut)}
+.col h2 .dot{width:9px;height:9px;border-radius:50%}
+.card{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--ln);border-radius:13px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 2px rgba(16,40,38,.04);transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:#b9dcd9;box-shadow:0 3px 10px rgba(16,40,38,.08)}
+.card b{display:block;font-size:15px;line-height:1.3}
+.card .m{display:block;color:var(--mut);font-size:13.5px;margin-top:2px}
+.card .q{display:block;color:#3c4745;font-size:13.5px;margin-top:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--tl);color:var(--td)}
+.tag.c{background:var(--cl);color:#b23a26}.tag.g{background:#eef0f0;color:#56605e}
+.empty{color:var(--mut);font-size:13.5px;padding:6px 4px}
+/* chat */
+.chat{position:sticky;top:70px;border:1px solid var(--ln);border-radius:20px;background:#fff;display:flex;flex-direction:column;height:calc(100vh - 92px);min-height:480px;overflow:hidden;box-shadow:0 8px 30px rgba(16,40,38,.06)}
+.ch{padding:14px 16px 10px;border-bottom:1px solid var(--ln)}
+.ch h2{font-size:17px}.ch p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
+.msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;border-radius:16px;padding:9px 13px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--t);color:#fff;border-bottom-right-radius:5px}
+.msg.ai{align-self:flex-start;background:var(--soft);border-bottom-left-radius:5px}
+.msg ul{margin:4px 0;padding-left:18px}.msg li{margin:2px 0}
+.msg p{margin:0 0 4px}.msg p:last-child{margin:0}
+.msg .nt{display:block;margin-top:6px;font-size:12.5px;color:var(--mut)}
+.draft{margin-top:8px;background:#fff;border:1px dashed #9fd0cc;border-radius:12px;padding:10px 12px;white-space:pre-wrap;font-size:14.5px}
+.draft .dh{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--td);white-space:normal}
+.draft .dh button{margin-left:auto;border:0;background:var(--t);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.typing{align-self:flex-start;background:var(--soft);border-radius:16px;padding:12px 14px;display:flex;gap:4px}
+.typing i{width:7px;height:7px;border-radius:50%;background:#9aa6a4;animation:b 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.chips{display:flex;gap:7px;overflow-x:auto;padding:8px 14px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid #cfe5e3;background:#fff;color:var(--td);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.chip:hover{background:var(--tl)}
+.ask{display:flex;gap:8px;padding:10px 12px 12px;align-items:flex-end}
+.ask textarea{flex:1;min-width:0;resize:none;border:1.5px solid var(--ln);border-radius:14px;padding:10px 12px;font:16px/1.4 var(--sans);color:var(--ink);max-height:140px;outline:none}
+.ask textarea:focus{border-color:var(--t)}
+.ask .btn{padding:11px 16px}
+.ro{padding:0 14px 10px;color:var(--mut);font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#17201f;color:#fff;border-radius:999px;padding:9px 18px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.on{opacity:1}
+@media (max-width:980px){
+  .wrap{grid-template-columns:1fr;padding:12px 12px 30px;gap:16px}
+  .chat{order:-1;position:static;height:72vh;min-height:430px}
+  #banner{order:-2}
+  .cols{grid-auto-columns:minmax(232px,78%)}
+  .top .in{padding:9px 12px}
+  #reload span{display:none}
+}
+@media (max-width:420px){.ttl small{max-width:150px}.msg{max-width:94%}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><span class="mark">R</span><div class="ttl"><b>AI assistant</b><small id="vname">Your lead board</small></div><span class="sp"></span><span class="pill" id="mode"><i></i>Loading</span><button class="btn line" id="reload" type="button" aria-label="Refresh">&#8635;<span> Refresh</span></button></div></div>
+<div class="wrap">
+  <div id="banner"></div>
+  <section class="board" aria-label="Lead board">
+    <div class="bh"><h1>Lead board</h1><p id="sum"></p></div>
+    <div class="cols" id="cols"></div>
+  </section>
+  <section class="chat" aria-label="Chat with your assistant">
+    <div class="ch"><h2>Ask your assistant</h2><p>About any couple, tour, date or number on your board.</p></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="ask" id="ask"><textarea id="q" rows="1" placeholder="Ask about your leads..." aria-label="Your question"></textarea><button class="btn" id="send" type="submit">Ask</button></form>
+    <div class="ro">Read only: it never emails anyone or changes your leads. Drafts are for you to copy.</div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var $ = function (s) { return document.querySelector(s); };
+var HP = new URLSearchParams(location.hash.slice(1)), KEY = HP.get('k') || '', SITE = HP.get('site') || '', ENG = window.ENGINE || '', LIVE = !!(KEY && ENG);
+var BOARD = null, HIST = [], BUSY = false;
+var COLS = [['new', 'New', '#e8553d'], ['replied', 'Replied', '#0b8a87'], ['tour', 'Tour booked', '#3a7bd5'], ['toured', 'Toured', '#8a5cc7'], ['booked', 'Booked', '#2e9d58'], ['cold', 'Cold', '#9aa6a4']];
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 1800); }
+function pd(s) { var p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 12); }
+function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function fdate(s) { if (!s) return 'Flexible date'; var d = pd(s); return DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+function ftime(ms) { var d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate() + ' at ' + ((h + 11) % 12 + 1) + (m ? ':' + ('0' + m).slice(-2) : '') + (h >= 12 ? ' PM' : ' AM'); }
+function first(n) { return String(n || '').trim().split(/\s+/)[0]; }
+
+/* ---------------- demo: sample couples, answered right here in the page ---------------- */
+function demoBoard() {
+  var now = Date.now(), D = 864e5, Y = new Date().getFullYear() + 1, d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  var at = function (days, h) { var x = new Date(d0.getTime() + days * D); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+  var L = [
+    ['Priya Shah', 'Dev', 'new', 'Inquiry', '', 80, '$5k to $8k', 'The Knot', 0.1, '', 'Any Fridays open in spring? We are flexible.', '', 1, 0],
+    ['Ava Kim', 'Noah', 'toured', 'Toured', Y + '-09-18', 140, '$10k+', 'Website form', 6, at(-2, 10), 'Do you have a rain plan? And can we bring our dog?', 'We loved it! Is there a hotel close by for our guests?', 0, 0],
+    ['Jo Park', 'Ellis', 'tour', 'Tour booked', Y + '-05-22', 100, '$8k to $12k', 'Website form', 2, at(3, 16), 'Love the meadow photos. Can we see the bridal suite on the tour?', '', 0, 0],
+    ['Sam Rivera', 'Alex', 'replied', 'Inquiry', Y + '-10-09', 90, '$6k to $9k', 'Email', 12, '', 'Is the barn available? Do you allow outside caterers?', '', 0, 12],
+    ['Lena Ortiz', 'Marco', 'replied', 'Inquiry', Y + '-08-21', 160, '$12k+', 'WeddingWire', 3, '', 'We need space for 160 and a late night. What time does music end?', 'Thanks! Can we bring our own bartender?', 0, 0],
+    ['Maya Chen', 'Jordan', 'booked', 'Booked', Y + '-06-12', 120, '$8k to $12k', 'Website form', 34, at(-20, 13), 'Saturday in June please!', 'Contract signed, deposit sent!', 0, 0],
+    ['Grace Lee', 'Tom', 'booked', 'Booked', Y + '-07-10', 150, '$10k+', 'The Knot', 26, at(-12, 10), 'Love the willow pavilion.', 'We are in! So excited.', 0, 0],
+    ['Ben Carter', 'Rae', 'toured', 'Toured', Y + '-10-23', 110, '$8k to $12k', 'Website form', 15, at(-9, 13), 'Fall wedding, around 110 people.', '', 0, 9],
+    ['Nina Patel', 'Ravi', 'tour', 'Tour requested', Y + '-04-17', 200, '$12k+', 'Zola', 1, at(5, 10), '200 guests, is that too many?', '', 1, 0],
+    ['Lee Grant', '', 'cold', 'Cold', Y + '-08-14', 60, '', 'Website form', 25, '', 'Small wedding, mostly family.', '', 0, 0],
+    ['Owen Hart', 'Mia', 'cold', 'Lost', Y + '-05-08', 130, '$6k to $9k', 'WeddingWire', 40, '', 'Do you offer discounts for Sundays?', 'We went with another venue, thank you!', 0, 0],
+    ['Chloe Diaz', 'Sam', 'replied', 'Inquiry', '', 75, '$5k to $8k', 'Instagram', 8, '', 'Thinking next spring or summer. Is parking free?', '', 0, 8]
+  ];
+  var leads = L.map(function (r, i) { return { id: 'D' + i, name: r[0], partner: r[1], col: r[2], status: r[3], date: r[4], guests: r[5], budget: r[6], source: r[7], created: new Date(now - r[8] * D).toISOString(), tourAt: r[9], msg: r[10], last: r[11], needsYou: !!r[12], quiet: r[13] }; });
+  leads.sort(function (a, b) { return a.created < b.created ? 1 : -1; });
+  var booked = [Y + '-06-12', Y + '-07-10', Y + '-05-15', Y + '-06-26', Y + '-09-04', Y + '-10-02'];
+  var tours = leads.filter(function (l) { return l.tourAt && new Date(l.tourAt).getTime() > now; }).map(function (l) { return { name: l.name, at: l.tourAt, requested: l.status === 'Tour requested' }; });
+  return { ok: true, demo: true, venue: 'Willow Barn', owner: 'Hannah', ai: false, leads: leads, booked: booked, tours: tours,
+    suggestions: ['Who toured this week?', 'Which couples went quiet?', 'What did Ava ask about?', 'How many inquiries this month?', 'What dates are open in June?', 'What\'s our rain plan answer?', 'Draft a reply to Sam about catering'] };
+}
+var FAQ = [['Rain plan', /rain|weather/, 'If it rains, the ceremony moves under the covered willow pavilion, and the barn doors open right onto it.'],
+  ['Caterers', /cater|food|menu/, 'Any licensed and insured caterer is welcome, with no catering minimum. We share a list of five we love.'],
+  ['Holding a date', /hold|deposit/, 'A signed agreement and a 30% deposit hold the date. The rest is due 60 days before.'],
+  ['Noise curfew', /curfew|music|end time|late/, 'Amplified music runs until 10:30 PM, with the last dance at 11.'],
+  ['Lodging', /hotel|stay|lodg/, 'The Cedar Hollow Inn is 12 minutes away, with a shuttle running all night.'],
+  ['Parking', /park/, 'There is free parking for 120 cars on site.'],
+  ['Dogs', /dog|pet/, 'Well-behaved dogs are welcome at the ceremony, with a friend on leash duty.'],
+  ['Alcohol', /alcohol|bar|drink|wine|beer/, 'You can bring your own alcohol as long as a licensed bartender serves it.'],
+  ['Capacity', /capacity|how many guests|fit|seat/, 'The Hayloft seats 180. For more guests we add a lawn tent, which seats up to 250 comfortably.'],
+  ['Pricing', /price|cost|how much|fee/, 'Saturdays start at $8,500 in peak season (May to October) and $6,500 off-season. Fridays and Sundays $5,500 / $4,500. Weekdays $3,500 / $3,000. Includes tables, chairs, lights, both suites and a day-of coordinator.']];
+function colName(id) { return (COLS.filter(function (c) { return c[0] === id; })[0] || ['', ''])[1]; }
+function line(l) { return (l.name + (l.partner ? ' & ' + l.partner : '')) + ': ' + colName(l.col) + ', ' + (l.date ? fdate(l.date) : 'flexible date') + ', ' + l.guests + ' guests'; }
+function findLead(t) {
+  var best = null, sc = 0;
+  BOARD.leads.forEach(function (l) { var f = first(l.name).toLowerCase(), s = t.indexOf(l.name.toLowerCase()) >= 0 ? 2 : new RegExp('\\b' + f + '\\b').test(t) ? 1 : 0; if (s > sc) { sc = s; best = l; } });
+  return best;
+}
+function monthIn(t) { for (var i = 0; i < 12; i++) if (new RegExp('\\b(' + MONTHS[i].toLowerCase() + '|' + MONTHS[i].slice(0, 3).toLowerCase() + ')\\b').test(t)) return i; return -1; }
+function demoAnswer(q) {
+  var t = q.toLowerCase(), now = Date.now(), D = 864e5, L = BOARD.leads, l = findLead(t), list = function (a) { return a.map(function (x) { return '- ' + line(x); }).join('\n'); };
+  if (/\b(draft|write|compose)\b|reply to|respond to/.test(t)) {
+    if (!l) return { answer: 'Who is it for? Try "Draft a reply to Sam about catering".' };
+    var f = FAQ.filter(function (x) { return x[1].test(t.replace(first(l.name).toLowerCase(), '')); })[0];
+    return { answer: 'Here is a draft for ' + l.name + '. Copy it into your email; nothing was sent.',
+      draft: 'Hi ' + first(l.name) + ',\n\n' + (f ? 'Thank you for asking about ' + f[0].toLowerCase() + '! ' + f[2] : 'Thank you for your note!') + '\n\nWould you like to come see it in person? Tours take about 45 minutes, Thursday evenings and weekends.\n\nWarmly,\nHannah' };
+  }
+  if (/\b(open|available|free|availability)\b/.test(t) && !l) {
+    var m = monthIn(t), today = new Date(); if (m < 0) m = (today.getMonth() + 1) % 12;
+    var y = today.getFullYear() + (m < today.getMonth() ? 1 : 0), o = { 6: [], 5: [], 0: [] }, wk = 0, taken = [];
+    for (var d = new Date(y, m, 1, 12); d.getMonth() === m; d.setDate(d.getDate() + 1)) { var s = iso(d); if (d < today) continue; if (BOARD.booked.indexOf(s) >= 0) { taken.push(fdate(s)); continue; } if (o[d.getDay()]) o[d.getDay()].push(d.getDate()); else wk++; }
+    return { answer: MONTHS[m] + ' ' + y + ':\n- Open Saturdays: ' + (o[6].join(', ') || 'none') + '\n- Open Fridays: ' + (o[5].join(', ') || 'none') + '\n- Open Sundays: ' + (o[0].join(', ') || 'none') + '\n- Open weekdays: ' + wk + (taken.length ? '\n- Already booked: ' + taken.join('; ') : '') };
+  }
+  if (l) {
+    var out = [line(l) + '.', 'Inquired ' + ftime(new Date(l.created).getTime()).replace(/ at .*/, '') + ' via ' + l.source + (l.budget ? ', budget ' + l.budget : '') + '.'];
+    if (l.msg) out.push('They asked: "' + l.msg + '"');
+    if (l.last) out.push('Latest from them: "' + l.last + '"');
+    if (l.tourAt) out.push('Tour: ' + ftime(new Date(l.tourAt).getTime()) + (new Date(l.tourAt).getTime() < now ? ' (done)' : '') + '.');
+    if (l.needsYou) out.push('They are waiting on you personally.');
+    if (l.quiet) out.push('Quiet for ' + l.quiet + ' days.');
+    return { answer: out.join('\n') };
+  }
+  if (/\btour/.test(t)) {
+    var past = L.filter(function (x) { var a = x.tourAt && new Date(x.tourAt).getTime(); return a && a < now && a > now - 7 * D; }), next = L.filter(function (x) { var a = x.tourAt && new Date(x.tourAt).getTime(); return a && a >= now; });
+    if (/upcoming|next|coming|scheduled/.test(t)) return { answer: next.length ? next.length + ' upcoming tours:\n' + next.map(function (x) { return '- ' + ftime(new Date(x.tourAt).getTime()) + ': ' + x.name + (x.status === 'Tour requested' ? ' (waiting for your OK)' : ''); }).join('\n') : 'No upcoming tours.' };
+    return { answer: (past.length ? past.length + ' toured in the last 7 days:\n' + past.map(function (x) { return '- ' + x.name + ', ' + ftime(new Date(x.tourAt).getTime()).replace(/ at .*/, ''); }).join('\n') : 'Nobody toured in the last 7 days.') +
+      (next.length ? '\nComing up:\n' + next.map(function (x) { return '- ' + ftime(new Date(x.tourAt).getTime()) + ': ' + x.name; }).join('\n') : '') };
+  }
+  if (/quiet|ghost|silent|haven'?t (heard|replied)|no (reply|response|answer)/.test(t)) {
+    var qq = L.filter(function (x) { return x.quiet; }).sort(function (a, b) { return b.quiet - a.quiet; });
+    return { answer: qq.length + ' couples quiet for 5+ days:\n' + qq.map(function (x) { return '- ' + x.name + ': ' + x.quiet + ' days, ' + colName(x.col); }).join('\n') + '\nWent cold recently:\n' + list(L.filter(function (x) { return x.col === 'cold'; })) };
+  }
+  if (/who (booked|signed)|new bookings?/.test(t)) { var b = L.filter(function (x) { return x.col === 'booked'; }); return { answer: b.length + ' booked:\n' + list(b) }; }
+  if (/how many|number of|count|stats|numbers|total|summary/.test(t)) {
+    var mm = monthIn(t), S = L, lab = 'in total', td = new Date();
+    if (/this month/.test(t)) mm = td.getMonth();
+    if (/last month/.test(t)) mm = (td.getMonth() + 11) % 12;
+    if (mm >= 0) { var yy = td.getFullYear() - (mm > td.getMonth() ? 1 : 0); S = L.filter(function (x) { var c = new Date(x.created); return c.getMonth() === mm && c.getFullYear() === yy; }); lab = 'in ' + MONTHS[mm] + ' ' + yy; }
+    var bk = S.filter(function (x) { return x.col === 'booked'; }).length;
+    return { answer: S.length + ' inquiries ' + lab + '; ' + bk + ' booked' + (S.length ? ' (' + Math.round(bk * 100 / S.length) + '%)' : '') + '.\nBy column:\n' + COLS.map(function (c) { return [c[1], S.filter(function (x) { return x.col === c[0]; }).length]; }).filter(function (x) { return x[1]; }).map(function (x) { return '- ' + x[0] + ': ' + x[1]; }).join('\n') };
+  }
+  var f2 = FAQ.filter(function (x) { return x[1].test(t); })[0];
+  if (f2) return { answer: f2[0] + ': ' + f2[2] };
+  var col = COLS.filter(function (c) { return new RegExp('\\b' + c[1].toLowerCase() + '\\b').test(t); })[0];
+  if (col) { var a = L.filter(function (x) { return x.col === col[0]; }); return { answer: a.length + ' in ' + col[1] + ':\n' + list(a) }; }
+  if (/needs? (me|you)|waiting on me/.test(t)) return { answer: 'Waiting on you:\n' + list(L.filter(function (x) { return x.needsYou || x.col === 'new'; })) };
+  return { answer: 'In this demo I can answer: who toured or booked this week, which couples went quiet, how many inquiries in a month, open dates in a month, a couple by name, your FAQ answers, and a draft reply. With AI connected, you can ask anything.' };
+}
+
+/* ---------------- board ---------------- */
+function card(l) {
+  var now = Date.now(), ta = l.tourAt ? new Date(l.tourAt).getTime() : 0, tags = [];
+  if (l.needsYou) tags.push('<span class="tag c">Needs you</span>');
+  if (ta && ta > now) tags.push('<span class="tag">' + (l.status === 'Tour requested' ? 'Requested ' : 'Tour ') + esc(ftime(ta)) + '</span>');
+  if (l.quiet) tags.push('<span class="tag c">Quiet ' + l.quiet + ' days</span>');
+  if (l.paused) tags.push('<span class="tag g">You have this one</span>');
+  if (l.source && l.source !== 'Website form') tags.push('<span class="tag g">' + esc(l.source) + '</span>');
+  return '<button class="card" type="button" data-name="' + esc(l.name) + '"><b>' + esc(l.name + (l.partner ? ' & ' + l.partner : '')) + '</b><span class="m">' + esc((l.date ? fdate(l.date) : 'Flexible date') + ' · ' + (l.guests || '?') + ' guests' + (l.budget ? ' · ' + l.budget : '')) + '</span>' +
+    (l.msg ? '<span class="q">' + esc(l.msg) + '</span>' : '') + (tags.length ? '<span class="tags">' + tags.join('') + '</span>' : '') + '</button>';
+}
+function renderBoard() {
+  var B = BOARD, L = B.leads || [];
+  $('#vname').textContent = (B.venue || 'Your venue') + (B.demo ? ' · sample couples' : '');
+  var m = $('#mode');
+  if (B.demo) { m.className = 'pill au'; m.innerHTML = '<i></i>Demo'; }
+  else if (B.ai) { m.className = 'pill'; m.innerHTML = '<i></i>AI on'; }
+  else { m.className = 'pill c'; m.innerHTML = '<i></i>Quick answers'; }
+  $('#banner').innerHTML = B.demo ? '<div class="note">This is a demo with sample couples. Open your private link to see your own leads.</div>' :
+    (!B.ai ? '<div class="note">Quick answers for now. Full answers turn on once AI is connected.</div>' : '');
+  var tours = (B.tours || []).filter(function (t) { return new Date(t.at).getTime() > Date.now(); }).length;
+  $('#sum').textContent = L.length + ' couples · ' + tours + ' upcoming tour' + (tours === 1 ? '' : 's') + ' · ' + L.filter(function (l) { return l.col === 'booked'; }).length + ' booked';
+  $('#cols').innerHTML = COLS.map(function (c) {
+    var a = L.filter(function (l) { return l.col === c[0]; });
+    return '<div class="col"><h2><span class="dot" style="background:' + c[2] + '"></span>' + c[1] + '<span class="n">' + a.length + '</span></h2>' + (a.length ? a.map(card).join('') : '<div class="empty">Nobody here right now.</div>') + '</div>';
+  }).join('');
+  $('#chips').innerHTML = (B.suggestions || []).map(function (s) { return '<button class="chip" type="button">' + esc(s) + '</button>'; }).join('');
+  if (!HIST.length && !$('#msgs').children.length) addMsg('ai', { answer: 'Hi' + (B.owner ? ' ' + first(B.owner) : '') + '! Ask me about any couple, tour, open date or number on your board. Tap a card to ask about that couple.' }, true);
+}
+function load() {
+  if (!LIVE) { BOARD = demoBoard(); return renderBoard(); }
+  $('#cols').innerHTML = '<div class="empty">Loading your leads...</div>';
+  fetch(ENG + '?api=board&k=' + encodeURIComponent(KEY) + (SITE ? '&site=' + encodeURIComponent(SITE) : '')).then(function (r) { return r.json(); }).then(function (r) {
+    if (!r.ok) {
+      $('#mode').className = 'pill c'; $('#mode').innerHTML = '<i></i>Off';
+      $('#cols').innerHTML = '';
+      $('#banner').innerHTML = '<div class="note bad">' + (r.off ? esc(r.error) : /key/i.test(r.error || '') ? 'This assistant link isn\'t valid. Get a fresh one by running assistLink() in the script editor.' : esc(r.error || 'Something went wrong.')) + '</div>';
+      $('#q').disabled = $('#send').disabled = true; return;
+    }
+    BOARD = r; renderBoard();
+  }).catch(function () { $('#cols').innerHTML = ''; $('#banner').innerHTML = '<div class="note bad">Couldn\'t reach your engine. Check your connection and tap Refresh.</div>'; });
+}
+
+/* ---------------- chat ---------------- */
+function fmt(text) {
+  var out = [], ul = [];
+  var flush = function () { if (ul.length) { out.push('<ul>' + ul.join('') + '</ul>'); ul = []; } };
+  String(text || '').split('\n').forEach(function (ln) {
+    var m = ln.match(/^\s*[-•*]\s+(.*)$/);
+    if (m) ul.push('<li>' + esc(m[1]) + '</li>'); else { flush(); if (ln.trim()) out.push('<p>' + esc(ln) + '</p>'); }
+  });
+  flush(); return out.join('');
+}
+function addMsg(who, r, greet) {
+  var el = document.createElement('div'); el.className = 'msg ' + (who === 'me' ? 'me' : 'ai');
+  if (who === 'me') el.textContent = r;
+  else el.innerHTML = fmt(r.answer) + (r.draft ? '<div class="draft"><div class="dh">Draft, ready to copy<button type="button" class="cp">Copy</button></div><span class="dt">' + esc(r.draft) + '</span></div>' : '') + (r.note ? '<span class="nt">' + esc(r.note) + '</span>' : '');
+  $('#msgs').appendChild(el); $('#msgs').scrollTop = $('#msgs').scrollHeight;
+  if (!greet) HIST.push({ role: who === 'me' ? 'user' : 'assistant', text: who === 'me' ? r : r.answer + (r.draft ? '\n\nDraft:\n' + r.draft : '') });
+}
+function ask(q) {
+  q = String(q || '').trim(); if (!q || BUSY || !BOARD) return;
+  BUSY = true; $('#send').disabled = true; $('#q').value = ''; grow();
+  addMsg('me', q);
+  var ty = document.createElement('div'); ty.className = 'typing'; ty.innerHTML = '<i></i><i></i><i></i>'; $('#msgs').appendChild(ty); $('#msgs').scrollTop = $('#msgs').scrollHeight;
+  var done = function (r) { ty.remove(); addMsg('ai', r); BUSY = false; $('#send').disabled = false; };
+  if (!LIVE) { setTimeout(function () { var r = demoAnswer(q); r.note = 'Demo answer from sample couples.'; done(r); }, 450); return; }
+  fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'ask', k: KEY, site: SITE || undefined, msgs: HIST.slice(-12) }) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { done(r.ok ? r : { answer: r.error || 'Something went wrong. Try again.' }); })
+    .catch(function () { done({ answer: 'Couldn\'t reach your engine. Check your connection and try again.' }); });
+}
+function grow() { var t = $('#q'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
+$('#ask').addEventListener('submit', function (e) { e.preventDefault(); ask($('#q').value); });
+$('#q').addEventListener('input', grow);
+$('#q').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('#q').value); } });
+$('#chips').addEventListener('click', function (e) { var c = e.target.closest('.chip'); if (c) ask(c.textContent); });
+$('#cols').addEventListener('click', function (e) { var c = e.target.closest('.card'); if (c) { ask('What\'s the latest with ' + c.dataset.name + '?'); if (window.innerWidth <= 980) $('.chat').scrollIntoView({ behavior: 'smooth' }); } });
+$('#msgs').addEventListener('click', function (e) {
+  var b = e.target.closest('.cp'); if (!b) return;
+  var t = b.closest('.draft').querySelector('.dt').textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Couldn\'t copy here'); });
+});
+$('#reload').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
