@@ -464,6 +464,7 @@ function doGet(e) {
   useVenue(q.site); // the venue's pages pass ?site=<key>. Booking links also find the venue from the lead.
   if (q.api === 'look') return json(publicLook(q.site));
   if (q.api === 'avail') return json(publicAvail(q.site));
+  if (q.api === 'prices' && typeof publicPrices === 'function') return json(publicPrices(q.site)); // Guide.gs: quote calculator and pricing guide
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
@@ -521,7 +522,7 @@ function submitInquiry(d, o) {
     const row = findLead(lead.id);
     const mail = coupleMail({
       pre: facts.status === 'open' ? 'Good news: your date is open.' : 'Thanks for reaching out to ' + VENUE.name + '.',
-      body, name: lead.name, slots: offerSlots(3, lead.tourPref), leadId: lead.id, links: true, slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
+      body, name: lead.name, slots: offerSlots(3, lead.tourPref), leadId: lead.id, links: true, buttons: typeof guideButtons === 'function' ? guideButtons() : [], slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
     });
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${lead.guests} guests.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
