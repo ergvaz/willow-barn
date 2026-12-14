@@ -1045,11 +1045,17 @@ $('#w-keep').addEventListener('click', function (e) {
 
 /* services and prices: one place to change them */
 var SVC = [
-  { k: 'core', n: 'Never Miss an Inquiry', d: 'Every inquiry answered in under a minute, tours booked, follow-ups, reminders and Google review requests.', setup: 1500, mo: 400, lock: true },
+  { k: 'core', n: 'Never Miss an Inquiry', d: 'Every inquiry answered in under a minute, tours booked, follow-ups, reminders, Google review requests, your lead board and your AI assistant.', setup: 1500, mo: 400, lock: true },
   { k: 'web', n: 'New website', d: 'A fast, beautiful site built around your photos, with the inquiry form built in.', setup: 2000, mo: 0 },
   { k: 'listings', n: 'Listing sites set up', d: 'We create or fix your listings on The Knot, WeddingWire and Zola, and connect their leads.', setup: 300, mo: 0 },
+  { k: 'quote', n: 'Instant quote calculator', d: 'Couples pick a date and guest count on your site and see a price range right away.', setup: 300, mo: 0 },
+  { k: 'guide', n: 'Pricing guide', d: 'A polished pricing guide in your style, sent with every first reply and ready to print.', setup: 400, mo: 0 },
+  { k: 'chat', n: 'Website chat', d: 'A chat bubble on your site that answers couples any time and turns chats into leads.', setup: 0, mo: 100 },
   { k: 'deposits', n: 'Online deposits and contracts', d: 'Couples sign and pay the deposit online. Money goes straight to you.', setup: 500, mo: 0 },
-  { k: 'calls', n: 'AI call answering', d: 'Calls you miss get answered, with the date checked and the tour booked.', setup: 0, mo: 150 },
+  { k: 'calls', n: 'Call answering', d: 'Calls you miss get answered, with the date checked and the tour booked.', setup: 0, mo: 150 },
+  { k: 'reviews', n: 'Review replies', d: 'Every new Google and The Knot review gets a reply drafted in your voice, ready to post.', setup: 0, mo: 50 },
+  { k: 'gbp', n: 'Google profile care', d: 'We keep your Google Business Profile fresh every month: posts, photos, hours and questions.', setup: 0, mo: 150 },
+  { k: 'booked', n: 'Booked-couple emails', d: 'After they book: welcome, balance reminders, final details form, headcount and week-of info.', setup: 0, mo: 75 },
   { k: 'revival', n: 'Old lead revival', d: 'We write to couples who asked in the last year and never booked. Dates still open, tours offered.', setup: 500, mo: 0, per: 'per campaign' },
   { k: 'slow', n: 'Slow-date filler', d: 'Open dates in the next few months go out to past inquiries with a special offer you approve.', setup: 300, mo: 0, per: 'per campaign' },
   { k: 'missed', n: 'Missed-call text back', d: 'Anyone whose call you miss gets a text with your inquiry link.', setup: 0, mo: 50, soon: 'Starts 3 to 5 weeks after carrier approval' },
@@ -1060,7 +1066,7 @@ var SHOW_SOON = true;
 
 /* "Learn more" text for every service and package */
 var MORE = {
-  core: ['What you get every month', 'Every inquiry from your website, inbox and listing sites gets a warm, accurate reply in under a minute, day or night, in your voice.', ['Checks the date against your calendar and answers price and FAQ questions from what you tell us', 'Offers tour times and books them on your calendar, with reminders the day before and two hours before', 'Follows up 4 times over 10 days if a couple goes quiet, and stops the moment they reply or tap a link', 'After the tour: a thank-you and a gentle nudge to book', 'After the wedding: a Google review request', 'You get an alert for hot leads and anything that needs you, and you can take over any conversation']],
+  core: ['What you get every month', 'Every inquiry from your website, inbox and listing sites gets a warm, accurate reply in under a minute, day or night, in your voice.', ['Checks the date against your calendar and answers price and FAQ questions from what you tell us', 'Offers tour times and books them on your calendar, with reminders the day before and two hours before', 'Follows up 4 times over 10 days if a couple goes quiet, and stops the moment they reply or tap a link', 'After the tour: a thank-you and a gentle nudge to book', 'After the wedding: a Google review request', 'You get an alert for hot leads and anything that needs you, and you can take over any conversation', 'Your lead board with an AI assistant: ask "who toured this week?" or "draft a reply to Sam"']],
   web: ['A new website that books tours', 'A fast, beautiful site built around your own photos, written to answer what couples ask before they reach out.', ['Home, spaces, gallery, pricing or starting-at, FAQ and contact pages', 'The inquiry form and tour booking built in, so every visitor can check a date in seconds', 'Works great on phones, set up for Google search', 'We write the words, you approve them']],
   listings: ['Your listing sites, done for you', 'We create or fix your listings on The Knot, WeddingWire and Zola so couples browsing there find you, and every lead they send gets our instant reply.', ['Photos, descriptions, capacity, pricing and FAQs filled in', 'Leads from each site forwarded to us and answered in under a minute', 'Basic listings are free on all three. Paid upgrades stay your choice']],
   deposits: ['Couples sign and pay online', 'When a couple is ready, they get a link to sign your agreement and pay the deposit, all on their phone.', ['Uses your own contract, or we help you set one up', 'Money goes straight to your own account, never through us', 'Bank transfer offered first to keep your fees low', 'Already use HoneyBook, Tripleseat or similar? We send leads into it instead']],
@@ -1070,9 +1076,15 @@ var MORE = {
   missed: ['A text for every missed call', 'Anyone whose call you miss gets a friendly text with your inquiry link, so they don\'t call the next venue.', ['Sent within a minute, during hours you choose', 'Starts 3 to 5 weeks after phone carrier approval']],
   dms: ['Instagram and Facebook messages', 'Couples who message you on Instagram or Facebook get the same fast answer and tour times.', ['Only answers wedding and event questions', 'Steps back as soon as you reply yourself', 'Coming soon']],
   portal: ['One page per couple', 'After they book, each couple gets a private page with their timeline, payments, vendors and planning checklist.', ['Fewer "quick question" emails', 'Coming soon']],
-  'pkg:core': ['Never Miss an Inquiry', 'The main service on its own, connected to the website you already have.', ['Everything in "What you get every month"', 'Add any extra below, any time']],
-  'pkg:launch': ['Full Launch', 'Everything you need to look great and answer fast: the main service, a brand new website and your listing sites set up.', ['Never Miss an Inquiry', 'New website with booking built in', 'The Knot, WeddingWire and Zola listings set up and connected', 'Costs less than picking these one by one']],
-  'pkg:all': ['Everything', 'The whole system: new website, listings, online deposits and contracts, AI call answering, missed-call texts and one old lead revival.', ['Everything in Full Launch', 'Online deposits and contracts', 'AI call answering and missed-call texts', 'One old lead revival campaign', 'The best price per service']],
+  quote: ['Instant quote calculator', 'A small calculator on your website. Couples pick their date and guest count and see an estimated price range right away, based on your real prices.', ['Peak and off-season, day of the week and guest count all counted', 'Clearly marked as an estimate, final quote from you', 'One tap takes them to check the date and book a tour', 'Prefer not to show prices? It shows a "starting at" version instead']],
+  guide: ['Your pricing guide', 'A polished, printable pricing guide in your colors, with your photos, prices, what is included and your FAQ.', ['A button to it goes in every first reply', 'Prints to a clean PDF', 'We update it whenever your prices change']],
+  chat: ['Website chat', 'A chat bubble on every page of your site. Couples ask anything, any time, and get an answer from your own facts.', ['Answers prices, dates, capacity, catering and more', 'Never promises a date or a final price: you confirm', 'Says honestly it is an assistant if asked', 'Once they share a date and email, they become a lead with the normal reply and follow-ups']],
+  reviews: ['Review replies', 'When a new review lands on Google or The Knot, you get an email with a reply already written in your voice.', ['Thank-you replies for great reviews', 'Calm, kind replies for tough ones that invite them to talk', 'Copy, tap "Open review", paste. Nothing is posted without you']],
+  gbp: ['Google profile care', 'Your Google Business Profile is often the first thing couples see. We keep it fresh every month.', ['4 posts and new photos each month', 'Hours, holiday hours, categories and details checked', 'Questions answered', 'Your review count and rating tracked month to month', 'You add us as a manager: no passwords shared']],
+  booked: ['Booked-couple emails', 'Once a couple books, they are looked after until the wedding, all in your style.', ['A welcome email with what happens next', 'Balance reminders before and on the due date, stopped once you mark it paid', 'A final details form 45 days out, headcount at 30 days, arrival info a week before', 'Any reply from them goes straight to you']],
+  'pkg:core': ['Reply', 'Fast, warm answers to every inquiry, built into the website you already have.', ['Every inquiry answered in under a minute, in your voice', 'Tours booked, reminders, follow-ups and after-tour notes', 'Google review requests after the wedding', 'Your lead board with your own AI assistant', 'Add any extra below, any time']],
+  'pkg:launch': ['Launch', 'Everything in Reply, plus a new website that sells for you.', ['Everything in Reply', 'New website with booking built in', 'The Knot, WeddingWire and Zola listings set up and connected', 'Instant quote calculator', 'Your pricing guide', 'Costs less than picking these one by one']],
+  'pkg:all': ['Full Service', 'Everything in Launch, plus we handle calls, chat, reviews, your Google profile and your booked couples.', ['Everything in Launch', 'Call answering and website chat', 'Review replies and monthly Google profile care', 'Booked-couple emails until the wedding', 'Online deposits and contracts', 'The best price per service']],
   'pkg:custom': ['Build your own', 'Start with the main service and add only the extras you want, at the prices listed. You can add more later.', ['Pick anything from the list below', 'If a package works out cheaper for what you pick, we show you']]
 };
 function learnMore(k) {
@@ -1083,9 +1095,9 @@ function learnMore(k) {
 }
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-lm]'); if (!b) return; e.preventDefault(); e.stopPropagation(); learnMore(b.dataset.lm); }, true);
 var PKG = [
-  { k: 'core', n: 'Never Miss an Inquiry', has: [], setup: 1500, mo: 400, d: 'The main service' },
-  { k: 'launch', n: 'Full Launch', has: ['web', 'listings'], setup: 2500, mo: 400, d: 'Plus a new website and your listing sites' },
-  { k: 'all', n: 'Everything', has: ['web', 'listings', 'deposits', 'calls', 'missed', 'revival'], setup: 3000, mo: 500, d: 'Plus deposits, call answering, missed-call texts and a lead revival' }
+  { k: 'core', n: 'Reply', has: [], setup: 1500, mo: 400, d: 'Fast answers built into your current site' },
+  { k: 'launch', n: 'Launch', has: ['web', 'listings', 'quote', 'guide'], setup: 3000, mo: 400, d: 'Plus a new website, listing sites, quote calculator and pricing guide' },
+  { k: 'all', n: 'Full Service', has: ['web', 'listings', 'quote', 'guide', 'calls', 'chat', 'reviews', 'gbp', 'booked', 'deposits'], setup: 4000, mo: 700, d: 'Plus calls, chat, review replies, Google profile care, booked-couple emails and deposits' }
 ];
 var EXTRA = SVC.filter(function (x) { return !x.lock; }).map(function (x) { return x.k; });
 function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
@@ -1133,7 +1145,7 @@ function renderSvc() {
     : '<div class="ln"><span>Never Miss an Inquiry</span><span>$1,500 + $400/mo</span></div>' + q.rest.map(row).join('');
   if (q.saveSetup > 0 || q.saveMo > 0) lines += '<div class="ln s"><span>Package savings</span><span>' + money(q.saveSetup) + (q.saveMo > 0 ? ' + ' + money(q.saveMo) + '/mo' : '') + '</span></div>';
   var deal = q.best ? '<div class="deal"><span><b>' + esc(q.best.pkg.n) + ' costs less</b> for what you picked' + (q.best.gets.length > q.gets.length ? ', and adds more' : '') + '.</span><button type="button" class="btn sm" data-pk="' + q.best.pkg.k + '">Switch to ' + esc(q.best.pkg.n) + '</button></div>' : '';
-  var nx = q.pkg && q.pkg.k === 'launch' ? '<div class="deal"><span>For <b>$500 more and $100/mo</b>, Everything adds deposits, call answering, missed-call texts and a lead revival.</span><button type="button" class="btn line sm" data-pk="all">See Everything</button></div>' : '';
+  var nx = q.pkg && q.pkg.k === 'launch' ? '<div class="deal"><span>For <b>$1,000 more and $300/mo</b>, Full Service adds calls, chat, review replies, Google profile care, booked-couple emails and deposits.</span><button type="button" class="btn line sm" data-pk="all">See Full Service</button></div>' : '';
   $('#planBox').innerHTML = '<div class="plan"><h3>Your plan</h3>' + lines + '<div class="tot"><span>' + money(q.setup) + ' setup<br><small>then ' + money(q.mo) + ' a month, 3-month minimum</small></span><span style="text-align:right"><small>We invoice anything you add after our call.<br>Nothing is charged on this page.</small></span></div></div>' + deal + nx;
 }
 $('#svcs').addEventListener('change', function (e) { var c = e.target.closest('[data-svc]'); if (!c || c.disabled) return; P.svc[c.dataset.svc] = c.checked; svcSync(); save(); renderSvc(); });
@@ -1146,6 +1158,7 @@ $('[data-id="svc"]').addEventListener('click', function (e) {
   p.has.forEach(function (x) { P.svc[x] = true; }); svcSync(); save(); renderSvc(); toast(esc(p.n) + ' picked. Add anything else below.');
 });
 function svcSync() {
+  P.svc.assistant = true; // AI assistant comes with every plan
   P.web = P.web || {};
   if (P.svc.web) { P.web.newSite = 'yes'; if (!P.web.has) P.web.has = 'no'; }
   else if (P.web.newSite === 'yes') P.web.newSite = P.web.has === 'yes' ? 'no' : '';
