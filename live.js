@@ -505,7 +505,9 @@
     isBooked: function (s) { return booked.has(s); }, priceFor: priceFor, openNear: function (s) { try { return openNear(s); } catch (e) { return []; } },
     nextOpen: function (n) { return nextOpen(n || 3); }, tourSlots: function (n) { return tourSlots(n || 3); }, slotLabel: slotLabel,
     calendar: function (el, o) { return makeCal(el, o); }, flowState: flowState, openGuided: openGuided, openReply: openReply, submit: submit,
-    live: { ready: function () { return dataAt > 0; }, bookStyle: bookStyle, send: function (a, onSent) { send(a, 'page', onSent); } }
+    live: { ready: function () { return dataAt > 0; }, bookStyle: bookStyle, send: function (a, onSent) { send(a, 'page', onSent); },
+      /* booking page: the couple typed their email but hasn't sent yet. The engine emails them once later if they never finish. Quiet: no screens, errors ignored. */
+      started: function (a) { var b = clean(a); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.email) || !b.date) return; post({ api: 'started', site: KEY, name: b.name, email: b.email, date: b.date, guests: b.guests }).catch(function () { }); } }
   };
 
   /* ---------- draw the venue's site ---------- */
