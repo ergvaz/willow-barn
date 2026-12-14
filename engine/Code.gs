@@ -230,6 +230,14 @@ function loadPrefs() {
   PREFS.facts = p.getProperty('FACTS') || ''; PREFS.style = p.getProperty('STYLE') || ''; PREFS.sentAt = p.getProperty('PREFS_SENT') || '';
   return PREFS;
 }
+// Is a paid service switched on for this venue? Sample venues (not willow) get everything for demos.
+// Script property SERVICES_ALL=yes forces every service on (testing). Otherwise reads setup page picks (prefs.svc).
+function svcOn(id) {
+  if (props().getProperty('SERVICES_ALL') === 'yes') return true;
+  if (SITE !== 'willow') return true;
+  const s = (loadPrefs().svc) || {};
+  return !!s[id];
+}
 function savePrefs(d) {
   if (!d || d.k !== setupKey()) return { ok: false, error: 'Setup key not valid' };
   useVenue('willow');
