@@ -380,7 +380,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
   <div class="q"><span class="l">Morning summary email</span><div class="chips" data-chips="al.summary" data-opts="-1:Off|6:6 AM|7:7 AM|8:8 AM|9:9 AM"></div></div>
   <div class="q"><span class="l">Answer couples who email you directly</span><div class="chips" data-chips="w1.inbox" data-opts="all:Yes, watch my inbox|off:No, only my form"></div><p class="sub" style="margin:8px 0 0">Includes The Knot, WeddingWire and Zola leads. We never answer vendors, bills or couples who already booked. If we're unsure, we ask you first.</p></div>
   <div class="q"><span class="l">Which address should replies come from?</span><div class="chips" data-chips="w1.from" data-opts="have:I have one|new:Create one for me"></div><p class="sub" style="margin:8px 0 0">Couples see this address on every reply. Pick "Create one for me" and we set up a new one with your venue name, like hello@yourvenue.com, and send you the details.</p></div>
-  <div class="q"><label for="f-from">Your address <small>(only if you have one)</small></label><input id="f-from" type="email" inputmode="email" data-k="w1.fromAddr" placeholder="hello@yourvenue.com"></div>
+  <div class="q" id="fromBox"><label for="f-from">Your address <small>(only if you have one)</small></label><input id="f-from" type="email" inputmode="email" data-k="w1.fromAddr" placeholder="hello@yourvenue.com"></div>
   <div class="q"><label for="f-next">Link that holds a date <small>(optional: your proposal or contract page)</small></label><input id="f-next" type="text" inputmode="url" data-k="w1.next" placeholder="yourvenue.com/hold-your-date"><p class="sub" style="margin:6px 0 0">Sent after a tour. Without it, couples reply "hold it" and we pass them to you.</p></div>
   <div class="q"><label for="f-review">Your Google review link <small>(optional)</small></label><input id="f-review" type="text" inputmode="url" data-k="w1.review" placeholder="g.page/r/your-venue/review"><p class="sub" style="margin:6px 0 0">Sent with a thank-you 3 days after each wedding, one reminder at day 10. You can switch it off for any couple.</p></div>
  </div>
@@ -537,7 +537,7 @@ function bindAll() {
   });
   paintChips();
 }
-function paintChips() { $$('[data-chips]').forEach(function (box) { var v = String(get(box.dataset.chips)); $$('.chip', box).forEach(function (c) { c.classList.toggle('on', c.dataset.v === v); }); }); }
+function paintChips() { var fb = $('#fromBox'); if (fb) fb.style.display = (P.w1 || {}).from === 'new' ? 'none' : ''; $$('[data-chips]').forEach(function (box) { var v = String(get(box.dataset.chips)); $$('.chip', box).forEach(function (c) { c.classList.toggle('on', c.dataset.v === v); }); }); }
 
 /* help me on the call */
 function renderHelp() {
