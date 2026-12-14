@@ -233,6 +233,14 @@ function loadPrefs() {
   PREFS.facts = p.getProperty('FACTS') || ''; PREFS.style = p.getProperty('STYLE') || ''; PREFS.sentAt = p.getProperty('PREFS_SENT') || '';
   return PREFS;
 }
+// Is a paid service switched on for this venue? Sample venues (not willow) get everything for demos.
+// Script property SERVICES_ALL=yes forces every service on (testing). Otherwise reads setup page picks (prefs.svc).
+function svcOn(id) {
+  if (props().getProperty('SERVICES_ALL') === 'yes') return true;
+  if (SITE !== 'willow') return true;
+  const s = (loadPrefs().svc) || {};
+  return !!s[id];
+}
 function savePrefs(d) {
   if (!d || d.k !== setupKey()) return { ok: false, error: 'Setup key not valid' };
   useVenue('willow');
@@ -455,9 +463,11 @@ function doGet(e) {
   if (q.api === 'prefs') return json(prefsForPage(q.k));
   if (q.api === 'subs') return json(submissions(q.k));
   if (q.api === 'results') return json(results(q.k));
+  if (q.api === 'board') return json(typeof boardIn === 'function' ? boardIn(q.k, q.site) : { ok: false, error: 'assistant not installed' }); // Assistant.gs
   useVenue(q.site); // the venue's pages pass ?site=<key>. Booking links also find the venue from the lead.
   if (q.api === 'look') return json(publicLook(q.site));
   if (q.api === 'avail') return json(publicAvail(q.site));
+  if (q.api === 'prices' && typeof publicPrices === 'function') return json(publicPrices(q.site)); // Guide.gs: quote calculator and pricing guide
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
@@ -465,6 +475,7 @@ function doGet(e) {
   if (q.api === 'go') return q.json ? json(goTap(q.lead, q.u, q.t)) : goClick(q.lead, q.u, q.t);
   if (q.api === 'away') return awayGet(q);
   if (q.api === 'kb') { const r = kbApprove(q.row, q.t); return page(r.kind, r.title, r.msg); }
+  if ((q.api === 'booked' || q.api === 'details') && typeof bookedGet === 'function') return bookedGet(q); // Booked.gs: owner links and the details page
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);
     return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
@@ -477,7 +488,7 @@ function doGet(e) {
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
   let out;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -519,7 +530,7 @@ function submitInquiry(d, o) {
     const row = findLead(lead.id);
     const mail = coupleMail({
       pre: facts.status === 'open' ? 'Good news: your date is open.' : 'Thanks for reaching out to ' + VENUE.name + '.',
-      body, name: lead.name, slots: offerSlots(3, lead.tourPref), leadId: lead.id, links: true, slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
+      body, name: lead.name, slots: offerSlots(3, lead.tourPref), leadId: lead.id, links: true, buttons: typeof guideButtons === 'function' ? guideButtons() : [], slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
     });
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${lead.guests} guests.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
@@ -865,7 +876,9 @@ function tick() {
     }
   });
   try { afterWedding(); } catch (err) { Logger.log('After-wedding failed: ' + err); }
+  if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { Logger.log('Booked emails failed: ' + err); }
   if (typeof textingTick === 'function') try { textingTick(); } catch (err) { Logger.log('Texting failed: ' + err); }
+  if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { Logger.log('Reviews failed: ' + err); }
 }
 
 /* True while a first reply written in approval mode is still sitting in Gmail Drafts (or was discarded). */
@@ -2001,6 +2014,7 @@ function readInbox(all) {
       if (known[th.getId()]) return; // a couple's own thread: checkReplies handles it
       const msgs = th.getMessages().filter(m => !m.isDraft() && !m.getHeader(TAG)), msg = msgs[msgs.length - 1];
       if (!msg || byOwner(msg.getFrom()) || isAutoReply(msg)) return;
+      if (typeof isReviewMail === 'function' && isReviewMail(msg)) return; // review notifications (Reviews.gs), never a lead
       if (BOOKING_TOOLS.test(msg.getFrom())) { toolEmail(all, msg); return; } // HoneyBook, Tripleseat...: maybe a couple signed there
       const src = sourceOf(msg.getFrom(), msg.getPlainBody() || ''), d = parseInquiry(msg, src);
       if (d.email && clients.has(d.email)) return; // already booked: theirs to answer, never ours

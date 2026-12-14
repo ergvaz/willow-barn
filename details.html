@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<title>Your final details</title>
+<meta name="description" content="Share your final wedding details with your venue.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%2318231d%27/%3E%3Cpath%20d=%27M20%2033l8%208%2016-17%27%20stroke=%27%23fff%27%20stroke-width=%276%27%20fill=%27none%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--m:#2f5d46;--soft:#f3f6f4;--ink:#18201c;--mut:#5b6560;--ln:#e3e6e4;--bad:#a8432a;--badbg:#fbefea;--f:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--hf:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:var(--m)}
+:focus-visible{outline:3px solid var(--m);outline-offset:2px}
+[hidden]{display:none!important}
+.sr-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} /* label kept for screen readers: the section title shows it */
+.wrap{width:100%;max-width:640px;margin:0 auto;padding:28px 20px 56px}
+.venue{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--mut);margin:0 0 26px}
+.venue i{width:12px;height:12px;border-radius:50%;background:var(--m);flex:none}
+h1{font:400 clamp(30px,7vw,40px)/1.12 var(--hf);margin:0 0 8px;letter-spacing:-.01em;text-wrap:balance}
+h1:focus{outline:0}
+.sub{margin:0 0 6px;color:var(--mut);font-size:17px}
+.lead{margin:0 0 28px;color:var(--mut);font-size:16px}
+.saved{display:inline-block;background:var(--soft);color:var(--m);font-weight:600;font-size:14px;border-radius:999px;padding:4px 12px;margin:0 0 20px}
+section{border-top:1px solid var(--ln);padding:24px 0 8px}
+h2{font:600 19px/1.3 var(--f);margin:0 0 4px}
+.hint{margin:0 0 16px;color:var(--mut);font-size:15px}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 16px}
+label small{font-weight:400;color:var(--mut);font-size:14px}
+input,textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:17px/1.4 var(--f);color:var(--ink);background:#fff;border:1px solid #cfd5d2;border-radius:10px;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus{border-color:var(--m);outline:2px solid var(--m);outline-offset:0}
+textarea{min-height:112px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr;gap:0 14px}
+.vend{border:1px solid var(--ln);border-radius:14px;padding:16px 16px 0;margin:0 0 14px}
+.vend h3{font:600 16px/1.3 var(--f);margin:0 0 10px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:12px 20px;margin:24px 0 10px;font:700 17px/1.2 var(--f);color:#fff;background:var(--m);border:0;border-radius:999px;cursor:pointer}
+.btn[disabled]{opacity:.6;cursor:default}
+.note{font-size:15px;color:var(--mut);text-align:center;margin:0}
+.err{background:var(--badbg);color:var(--bad);border-radius:12px;padding:12px 14px;font-size:16px;margin:16px 0 0}
+.state{text-align:center;padding:40px 0 10px}
+.icon{width:64px;height:64px;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;background:var(--soft);color:var(--m)}
+.icon.bad{background:var(--badbg);color:var(--bad)}
+.icon svg{width:30px;height:30px}
+.spin{width:36px;height:36px;border:4px solid var(--soft);border-top-color:var(--m);border-radius:50%;margin:0 auto 18px;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.foot{margin:40px 0 0;text-align:center;font-size:14px;color:var(--mut)}
+@media(min-width:620px){.two{grid-template-columns:1fr 1fr}.wrap{padding-top:48px}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="venue" id="venue" hidden><i aria-hidden="true"></i><span id="vname"></span></p>
+
+  <div class="state" id="loading" aria-live="polite"><div class="spin" aria-hidden="true"></div><p class="sub">Opening your details...</p></div>
+
+  <div class="state" id="oops" hidden>
+    <div class="icon bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg></div>
+    <h1 tabindex="-1" id="oops-t">That link doesn't look right</h1>
+    <p class="sub" id="oops-m">Reply to our email and we will send it again.</p>
+  </div>
+
+  <div class="state" id="done" hidden>
+    <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1 tabindex="-1" id="done-t">Thank you!</h1>
+    <p class="sub" id="done-m">Your details are on their way.</p>
+    <p class="note" style="margin-top:22px"><a href="#" id="again">Change something</a></p>
+  </div>
+
+  <form id="f" hidden novalidate>
+    <h1 tabindex="-1" id="title">Your final details</h1>
+    <p class="sub" id="who"></p>
+    <p class="lead" id="intro">A few minutes now and your day runs just the way you picture it. Fill in what you know, and come back any time to change it.</p>
+    <p class="saved" id="saved" hidden>We have your details. Change anything below.</p>
+
+    <section aria-labelledby="h-guests">
+      <h2 id="h-guests">Guests and ceremony</h2>
+      <p class="hint" id="by"></p>
+      <div class="two">
+        <label>Final guest count<input name="headcount" type="number" inputmode="numeric" min="1" max="5000" autocomplete="off"></label>
+        <label>Ceremony time <small>(if you know it)</small><input name="ceremony" type="text" maxlength="60" placeholder="For example 4:30 PM" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-vend">
+      <h2 id="h-vend">Your vendors</h2>
+      <p class="hint">Who is coming, and how we can reach them on the day.</p>
+      <div id="vendors"></div>
+      <label>Anyone else? <small>(florist, cake, hair and makeup, rentals)</small><textarea name="otherVendors" maxlength="600" rows="3"></textarea></label>
+    </section>
+
+    <section aria-labelledby="h-time">
+      <h2 id="h-time">Your timeline</h2>
+      <p class="hint">The big moments and their times. A rough plan is perfect.</p>
+      <label><span class="sr-t">Timeline</span><textarea name="timeline" maxlength="2500" rows="5" placeholder="4:30 ceremony&#10;5:15 cocktail hour&#10;6:15 dinner and toasts&#10;8:00 first dance"></textarea></label>
+    </section>
+
+    <section aria-labelledby="h-req">
+      <h2 id="h-req">Special requests</h2>
+      <p class="hint">Anything we should know or set up: accessibility, dietary needs, a sparkler exit, a quiet room.</p>
+      <label><span class="sr-t">Special requests</span><textarea name="requests" maxlength="2500" rows="4"></textarea></label>
+    </section>
+
+    <div class="err" id="err" role="alert" hidden></div>
+    <button class="btn" id="send" type="submit">Send my details</button>
+    <p class="note" id="call"></p>
+  </form>
+
+  <p class="foot">Planning help by Reply Vow</p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var ENGINE = String(window.ENGINE || ''), q = new URLSearchParams(location.search);
+  var site = q.get('site') || 'willow', k = q.get('k') || '', t = q.get('t') || '';
+  var VENDORS = [['caterer', 'Caterer'], ['planner', 'Planner or coordinator'], ['photographer', 'Photographer'], ['music', 'DJ or band']];
+  var $ = function (id) { return document.getElementById(id); }, form = $('f'), INFO = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function only(id) { ['loading', 'oops', 'done', 'f'].forEach(function (x) { $(x).hidden = x !== id; }); var h = document.querySelector('#' + id + ' h1'); if (h) { try { h.focus({ preventScroll: true }); } catch (e) { } } }
+  function oops(title, msg) { $('oops-t').textContent = title; $('oops-m').textContent = msg || 'Reply to our email and we will sort it out.'; only('oops'); }
+  $('vendors').innerHTML = VENDORS.map(function (v) {
+    return '<div class="vend"><h3>' + esc(v[1]) + '</h3><div class="two">' +
+      '<label>Name<input name="' + v[0] + '.name" type="text" maxlength="120" autocomplete="off"></label>' +
+      '<label>Phone or email<input name="' + v[0] + '.contact" type="text" maxlength="160" autocomplete="off"></label></div></div>';
+  }).join('');
+  function goodColor(c) { return /^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : ''; }
+  function fill(r) {
+    INFO = r;
+    var v = r.venue || {}, c = goodColor((v.colors || {}).main);
+    if (c) { document.documentElement.style.setProperty('--m', c); }
+    if (v.name) { $('vname').textContent = v.name; $('venue').hidden = false; document.title = 'Your final details | ' + v.name; }
+    $('who').textContent = [r.couple, r.date].filter(Boolean).join(', ');
+    $('by').textContent = r.by ? 'Please confirm your final count by ' + r.by + '.' : '';
+    $('saved').hidden = !r.saved;
+    $('call').innerHTML = v.phone ? 'Questions? Call <a href="tel:' + esc(String(v.phone).replace(/[^0-9+]/g, '')) + '">' + esc(v.phone) + '</a> or reply to our email.' : 'Questions? Just reply to our email.';
+    var d = r.d || {};
+    ['headcount', 'ceremony', 'otherVendors', 'timeline', 'requests'].forEach(function (n) { form.elements[n].value = d[n] == null ? '' : d[n]; });
+    VENDORS.forEach(function (x) { var o = d[x[0]] || {}; form.elements[x[0] + '.name'].value = o.name || ''; form.elements[x[0] + '.contact'].value = o.contact || ''; });
+    only('f');
+  }
+  if (!k || !t) return oops('That link doesn\'t look right', 'Reply to our email and we will send it again.');
+  if (!/^https:\/\//.test(ENGINE)) return oops('We couldn\'t open your details', 'Please try again in a minute, or reply to our email.');
+  var base = ENGINE + '?api=details&site=' + encodeURIComponent(site) + '&k=' + encodeURIComponent(k) + '&t=' + encodeURIComponent(t);
+  fetch(base).then(function (x) { return x.json(); }).then(function (r) {
+    if (!r || !r.ok) return oops('That link doesn\'t look right', (r && r.error) || '');
+    fill(r);
+  }).catch(function () { oops('We couldn\'t open your details', 'Please try again in a minute, or reply to our email.'); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var F = form.elements, err = $('err'), btn = $('send');
+    err.hidden = true;
+    var hc = String(F.headcount.value || '').trim();
+    if (hc && !(Number(hc) >= 1 && Number(hc) <= 5000)) { err.textContent = 'Please check the guest count.'; err.hidden = false; F.headcount.focus(); return; }
+    var d = { headcount: hc, ceremony: F.ceremony.value, otherVendors: F.otherVendors.value, timeline: F.timeline.value, requests: F.requests.value };
+    VENDORS.forEach(function (x) { d[x[0]] = { name: F[x[0] + '.name'].value, contact: F[x[0] + '.contact'].value }; });
+    var any = Object.keys(d).some(function (n) { var v = d[n]; return typeof v === 'object' ? (v.name || v.contact).trim() : String(v).trim(); });
+    if (!any) { err.textContent = 'Please fill in at least one thing before you send.'; err.hidden = false; return; }
+    btn.disabled = true; btn.textContent = 'Sending...';
+    fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'details', site: site, k: k, t: t, d: d }) })
+      .then(function (x) { return x.json(); })
+      .then(function (r) {
+        btn.disabled = false; btn.textContent = 'Send my details';
+        if (!r || !r.ok) { err.textContent = (r && r.error) || 'That didn\'t send. Please try again.'; err.hidden = false; return; }
+        $('done-t').textContent = r.title || 'Thank you!';
+        $('done-m').textContent = r.msg || 'Your details are on their way.';
+        if (INFO) { INFO.saved = true; INFO.d = Object.assign({}, INFO.d, d); }
+        only('done'); window.scrollTo(0, 0);
+      })
+      .catch(function () { btn.disabled = false; btn.textContent = 'Send my details'; err.textContent = 'That didn\'t send. Please check your connection and try again.'; err.hidden = false; });
+  });
+  $('again').addEventListener('click', function (e) { e.preventDefault(); if (INFO) fill(INFO); else only('f'); window.scrollTo(0, 0); });
+})();
+</script>
+</body>
+</html>
