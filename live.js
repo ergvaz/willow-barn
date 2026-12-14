@@ -7,6 +7,7 @@
 (function () {
   'use strict';
   var KEY = String(window.RV_SITE || 'willow'), MOD = (window.RV_VENUES || {})[KEY], ENGINE = String(window.ENGINE || '');
+  var SMS_TERMS = (function () { try { var me = document.currentScript || document.querySelector('script[src*="live.js"]'); return new URL('texts.html?site=' + encodeURIComponent(KEY), me.src).href; } catch (e) { return 'texts.html'; } })();
   var BARE = !!window.RV_BARE, root = document.getElementById('rv-site');
   if (!MOD || !MOD.config || !MOD.config.pricing) {
     if (root) root.innerHTML = '<p style="padding:24px;font:16px/1.5 system-ui,sans-serif">This page did not load fully. Please reload it.</p>';
@@ -46,7 +47,7 @@
   V.eventTypes = V.eventTypes && V.eventTypes.length ? V.eventTypes : ['Wedding', 'Rehearsal dinner', 'Party or corporate event'];
   P.peakMonths = P.peakMonths || [4, 5, 6, 7, 8, 9]; P.depositPct = P.depositPct || 30;
   /* The live site never pre-fills a form. Real couples type their own details. The keys stay so venue files do not trip. */
-  var EMPTY = { type: '', guests: '', name: '', partner: '', email: '', phone: '', budget: '', msg: '', tourPref: [] };
+  var EMPTY = { type: '', guests: '', name: '', partner: '', email: '', phone: '', budget: '', msg: '', tourPref: [], smsOk: false };
   V.sampleCouple = EMPTY;
 
   /* ---------- live data: booked dates and tour times from the reply engine ---------- */
@@ -161,6 +162,7 @@
     '.rvl .q .n{font-size:15px;color:var(--mut);font-weight:600}.rvl .q h2{margin:8px 0 6px}.rvl .q h2:focus{outline:0}.rvl .hint{color:var(--mut);margin:0 0 20px;font-size:17px;overflow-wrap:anywhere}' +
     '.rvl .fi{display:block;width:100%;max-width:600px;font-size:19px;line-height:1.3;padding:14px 16px;border:2px solid var(--ln);border-radius:var(--r);background:var(--card);color:var(--ink);transition:border-color .2s;-webkit-appearance:none;appearance:none}' +
     '.rvl .fi:focus{border-color:var(--g);outline:0}.rvl textarea.fi{min-height:130px;resize:none;font-size:18px}.rvl .flab{display:block;font-weight:600;margin:14px 0 6px}' +
+    '.rvl .rv-sms{display:flex;gap:12px;align-items:flex-start;margin:18px 0 4px;font-size:14px;line-height:1.45;color:inherit;opacity:.85;cursor:pointer}.rvl .rv-sms input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--g)}.rvl .rv-sms a{color:inherit}' +
     '.rvl .choices{display:grid;gap:10px}' +
     '.rvl .ch{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:2px solid var(--ln);border-radius:var(--r);padding:14px 16px;font-size:18px;font-weight:600;min-height:56px;transition:border-color .15s,background .15s;width:100%;color:var(--ink)}' +
     '@media(hover:hover){.rvl .ch:hover{border-color:var(--g)}}.rvl .ch.on{border-color:var(--g);background:var(--gl)}' +
@@ -245,7 +247,9 @@
   }
 
   /* ---------- the couple's place in the flow (kept on this device only) ---------- */
-  var DEF = { type: '', date: '', flex: false, guests: '', name: '', partner: '', email: '', phone: '', budget: '', msg: '' };
+  var DEF = { type: '', date: '', flex: false, guests: '', name: '', partner: '', email: '', phone: '', budget: '', msg: '', smsOk: false };
+  /* "Text me tour reminders" box: shown only once the venue's texting number is being registered (config.js sets window.RV_SMS = true). Never ticked for them. */
+  var SMS = !!window.RV_SMS;
   var F = store.get(FKEY), A = Object.assign({}, DEF), qi = 0;
   if (F && typeof F !== 'object') F = null;
   function flowState() {
@@ -343,6 +347,7 @@
     if (q.ch) b += '<div class="choices">' + q.ch.map(function (c, j) { return '<button type="button" class="ch' + (A[q.k] === c ? ' on' : '') + '" data-ch="' + esc(c) + '"><kbd aria-hidden="true">' + 'ABCDEF'[j] + '</kbd><span>' + esc(c) + (q.sub && q.sub[c] ? '<small>' + esc(q.sub[c]) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
     if (q.date) b += '<div id="rvl-cal"></div><div class="avail" id="rvl-avail" aria-live="polite"></div><div class="alts" id="rvl-alts"></div><button type="button" class="ch' + (A.flex ? ' on' : '') + '" data-flex>We\'re flexible on the date</button>';
     if (q.fields) b += q.fields.map(function (f) { return '<label class="flab" for="rvl-' + f[0] + '">' + esc(f[1]) + '</label><input class="fi" id="rvl-' + f[0] + '" data-k="' + f[0] + '" type="' + f[2] + '" autocomplete="' + f[3] + '"' + (f[2] === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : f[2] === 'tel' ? ' inputmode="tel"' : ' autocapitalize="words"') + ' value="' + esc(A[f[0]]) + '">'; }).join('');
+    if (q.k === 'contact' && SMS) b += '<label class="rv-sms" for="rvl-sms"><input type="checkbox" id="rvl-sms" data-sms' + (A.smsOk ? ' checked' : '') + '><span>Text me tour reminders (2 per tour) at this number. Msg and data rates may apply. Reply STOP to opt out, HELP for help. <a href="' + esc(SMS_TERMS) + '" target="_blank" rel="noopener">Texting terms</a></span></label>';
     if (q.area) b += '<textarea class="fi" id="rvl-msg" data-k="msg" aria-label="Your message" maxlength="1500">' + esc(A.msg) + '</textarea>';
     return b + '<div class="err" id="rvl-err" role="alert"></div>';
   }
@@ -360,6 +365,7 @@
       paintAvail(el, A.flex ? '' : A.date);
     }
     Array.prototype.forEach.call(el.querySelectorAll('.fi'), function (x) { x.addEventListener('input', function () { A[x.dataset.k] = x.value; el.querySelector('#rvl-err').textContent = ''; saveDraft(); }); });
+    var sb = el.querySelector('[data-sms]'); if (sb) sb.addEventListener('change', function () { A.smsOk = sb.checked; el.querySelector('#rvl-err').textContent = ''; saveDraft(); });
     saveDraft();
   }
   function collect(quiet) {
@@ -368,6 +374,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('.fi'), function (x) { A[x.dataset.k] = x.value.trim(); });
     if (q.k === 'names' && A.name.length < 2) return err('Please add your name.');
     if (q.k === 'contact' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(A.email)) return err('Please check your email address.');
+    if (q.k === 'contact' && SMS && A.smsOk && String(A.phone).replace(/\D/g, '').length < 10) return err('Add your mobile number for text reminders, or untick the box.');
     if (q.k === 'date' && A.date && booked.has(A.date)) { A.date = ''; return err('That date is booked. Pick another, or tap "We\'re flexible".'); }
     if (q.k === 'date' && !A.date && !A.flex) return err('Pick a date, or tap "We\'re flexible".');
     if (q.ch && !A[q.k]) return err('Pick one to continue.');
@@ -378,7 +385,7 @@
     if (document.activeElement && matchMedia('(pointer:coarse)').matches) document.activeElement.blur();
     if (qi < Q.length - 1) { qi++; show(qi, 1); } else { saveDraft(); send(answersFromA(), 'guided'); }
   }
-  function answersFromA() { return { type: A.type, date: A.flex ? '' : A.date, flex: !!A.flex, guests: A.guests, name: A.name, partner: A.partner, email: A.email, phone: A.phone, budget: A.budget, msg: A.msg }; }
+  function answersFromA() { return { type: A.type, date: A.flex ? '' : A.date, flex: !!A.flex, guests: A.guests, name: A.name, partner: A.partner, email: A.email, phone: A.phone, budget: A.budget, msg: A.msg, smsOk: SMS && !!A.smsOk }; }
   function welcome() {
     var el = panel('<h2>Welcome back' + (A.name ? ', ' + esc(first(A.name)) : '') + '</h2><p class="hint">Your answers are saved on this device. You were on question ' + (qi + 1) + ' of ' + Q.length + '.</p><div class="choices"><button type="button" class="ch on" data-resume><span>Pick up where you left off</span></button><button type="button" class="ch" data-restart><span>Start over</span></button></div>', 'welcome', 'welcome');
     fbar.style.width = (qi / Q.length * 100) + '%'; return el;
@@ -428,6 +435,7 @@
       date: flex && !date ? '' : date, flex: flex, guests: s(a.guests), budget: s(a.budget), message: s(a.msg != null ? a.msg : a.message).slice(0, 1500),
       tourPref: (Array.isArray(a.tourPref) ? a.tourPref : []).map(s).filter(Boolean).slice(0, 8) };
   }
+  function withSms(body, a) { if (window.RV_SMS) body.smsOk = !!a && a.smsOk === true && !!body.phone; return body; }
   function post(body) {
     if (!/^https:\/\//.test(ENGINE)) return Promise.reject(new Error('offline'));
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 75000) : 0;
@@ -437,7 +445,7 @@
   }
   function send(a, src, cb) {
     if (sending) return;
-    var body = clean(a); pending = { a: a, src: src || 'form', cb: cb };
+    var body = withSms(clean(a), a); pending = { a: a, src: src || 'form', cb: cb };
     openShell();
     if (body.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.email)) { failed('Please add your name and a valid email, then send again.'); return; }
     sending = true; fbar.style.width = '100%';
