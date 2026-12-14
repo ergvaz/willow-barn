@@ -199,6 +199,32 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
 .note{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14.5px;margin:0 0 22px;color:var(--mut)}
 .note b{color:var(--ink)}
 .note.warn{background:var(--rose)}
+.svcs{display:grid;gap:10px}
+.sv{position:relative;display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--ln);border-radius:16px;padding:14px;cursor:pointer;background:#fff;transition:.15s}
+.sv input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.sv .dot{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid #c9cfcb;margin-top:2px;transition:.15s}
+.sv:has(input:checked){border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
+.sv:has(input:checked) .dot{border-color:var(--g);background:var(--g);box-shadow:inset 0 0 0 4px var(--gl)}
+.sv:has(input:focus-visible){outline:2px solid var(--g);outline-offset:2px}
+.sv.lock{cursor:default}
+.sv .tx{flex:1;min-width:0}.sv b{font-size:15.5px}.sv .d{display:block;font-size:14px;color:var(--mut);margin-top:2px}
+.sv .pr{flex:none;text-align:right;font-weight:700;font-size:15px;white-space:nowrap}.sv .pr small{display:block;font-weight:500;color:var(--mut);font-size:12.5px}
+.sv .inc{display:inline-block;font-size:12px;font-weight:700;background:var(--g);color:#fff;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:1px}
+.plan{border-radius:18px;background:var(--soft);padding:16px 18px;margin:18px 0 0}
+.plan h3{font-size:16px;margin:0 0 8px}
+.plan .ln{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;padding:3px 0;color:var(--mut)}
+.plan .ln.s{color:var(--gd);font-weight:600}
+.plan .tot{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--ln);margin-top:8px;padding-top:10px;font-weight:800;font-size:17px}
+.plan .tot small{font-weight:500;color:var(--mut);font-size:13px}
+.deal{border-radius:14px;background:var(--aul);color:#6d5416;padding:12px 14px;font-size:14.5px;margin:12px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.deal b{color:#4d3a0d}.deal .btn{margin-left:auto}
+.pk{display:grid;gap:10px;margin:0 0 18px}@media(min-width:700px){.pk{grid-template-columns:repeat(3,1fr)}}
+.pk button{border:1.5px solid var(--ln);border-radius:16px;background:#fff;padding:14px;text-align:left;transition:.15s}
+.pk button.on{border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
+.pk b{display:block;font-size:15.5px}.pk .p{display:block;font-weight:800;font-size:18px;margin:4px 0 2px}.pk small{display:block;color:var(--mut);font-size:13.5px}.pk .sv2{display:inline-block;font-size:12px;font-weight:700;background:var(--aul);color:#8a6512;border-radius:999px;padding:2px 9px;margin-top:6px}
+.lrow{border:1.5px solid var(--ln);border-radius:16px;padding:14px;margin:0 0 10px}
+.lrow .h{display:flex;align-items:center;gap:10px;margin:0 0 10px}.lrow .h b{font-size:15.5px}
+.lrow .chips{margin:0}.lrow .q{margin:12px 0 0}
 </style>
 </head>
 <body>
@@ -208,9 +234,9 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
 <div class="mode" id="mode"></div>
 <div id="steps">
 
-<section class="step" data-min="1">
+<section class="step" data-id="welcome" data-min="1">
  <div class="hero"><div class="big">👋</div><div><h1>Let's set up your assistant</h1><p>About <span id="mins">15</span> minutes. Everything saves as you go, and anything tricky we can do together on a call.</p></div></div>
- <div class="road"><div><b>1. Connect</b>Calendar and email</div><div><b>2. Your voice</b>Name, tone, approvals</div><div><b>3. Your rules</b>Tours and dates</div><div><b>4. Your look</b>Style and photos</div></div>
+ <div class="road"><div><b>1. Pick</b>What you want set up</div><div><b>2. Connect</b>Calendar and email</div><div><b>3. Your voice</b>Name, tone, rules</div><div><b>4. Your look</b>Style and photos</div></div>
  <div class="main">
   <div class="two">
    <div class="q"><label for="f-venue">Venue name</label><input id="f-venue" type="text" data-k="biz.venue" autocomplete="organization"></div>
@@ -221,7 +247,16 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="2">
+<section class="step" data-id="svc" data-min="1">
+ <div class="main">
+  <h1>What are we setting up?</h1><p class="lead">Pick what you want. Prices are the same for every venue, and packages save you money. Nothing is charged on this page.</p>
+  <div class="pk" id="pk"></div>
+  <div class="svcs" id="svcs"></div>
+  <div id="planBox"></div>
+ </div>
+</section>
+
+<section class="step" data-id="connect" data-min="2">
  <div class="main">
   <h1>Connect your tools</h1><p class="lead">One click each, on each company's own sign-in. We never see a password. Not sure about one? Tap "Help me on the call."</p>
   <div class="cprog" id="cprog"></div>
@@ -229,7 +264,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="website" data-min="1">
  <div class="main">
   <h1>Your website</h1><p class="lead">Couples find you here, so this is where the "Check your date" form goes.</p>
   <div class="q"><span class="l">Do you have a website now?</span>
@@ -254,7 +289,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="who" data-min="1">
  <div class="grid pv2"><div class="main">
   <h1>Who's replying?</h1><p class="lead">Couples see this name on every reply.</p>
   <div class="two">
@@ -275,7 +310,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div><aside><p class="pvlab">Preview of the first reply</p><div class="pvbox"></div></aside></div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="tone" data-min="1">
  <div class="grid pv2"><div class="main">
   <h1>How should it sound?</h1><p class="lead">Pick the one closest to how you write.</p>
   <div class="q"><div class="opts c2">
@@ -291,7 +326,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div><aside><p class="pvlab">Preview of the first reply</p><div class="pvbox"></div></aside></div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="approvals" data-min="1">
  <div class="main">
   <h1>What needs your OK?</h1><p class="lead">Be as hands-on as you like. You can change this any time.</p>
   <div class="q"><span class="l">Emails to couples</span><div class="opts">
@@ -308,7 +343,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1" data-help="tours">
+<section class="step" data-id="booking" data-min="1" data-help="tours">
  <div class="grid pv2"><div class="main">
   <h1>How do couples book with you?</h1><p class="lead">Pick all that fit. Replies follow the way you already work.</p>
   <div class="helpslot"></div>
@@ -331,7 +366,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div><aside class="helpable"><p class="pvlab">Next times couples will see</p><div class="pvc" style="padding:6px 14px" id="slotPv"></div></aside></div>
 </section>
 
-<section class="step" data-min="1" data-help="dates">
+<section class="step" data-id="rules" data-min="1" data-help="dates">
  <div class="main">
   <h1>Booking rules</h1><p class="lead">For dates outside these rules, the reply says you'll check personally.</p>
   <div class="helpslot"></div>
@@ -344,7 +379,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="2" data-help="facts">
+<section class="step" data-id="facts" data-min="2" data-help="facts">
  <div class="main">
   <h1>What should it know?</h1><p class="lead">Replies only use what you give here. For anything else, it says you'll answer personally.</p>
   <div class="q"><span class="l">Sharing prices</span><div class="opts">
@@ -360,7 +395,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="voice" data-min="1">
  <div class="main">
   <h1>Make it sound like you</h1><p class="lead">Both optional, and both make replies better.</p>
   <div class="q"><label for="f-emails">Paste 3 to 5 emails you've sent couples</label><p class="sub">Remove last names and phone numbers first.</p><textarea id="f-emails" data-k="info.emails" rows="6" placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></div>
@@ -368,7 +403,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="follow" data-min="1">
  <div class="main">
   <h1>Follow-ups and alerts</h1><p class="lead">Gentle nudges bring back couples who just got busy.</p>
   <div class="q"><span class="l">When a couple goes quiet</span><div class="opts">
@@ -384,7 +419,78 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="listings" data-svc="listings" data-min="2" data-help="listings">
+ <div class="main">
+  <h1>Your listing sites</h1><p class="lead">Most couples search The Knot, WeddingWire and Zola. Tell us where you're listed, and we set up the rest.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div id="lrows"></div>
+   <div id="lnew">
+    <p class="note" style="margin:6px 0 16px">📝 <b>For the new listings,</b> we use your photos, prices and fact sheet from the other steps. Just a few more things here.</p>
+    <div class="two">
+     <div class="q"><label for="f-lcap">Seated guests, most</label><input id="f-lcap" type="number" inputmode="numeric" min="0" data-k="list.cap" data-num placeholder="e.g. 180"></div>
+     <div class="q"><label for="f-lstyle">Venue type</label><select id="f-lstyle" data-k="list.kind"><option value="">Choose</option><option>Barn or farm</option><option>Garden or estate</option><option>Ballroom or hotel</option><option>Loft or industrial</option><option>Winery or brewery</option><option>Waterfront</option><option>Mountain or lodge</option><option>Other</option></select></div>
+    </div>
+    <div class="q"><span class="l">Settings</span><div class="chips" id="lset"></div></div>
+    <div class="q"><label for="f-ldesc">What makes you special <small>(optional, a few lines)</small></label><textarea id="f-ldesc" data-k="list.about" rows="4" maxlength="1200" placeholder="Leave it blank and we write it from your website and fact sheet."></textarea></div>
+    <div class="q"><label for="f-lmail">Where listing leads should go</label><input id="f-lmail" type="email" inputmode="email" data-k="list.email" placeholder="Your alert email"><p class="sub" style="margin:6px 0 0">The listing sites email you a confirm link once. Tap it, and we do the rest.</p></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="step" data-id="deposits" data-svc="deposits" data-min="1" data-help="deposits">
+ <div class="main">
+  <h1>Deposits and contracts</h1><p class="lead">Couples sign and pay the deposit online. The money always goes straight to your account, never through us.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="q"><span class="l">How do couples pay you today?</span><div class="chips" data-chips="dep.now" data-opts="check:Check or Zelle|stripe:Stripe|square:Square|tool:HoneyBook or similar|other:Something else"></div></div>
+   <p class="note" id="depTool" style="display:none">👍 <b>Keep your tool.</b> It already handles contracts and deposits, so we send new leads into it instead. No extra charge for this part.</p>
+   <p class="note" id="depNew" style="display:none">We open a Stripe account in your business's name and connect it. Bank transfers cost couples nothing extra, and you pay a small fee, capped at $5.</p>
+   <div class="two">
+    <div class="q"><label for="f-damt">Deposit to hold a date</label><input id="f-damt" type="text" data-k="dep.amount" placeholder="30% or $2,000"></div>
+    <div class="q"><span class="l">Your contract</span><div class="chips" data-chips="dep.contract" data-opts="link:I'll add a link|email:I'll email it|none:I need one"></div></div>
+   </div>
+   <div class="q" id="depLink" style="display:none"><label for="f-dlink">Link to your contract <small>(Google Doc, PDF or Dropbox)</small></label><input id="f-dlink" type="text" inputmode="url" data-k="dep.link" placeholder="https://"></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" data-id="calls" data-svc="calls missed" data-min="1" data-help="calls">
+ <div class="main">
+  <h1>Answering your calls</h1><p class="lead">When you can't pick up, the assistant answers, gets the couple's date and details, and books the tour.</p>
+  <div class="helpslot"></div>
+  <div class="helpable">
+   <div class="two">
+    <div class="q"><label for="f-cnum">The number couples call</label><input id="f-cnum" type="tel" data-k="calls.num" placeholder="(555) 010-4477"></div>
+    <div class="q"><label for="f-ccar">Phone company</label><select id="f-ccar" data-k="calls.carrier"><option value="">Choose</option><option>Verizon</option><option>AT&amp;T</option><option>T-Mobile</option><option>Google Voice</option><option>RingCentral</option><option>Other</option></select></div>
+   </div>
+   <div class="q" id="callWhen"><span class="l">When should it answer?</span><div class="opts">
+    <label class="opt"><input type="radio" name="calls.when" value="missed"><span class="dot"></span><span><b>Only calls I miss</b><span class="tag">Most pick this</span><span class="d">Your phone rings first. If you don't answer, it picks up.</span></span></label>
+    <label class="opt"><input type="radio" name="calls.when" value="after"><span class="dot"></span><span><b>After hours</b><span class="d">Evenings and weekends, plus any call you miss.</span></span></label>
+    <label class="opt"><input type="radio" name="calls.when" value="all"><span class="dot"></span><span><b>Every call</b><span class="d">It answers first, and passes you anyone who asks for you.</span></span></label>
+   </div></div>
+   <p class="note">📞 We walk you through one short forwarding setting on your phone. It takes about two minutes, and you can switch it off any time.</p>
+  </div>
+ </div>
+</section>
+
+<section class="step" data-id="extras" data-svc="revival slow ads dms" data-min="1">
+ <div class="main">
+  <h1>A few answers for your extras</h1><p class="lead">Only for what you picked. Not sure about one? Leave it, and we cover it on the call.</p>
+  <div class="q gx" data-g="revival slow"><span class="l">How far back should we look for past inquiries?</span><div class="chips" data-chips="grow.back" data-opts="6:6 months|12:1 year|24:2 years"></div><p class="sub" style="margin:8px 0 0">We read them from the Gmail you connect. Nothing goes out until you approve the email.</p></div>
+  <div class="two gx" data-g="ads">
+   <div class="q"><label for="f-gbud">Monthly ad budget you have in mind</label><input id="f-gbud" type="text" data-k="grow.budget" placeholder="e.g. $500"></div>
+   <div class="q"><span class="l">Have a Google Ads account?</span><div class="chips" data-chips="grow.adsAcct" data-opts="yes:Yes|no:No|unsure:Not sure"></div></div>
+  </div>
+  <div class="two gx" data-g="dms">
+   <div class="q"><label for="f-gig">Instagram handle</label><input id="f-gig" type="text" data-k="grow.ig" placeholder="@yourvenue"></div>
+   <div class="q"><label for="f-gfb">Facebook page <small>(optional)</small></label><input id="f-gfb" type="text" inputmode="url" data-k="grow.fb" placeholder="facebook.com/yourvenue"></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" data-id="look" data-min="1">
  <div class="grid pv2"><div class="main">
   <h1>Pick your style</h1><p class="lead">Used on your inquiry page, tour page and emails.</p>
   <div class="looks" id="looks"></div>
@@ -399,7 +505,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div><aside><p class="pvlab">Your inquiry page</p><div class="sitebox"></div></aside></div>
 </section>
 
-<section class="step" data-min="1" data-help="photos">
+<section class="step" data-id="photos" data-min="1" data-help="photos">
  <div class="main">
   <h1>Add your photos</h1><p class="lead">Your best venue shots and your logo. Or let us pick from your website.</p>
   <div class="helpslot"></div>
@@ -419,7 +525,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="details" data-min="1">
  <div class="main">
   <h1>Last few details</h1><p class="lead">For your emails and your text number.</p>
   <div class="two">
@@ -432,7 +538,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="1">
+<section class="step" data-id="numbers" data-min="1">
  <div class="main">
   <h1>Your starting numbers</h1><p class="lead">So your 30-day results report can show before and after. Rough guesses are fine, and only we see them.</p>
   <div class="two">
@@ -451,7 +557,7 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
  </div>
 </section>
 
-<section class="step" data-min="0">
+<section class="step" data-id="review" data-min="0">
  <div class="main" id="rev"></div>
 </section>
 </div>
@@ -490,12 +596,17 @@ var DEF = {
   al: { hot: true, all: false, reply: true, tour: true, via: 'email', summary: 7 },
   w1: { inbox: 'all', next: '', review: '' },
   look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [], logo: null },
+  svc: {},
+  grow: { back: 12, budget: '', adsAcct: '', ig: '', fb: '' },
+  list: { knot: 'have', ww: 'have', zola: 'new', knotUrl: '', wwUrl: '', zolaUrl: '', cap: 180, kind: 'Barn or farm', set: ['Indoor', 'Outdoor', 'Covered outdoor'], about: '', email: '' },
+  dep: { now: 'check', amount: '30%', contract: 'link', link: '' },
+  calls: { num: '', carrier: '', when: 'missed' },
   meta: { step: 0, sent: '' }
 };
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
 var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
 var FRESH = !localStorage.getItem(STORE);
-if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.info.facts = ''; }
+if (LIVE && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = ''; }
 P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
 if (P.look.logo && (P.look.logo.up || P.look.logo.id === 'tmp')) P.look.logo = null;
 function get(k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, P); }
@@ -779,17 +890,18 @@ function renderReview() {
   var tt = P.tours.slots.slice().sort(function (a, b) { return ((a[0] + 6) % 7) - ((b[0] + 6) % 7) || a[1] - b[1]; }).map(function (t) { return DOW[t[0]] + ' ' + hl(t[1]); }).join(', ');
   var L = P.look, lookName = L.style === 'free' ? 'You design it' : L.style === 'custom' ? 'Custom' : (LOOKS[L.style] || ['Custom'])[0];
   var S = [
-    ['Your business', 0, [['Venue', miss(P.biz.venue)], ['Owner', miss(P.biz.owner)], ['Alerts to', EMAIL.test(P.biz.email || '') ? esc(P.biz.email) : '<span class="miss">Add a working email</span>']]],
-    ['Connections', 1, cn],
-    ['Website', 2, webRows()],
-    ['Your assistant', 3, [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
-    ['Approvals', 5, [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
-    ['Tours and dates', 6, [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
-    ['What it knows', 8, [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
-    ['Follow-ups and alerts', 10, [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off'], ['Emails to your inbox', (P.w1 || {}).inbox === 'off' ? 'Form only' : 'Answered'], ['Review link', (P.w1 || {}).review ? 'Added' : 'Not yet']]],
-    ['Starting numbers', 14, [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()]]],
-    ['Your look', 11, [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
-  ];
+    ['Your plan', 'svc', planRows()],
+    ['Your business', 'welcome', [['Venue', miss(P.biz.venue)], ['Owner', miss(P.biz.owner)], ['Alerts to', EMAIL.test(P.biz.email || '') ? esc(P.biz.email) : '<span class="miss">Add a working email</span>']]],
+    ['Connections', 'connect', cn],
+    ['Website', 'website', webRows()],
+    ['Your assistant', 'who', [['Replies as', miss(P.ai.name)], ['Introduces itself', P.ai.persona === 'assistant' ? 'As your virtual assistant' : 'As someone on your team'], ['Tone', { warm: 'Warm and personal', polished: 'Polished', playful: 'Bubbly', direct: 'Short and direct' }[P.ai.tone]]]],
+    ['Approvals', 'approvals', [['Emails', { all: 'You approve every one', first: 'You approve first replies', none: 'Send on their own' }[P.ap.msgs] + (P.ap.week1 && P.ap.msgs !== 'all' ? ', all of them in week one' : '')], ['Tours', P.ap.tours === 'auto' ? 'Couples book open times' : 'You approve each one']]],
+    ['Tours and dates', 'booking', [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
+    ['What it knows', 'facts', [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
+    ['Follow-ups and alerts', 'follow', [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off'], ['Emails to your inbox', (P.w1 || {}).inbox === 'off' ? 'Form only' : 'Answered'], ['Review link', (P.w1 || {}).review ? 'Added' : 'Not yet']]],
+    ['Starting numbers', 'numbers', [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()]]],
+    ['Your look', 'look', [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
+  ].concat(extraRows(call)).filter(function (s) { return isOn(s[1]); });
   var need = [!P.biz.venue && 'venue name', !EMAIL.test(P.biz.email || '') && 'alert email', !P.ai.name && 'reply name'].filter(Boolean);
   var calls = CONN.filter(function (x) { return cs(x.k) === 'call'; }).length + Object.keys(P.help).filter(function (k) { return P.help[k]; }).length;
   var h;
@@ -804,7 +916,7 @@ function renderReview() {
   $('#next').textContent = P.meta.sent ? 'Done' : LIVE ? 'Send it' : 'Finish (demo)';
 }
 $('#rev').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-go]'); if (b) return go(Number(b.dataset.go));
+  var b = e.target.closest('[data-go]'); if (b) return go(idx(b.dataset.go));
   if (e.target.id === 'again') { if (LIVE) { P.meta.sent = ''; store(); renderReview(); } else { localStorage.removeItem(STORE); location.reload(); } }
 });
 function send() {
@@ -872,32 +984,154 @@ $('#w-keep').addEventListener('click', function (e) {
   var x = e.target.closest('[data-wst]'); if (x) { P.conn.site = x.dataset.wst; save(); renderWeb(); if (x.dataset.wst === 'call') toast('Added to your call list'); }
 });
 
+/* services and prices: one place to change them */
+var SVC = [
+  { k: 'core', n: 'Never Miss an Inquiry', d: 'Every inquiry answered in under a minute, tours booked, follow-ups, reminders and Google review requests.', setup: 1500, mo: 400, lock: true },
+  { k: 'web', n: 'New website', d: 'A fast, beautiful site built around your photos, with the inquiry form built in.', setup: 2000, mo: 0 },
+  { k: 'listings', n: 'Listing sites set up', d: 'We create or fix your listings on The Knot, WeddingWire and Zola, and connect their leads.', setup: 300, mo: 0 },
+  { k: 'deposits', n: 'Online deposits and contracts', d: 'Couples sign and pay the deposit online. Money goes straight to you.', setup: 500, mo: 0 },
+  { k: 'calls', n: 'AI call answering', d: 'Calls you miss get answered, with the date checked and the tour booked.', setup: 0, mo: 150 },
+  { k: 'revival', n: 'Old lead revival', d: 'We write to couples who asked in the last year and never booked. Dates still open, tours offered.', setup: 500, mo: 0, per: 'per campaign' },
+  { k: 'slow', n: 'Slow-date filler', d: 'Open dates in the next few months go out to past inquiries with a special offer you approve.', setup: 300, mo: 0, per: 'per campaign' },
+  { k: 'ads', n: 'Google Ads', d: 'Ads for "wedding venues near me," run and tuned for you. Your ad budget goes straight to Google.', setup: 0, mo: 300, per: 'plus ad spend' },
+  { k: 'missed', n: 'Missed-call text back', d: 'Anyone whose call you miss gets a text with your inquiry link.', setup: 0, mo: 50, soon: 'Starts 3 to 5 weeks after carrier approval' },
+  { k: 'dms', n: 'Instagram and Facebook messages', d: 'DMs get the same fast answer and tour times.', setup: 0, mo: 75, soon: 'Coming soon' },
+  { k: 'portal', n: 'Couple portal', d: 'One page per couple with their timeline, payments, vendors and planning checklist.', setup: 1500, mo: 100, soon: 'Coming soon' }
+];
+var SHOW_SOON = true;
+var PKG = [
+  { k: 'core', n: 'Never Miss an Inquiry', has: [], setup: 1500, mo: 400, d: 'The main service' },
+  { k: 'launch', n: 'Full Launch', has: ['web', 'listings'], setup: 2500, mo: 400, d: 'Plus a new website and your listing sites' },
+  { k: 'all', n: 'Everything', has: ['web', 'listings', 'deposits', 'calls', 'missed', 'revival'], setup: 3000, mo: 500, d: 'Plus deposits, call answering, missed-call texts and a lead revival' }
+];
+var EXTRA = SVC.filter(function (x) { return !x.lock; }).map(function (x) { return x.k; });
+function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
+function svcOf(k) { return SVC.filter(function (x) { return x.k === k; })[0]; }
+function picked() { return EXTRA.filter(function (k) { return P.svc[k]; }); }
+function listPrice(ks) { var s = 1500, m = 400; ks.forEach(function (k) { var x = svcOf(k); s += x.setup; m += x.mo; }); return { setup: s, mo: m }; }
+function cost(o) { return o.setup + 3 * o.mo; }
+function bestFor(ks) {
+  var best = null;
+  PKG.forEach(function (p) {
+    var rest = ks.filter(function (k) { return p.has.indexOf(k) < 0; }), s = p.setup, m = p.mo;
+    rest.forEach(function (k) { var x = svcOf(k); s += x.setup; m += x.mo; });
+    var o = { pkg: p, rest: rest, setup: s, mo: m, gets: p.has.concat(rest) };
+    if (!best || cost(o) < cost(best) || (cost(o) === cost(best) && o.gets.length > best.gets.length)) best = o;
+  });
+  return best;
+}
+function quote() {
+  var ks = picked(), b = bestFor(ks), lp = listPrice(b.gets);
+  b.saveSetup = lp.setup - b.setup; b.saveMo = lp.mo - b.mo; b.extra = b.gets.filter(function (k) { return ks.indexOf(k) < 0; });
+  return b;
+}
+function renderSvc() {
+  var q = quote(), ks = picked();
+  $('#pk').innerHTML = PKG.map(function (p) {
+    var lp = listPrice(p.has), sv = lp.setup - p.setup + (lp.mo - p.mo) * 12, on = ks.length === p.has.length && p.has.every(function (k) { return P.svc[k]; });
+    return '<button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b><span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span><small>' + esc(p.d) + '</small>' + (sv > 0 ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button>';
+  }).join('');
+  var vis = SVC.filter(function (x) { return SHOW_SOON || !x.soon; }), now = vis.filter(function (x) { return !x.soon; }), soon = vis.filter(function (x) { return x.soon; });
+  var card = function (x) {
+    var inPk = q.pkg.has.indexOf(x.k) >= 0 && P.svc[x.k];
+    var pr = (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '');
+    return '<label class="sv' + (x.lock ? ' lock' : '') + '"><input type="checkbox" data-svc="' + x.k + '"' + (x.lock || P.svc[x.k] ? ' checked' : '') + (x.lock ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b>' + esc(x.n) + '</b>' + (x.lock ? '<span class="inc">Included</span>' : '') + '<span class="d">' + esc(x.d) + '</span>' + (x.soon ? '<span class="d" style="color:#8a6512">' + esc(x.soon) + '</span>' : '') + '</span><span class="pr">' + pr + '<small>' + (x.lock ? 'the base' : inPk ? 'in your package' : x.per ? x.per : x.mo && x.setup ? 'setup + monthly' : x.mo ? 'monthly' : 'one time') + '</small></span></label>';
+  };
+  $('#svcs').innerHTML = now.map(card).join('') + (soon.length ? '<p class="pvlab" style="margin:12px 0 0">Coming soon. Pick them now and we switch them on when ready.</p>' + soon.map(card).join('') : '');
+  var lines = '<div class="ln"><span>Package</span><span>' + esc(q.pkg.n) + '</span></div>' + q.rest.map(function (k) { var x = svcOf(k); return '<div class="ln"><span>+ ' + esc(x.n) + '</span><span>' + (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + '</span></div>'; }).join('');
+  if (q.saveSetup > 0 || q.saveMo > 0) lines += '<div class="ln s"><span>Package savings</span><span>' + money(q.saveSetup) + (q.saveMo > 0 ? ' + ' + money(q.saveMo) + '/mo' : '') + '</span></div>';
+  var deal = q.extra.length ? '<div class="deal">💡 <span><b>' + esc(q.pkg.n) + ' costs less</b> and adds ' + q.extra.map(function (k) { return esc(svcOf(k).n.toLowerCase()); }).join(' and ') + '.</span><button type="button" class="btn sm" data-pk="' + q.pkg.k + '">Switch to ' + esc(q.pkg.n) + '</button></div>' : '';
+  var nx = !q.extra.length && q.pkg.k !== 'all' ? (function () { var a = PKG[PKG.length - 1], la = listPrice(a.has), more = a.setup - q.setup; return more >= 0 && more <= 800 ? '<div class="deal">💡 <span>For <b>' + money(more) + ' more' + (a.mo > q.mo ? ' and ' + money(a.mo - q.mo) + '/mo' : '') + '</b>, Everything adds the rest (worth ' + money(la.setup - q.setup) + ').</span><button type="button" class="btn line sm" data-pk="all">See Everything</button></div>' : ''; })() : '';
+  $('#planBox').innerHTML = '<div class="plan"><h3>Your plan</h3>' + lines + '<div class="tot"><span>' + money(q.setup) + ' setup<br><small>then ' + money(q.mo) + ' a month, 3-month minimum</small></span><span style="text-align:right"><small>We invoice anything you add after our call.<br>Nothing is charged on this page.</small></span></div></div>' + deal + nx;
+}
+$('#svcs').addEventListener('change', function (e) { var c = e.target.closest('[data-svc]'); if (!c || c.disabled) return; P.svc[c.dataset.svc] = c.checked; svcSync(); save(); renderSvc(); });
+$('[data-id="svc"]').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-pk]'); if (!b) return; var p = PKG.filter(function (x) { return x.k === b.dataset.pk; })[0];
+  EXTRA.forEach(function (k) { P.svc[k] = p.has.indexOf(k) >= 0; }); svcSync(); save(); renderSvc(); toast(esc(p.n) + ' picked');
+});
+function svcSync() {
+  P.web = P.web || {};
+  if (P.svc.web) { P.web.newSite = 'yes'; if (!P.web.has) P.web.has = 'no'; }
+  else if (P.web.newSite === 'yes') P.web.newSite = P.web.has === 'yes' ? 'no' : '';
+  if (P.web.has === 'no' && !P.svc.web) P.web.has = '';
+  syncWeb(); renderWeb();
+}
+function planRows() {
+  var q = quote();
+  return [['Package', esc(q.pkg.n)], ['Added', q.rest.length ? q.rest.map(function (k) { return esc(svcOf(k).n); }).join(', ') : 'Nothing extra'], ['Price', money(q.setup) + ' setup, then ' + money(q.mo) + '/mo']];
+}
+
+/* listings */
+var LSITES = [['knot', 'The Knot', '#e8553d', 'K'], ['ww', 'WeddingWire', '#19b5bc', 'W'], ['zola', 'Zola', '#2b4c7e', 'Z']];
+var LSET = ['Indoor', 'Outdoor', 'Covered outdoor', 'Rooftop', 'Ballroom'];
+function renderList() {
+  var L = P.list;
+  $('#lrows').innerHTML = LSITES.map(function (x) {
+    var v = L[x[0]] || '';
+    return '<div class="lrow"><div class="h"><span class="lg" style="background:' + x[2] + ';width:30px;height:30px;border-radius:9px;color:#fff;display:grid;place-items:center;font-weight:800">' + x[3] + '</span><b>' + x[1] + '</b></div><div class="chips">' +
+      [['have', 'I\'m listed'], ['new', 'Set it up for me'], ['skip', 'Not for me']].map(function (o) { return '<button type="button" class="chip' + (v === o[0] ? ' on' : '') + '" data-ls="' + x[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      (v === 'have' ? '<div class="q"><label for="lu-' + x[0] + '">Your ' + x[1] + ' page <small>(optional, we check it over)</small></label><input id="lu-' + x[0] + '" type="text" inputmode="url" data-lu="' + x[0] + '" value="' + esc(L[x[0] + 'Url'] || '') + '" placeholder="https://"></div>' : '') + '</div>';
+  }).join('') + '<p class="sub" style="margin:-2px 0 16px">The Knot and WeddingWire share one account, so one listing covers both. Basic listings are free on all three.</p>';
+  $('#lset').innerHTML = LSET.map(function (n) { return '<button type="button" class="chip multi' + ((L.set || []).indexOf(n) >= 0 ? ' on' : '') + '" data-lst="' + esc(n) + '">' + esc(n) + '</button>'; }).join('');
+  $('#lnew').style.display = LSITES.some(function (x) { return L[x[0]] === 'new'; }) ? 'block' : 'none';
+  var m = $('#f-lmail'); if (m && !m.value && P.biz.email) m.placeholder = P.biz.email;
+}
+$('#lrows').addEventListener('click', function (e) { var b = e.target.closest('[data-ls]'); if (!b) return; var p = b.dataset.ls.split(':'); P.list[p[0]] = p[1]; save(); renderList(); });
+$('#lrows').addEventListener('input', function (e) { var i = e.target.closest('[data-lu]'); if (i) { P.list[i.dataset.lu + 'Url'] = i.value; save(); } });
+$('#lset').addEventListener('click', function (e) { var b = e.target.closest('[data-lst]'); if (!b) return; var a = P.list.set = P.list.set || [], i = a.indexOf(b.dataset.lst); if (i >= 0) a.splice(i, 1); else a.push(b.dataset.lst); save(); renderList(); });
+function listTxt() { var n = { have: 'Listed', new: 'We set it up', skip: 'Skipped' }; return LSITES.map(function (x) { return x[1] + ': ' + (n[P.list[x[0]]] || '<span class="miss">Not picked</span>'); }).join('<br>'); }
+
+/* deposits + calls */
+function renderGrow() { $$('.gx').forEach(function (g) { g.style.display = g.dataset.g.split(' ').some(function (k) { return P.svc[k]; }) ? '' : 'none'; }); var w = $('#callWhen'); if (w) w.style.display = P.svc.calls ? '' : 'none'; }
+function renderDep() {
+  var n = P.dep.now; $('#depTool').style.display = n === 'tool' ? 'block' : 'none'; $('#depNew').style.display = n === 'check' || n === 'other' ? 'block' : 'none';
+  $('#depLink').style.display = P.dep.contract === 'link' ? 'block' : 'none';
+}
+function extraRows(call) {
+  var r = [];
+  r.push(['Listing sites', 'listings', [['Listings', P.help.listings ? call : listTxt()]]]);
+  r.push(['Deposits and contracts', 'deposits', [['Payments today', P.help.deposits ? call : ({ check: 'Check or Zelle', stripe: 'Stripe', square: 'Square', tool: 'Their own tool', other: 'Something else' }[P.dep.now] || '<span class="miss">Not picked</span>')], ['Deposit', P.dep.amount ? esc(P.dep.amount) : '<span class="miss">Missing</span>'], ['Contract', { link: P.dep.link ? '✓ Link added' : '<span class="miss">Link missing</span>', email: 'They email it', none: 'Needs one' }[P.dep.contract] || '<span class="miss">Not picked</span>']]]);
+  r.push(['Calls', 'calls', [['Number', P.help.calls ? call : P.calls.num ? esc(P.calls.num) : '<span class="miss">Missing</span>']].concat(P.svc.calls ? [['Answers', { missed: 'Missed calls', after: 'After hours and missed', all: 'Every call' }[P.calls.when] || '<span class="miss">Not picked</span>']] : [])]);
+  var g = P.grow || {}, gr = [];
+  if (P.svc.revival || P.svc.slow) gr.push(['Past inquiries from', { 6: 'Last 6 months', 12: 'Last year', 24: 'Last 2 years' }[g.back] || 'Not picked']);
+  if (P.svc.ads) gr.push(['Ad budget', g.budget ? esc(g.budget) : 'On the call'], ['Ads account', { yes: 'Yes', no: 'No', unsure: 'Not sure' }[g.adsAcct] || 'Not picked']);
+  if (P.svc.dms) gr.push(['Instagram', g.ig ? esc(g.ig) : '<span class="miss">Missing</span>']);
+  r.push(['Extras', 'extras', gr]);
+  return r;
+}
+
 /* steps */
 var steps = $$('.step'), cur = 0, N = steps.length;
-function minsLeft(i) { return steps.slice(i).reduce(function (s, st) { return s + Number(st.dataset.min || 0); }, 0); }
-function go(i) {
-  cur = Math.max(0, Math.min(N - 1, i));
+function idx(id) { for (var i = 0; i < N; i++) if (steps[i].dataset.id === id) return i; return 0; }
+function isOn(id) { var st = steps[idx(id)], k = st && st.dataset.svc; return !k || k.split(' ').some(function (x) { return !!(P.svc || {})[x]; }); }
+function onList() { return steps.filter(function (st) { return isOn(st.dataset.id); }); }
+function minsLeft(i) { return onList().filter(function (st) { return steps.indexOf(st) >= i; }).reduce(function (s, st) { return s + Number(st.dataset.min || 0); }, 0); }
+function go(i, dir) {
+  i = Math.max(0, Math.min(N - 1, i));
+  while (i > 0 && i < N - 1 && !isOn(steps[i].dataset.id)) i += dir || 1;
+  cur = i;
+  var L = onList(), pos = L.indexOf(steps[cur]), M = L.length;
   steps.forEach(function (s, j) { s.classList.toggle('on', j === cur); });
   P.meta.step = cur; store();
-  $('#pbar').style.width = Math.round(cur / (N - 1) * 100) + '%';
+  $('#pbar').style.width = Math.round(pos / (M - 1) * 100) + '%';
   if ($('#mins')) $('#mins').textContent = minsLeft(0);
   $('#back').style.visibility = cur ? 'visible' : 'hidden';
-  $('#cnt').textContent = cur === 0 ? 'About ' + minsLeft(0) + ' minutes' : cur === N - 1 ? 'Last step' : 'Step ' + cur + ' of ' + (N - 2) + ', about ' + Math.max(1, minsLeft(cur)) + ' min left';
-  $('#next').textContent = cur === 0 ? 'Let\'s go' : cur === N - 2 ? 'Review' : 'Continue';
+  $('#cnt').textContent = pos === 0 ? 'About ' + minsLeft(0) + ' minutes' : pos === M - 1 ? 'Last step' : 'Step ' + pos + ' of ' + (M - 2) + ', about ' + Math.max(1, minsLeft(cur)) + ' min left';
+  $('#next').textContent = pos === 0 ? 'Let\'s go' : pos === M - 2 ? 'Review' : 'Continue';
   if (cur === N - 1) renderReview();
   window.scrollTo(0, 0);
 }
-var CHEERS = { 2: '🎉 Connections done', 8: '🙌 Halfway there', 12: '✨ Almost done' };
-$('#back').addEventListener('click', function () { go(cur - 1); });
+var CHEERS = { connect: '👍 Plan picked', website: '🎉 Connections done', facts: '🙌 Halfway there', photos: '✨ Almost done' };
+$('#back').addEventListener('click', function () { go(cur - 1, -1); });
 $('#next').addEventListener('click', function () {
   if (cur === N - 1) { if (P.meta.sent) return toast('All set. You can close this page.'); return send(); }
   if (cur === 0 && !P.biz.venue) { toast('Add your venue name to start'); return; }
-  go(cur + 1); if (CHEERS[cur] && !(P.meta.cheer || []).includes(cur)) { P.meta.cheer = (P.meta.cheer || []).concat(cur); store(); toast(CHEERS[cur]); }
+  go(cur + 1, 1); var id = steps[cur].dataset.id; if (CHEERS[id] && !(P.meta.cheer || []).includes(id)) { P.meta.cheer = (P.meta.cheer || []).concat(id); store(); toast(CHEERS[id]); }
 });
 function refresh() {
   $('#tVenue').textContent = P.biz.venue ? P.biz.venue + ' setup' : 'Your setup';
   $('#mark').textContent = (P.biz.venue || 'R').trim().slice(0, 1).toUpperCase() || 'R';
-  renderPreview(); renderSlots(); renderSite(); renderBook(); renderWeb();
+  renderPreview(); renderSlots(); renderSite(); renderBook(); renderWeb(); renderSvc(); renderList(); renderDep(); renderGrow();
 }
 function start() {
   banner(); bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
