@@ -31,7 +31,7 @@ input,select,textarea,button{font-size:16px}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .grid{display:grid;gap:28px}
 @media(min-width:960px){.grid.pv2{grid-template-columns:minmax(0,1fr) 360px;align-items:start}.grid.pv2 aside{position:sticky;top:90px}}
-.main{max-width:640px}
+.main{max-width:640px}[data-id="svc"] .main{max-width:920px}
 .step h1{font-size:clamp(27px,5.5vw,34px);font-weight:800;margin:0 0 8px}
 .lead{color:var(--mut);margin:0 0 22px;font-size:16.5px}
 .q{margin:0 0 24px}
@@ -218,8 +218,8 @@ details.pvm summary:after{content:" ▾"}details.pvm[open] summary:after{content
 .plan .tot small{font-weight:500;color:var(--mut);font-size:13px}
 .deal{border-radius:14px;background:var(--aul);color:#6d5416;padding:12px 14px;font-size:14.5px;margin:12px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .deal b{color:#4d3a0d}.deal .btn{margin-left:auto}
-.pk{display:grid;gap:10px;margin:0 0 18px}@media(min-width:700px){.pk{grid-template-columns:repeat(3,1fr)}}
-.pk button{border:1.5px solid var(--ln);border-radius:16px;background:#fff;padding:14px;text-align:left;transition:.15s}
+.pk{display:grid;gap:10px;margin:0 0 18px}@media(min-width:520px){.pk{grid-template-columns:repeat(2,1fr)}}@media(min-width:900px){.pk{grid-template-columns:repeat(4,1fr)}}
+.pk button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:1.5px solid var(--ln);border-radius:16px;background:#fff;padding:14px;text-align:left;transition:.15s}
 .pk button.on{border-color:var(--g);background:var(--gl);box-shadow:0 0 0 1px var(--g) inset}
 .pk b{display:block;font-size:15.5px}.pk .p{display:block;font-weight:800;font-size:18px;margin:4px 0 2px}.pk small{display:block;color:var(--mut);font-size:13.5px}.pk .sv2{display:inline-block;font-size:12px;font-weight:700;background:var(--aul);color:#8a6512;border-radius:999px;padding:2px 9px;margin-top:6px}
 .lrow{border:1.5px solid var(--ln);border-radius:16px;padding:14px;margin:0 0 10px}
@@ -596,7 +596,7 @@ var DEF = {
   al: { hot: true, all: false, reply: true, tour: true, via: 'email', summary: 7 },
   w1: { inbox: 'all', next: '', review: '' },
   look: { style: 'barn', main: '#2f5d46', accent: '#d9a441', font: 'cormorant', shape: 'pill', photoMode: 'upload', photos: [], logo: null },
-  svc: {},
+  pkg: 'core', svc: {},
   grow: { back: 12, budget: '', adsAcct: '', ig: '', fb: '' },
   list: { knot: 'have', ww: 'have', zola: 'new', knotUrl: '', wwUrl: '', zolaUrl: '', cap: 180, kind: 'Barn or farm', set: ['Indoor', 'Outdoor', 'Covered outdoor'], about: '', email: '' },
   dep: { now: 'check', amount: '30%', contract: 'link', link: '' },
@@ -1020,34 +1020,47 @@ function bestFor(ks) {
   });
   return best;
 }
+function curPkg() { return PKG.filter(function (x) { return x.k === P.pkg; })[0] || null; }
 function quote() {
-  var ks = picked(), b = bestFor(ks), lp = listPrice(b.gets);
-  b.saveSetup = lp.setup - b.setup; b.saveMo = lp.mo - b.mo; b.extra = b.gets.filter(function (k) { return ks.indexOf(k) < 0; });
-  return b;
+  var ks = picked(), p = curPkg();
+  if (!p) {
+    var lp0 = listPrice(ks), best = bestFor(ks);
+    return { pkg: null, rest: ks, setup: lp0.setup, mo: lp0.mo, gets: ks, saveSetup: 0, saveMo: 0, best: cost(best) < cost(lp0) ? best : null };
+  }
+  var rest = ks.filter(function (k) { return p.has.indexOf(k) < 0; }), s = p.setup, m = p.mo;
+  rest.forEach(function (k) { var x = svcOf(k); s += x.setup; m += x.mo; });
+  var lp = listPrice(p.has);
+  return { pkg: p, rest: rest, setup: s, mo: m, gets: p.has.concat(rest), saveSetup: lp.setup - p.setup, saveMo: lp.mo - p.mo, best: null };
 }
 function renderSvc() {
   var q = quote(), ks = picked();
   $('#pk').innerHTML = PKG.map(function (p) {
-    var lp = listPrice(p.has), sv = lp.setup - p.setup + (lp.mo - p.mo) * 12, on = ks.length === p.has.length && p.has.every(function (k) { return P.svc[k]; });
-    return '<button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b><span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span><small>' + esc(p.d) + '</small>' + (sv > 0 ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button>';
-  }).join('');
+    var lp = listPrice(p.has), on = P.pkg === p.k;
+    return '<button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b><span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span><small>' + esc(p.d) + '</small>' + (lp.setup > p.setup || lp.mo > p.mo ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button>';
+  }).join('') + '<button type="button" data-pk="custom" class="' + (P.pkg === 'custom' ? 'on' : '') + '"><b>Build your own</b><span class="p">Pick below</span><small>The main service plus only the add-ons you want, at the prices listed.</small></button>';
   var vis = SVC.filter(function (x) { return SHOW_SOON || !x.soon; }), now = vis.filter(function (x) { return !x.soon; }), soon = vis.filter(function (x) { return x.soon; });
   var card = function (x) {
-    var inPk = q.pkg.has.indexOf(x.k) >= 0 && P.svc[x.k];
+    var inPk = !!q.pkg && q.pkg.has.indexOf(x.k) >= 0;
     var pr = (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '');
-    return '<label class="sv' + (x.lock ? ' lock' : '') + '"><input type="checkbox" data-svc="' + x.k + '"' + (x.lock || P.svc[x.k] ? ' checked' : '') + (x.lock ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b>' + esc(x.n) + '</b>' + (x.lock ? '<span class="inc">Included</span>' : '') + '<span class="d">' + esc(x.d) + '</span>' + (x.soon ? '<span class="d" style="color:#8a6512">' + esc(x.soon) + '</span>' : '') + '</span><span class="pr">' + pr + '<small>' + (x.lock ? 'the base' : inPk ? 'in your package' : x.per ? x.per : x.mo && x.setup ? 'setup + monthly' : x.mo ? 'monthly' : 'one time') + '</small></span></label>';
+    return '<label class="sv' + (x.lock || inPk ? ' lock' : '') + '"><input type="checkbox" data-svc="' + x.k + '"' + (x.lock || inPk || P.svc[x.k] ? ' checked' : '') + (x.lock || inPk ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b>' + esc(x.n) + '</b>' + (x.lock ? '<span class="inc">Included</span>' : inPk ? '<span class="inc">In ' + esc(q.pkg.n) + '</span>' : '') + '<span class="d">' + esc(x.d) + '</span>' + (x.soon ? '<span class="d" style="color:#8a6512">' + esc(x.soon) + '</span>' : '') + '</span><span class="pr">' + pr + '<small>' + (x.lock ? 'the base' : inPk ? 'in your package' : x.per ? x.per : x.mo && x.setup ? 'setup + monthly' : x.mo ? 'monthly' : 'one time') + '</small></span></label>';
   };
-  $('#svcs').innerHTML = now.map(card).join('') + (soon.length ? '<p class="pvlab" style="margin:12px 0 0">Coming soon. Pick them now and we switch them on when ready.</p>' + soon.map(card).join('') : '');
-  var lines = '<div class="ln"><span>Package</span><span>' + esc(q.pkg.n) + '</span></div>' + q.rest.map(function (k) { var x = svcOf(k); return '<div class="ln"><span>+ ' + esc(x.n) + '</span><span>' + (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + '</span></div>'; }).join('');
+  $('#svcs').innerHTML = '<p class="pvlab" style="margin:4px 0 2px">' + (q.pkg ? 'Add anything else to ' + esc(q.pkg.n) + ':' : 'Pick what you want:') + '</p>' + now.map(card).join('') + (soon.length ? '<p class="pvlab" style="margin:12px 0 0">Coming soon. Pick them now and we switch them on when ready.</p>' + soon.map(card).join('') : '');
+  var row = function (k) { var x = svcOf(k); return '<div class="ln"><span>+ ' + esc(x.n) + '</span><span>' + (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + '</span></div>'; };
+  var lines = q.pkg ? '<div class="ln"><span>Package: ' + esc(q.pkg.n) + '</span><span>' + money(q.pkg.setup) + ' + ' + money(q.pkg.mo) + '/mo</span></div>' + q.rest.map(row).join('')
+    : '<div class="ln"><span>Never Miss an Inquiry</span><span>$1,500 + $400/mo</span></div>' + q.rest.map(row).join('');
   if (q.saveSetup > 0 || q.saveMo > 0) lines += '<div class="ln s"><span>Package savings</span><span>' + money(q.saveSetup) + (q.saveMo > 0 ? ' + ' + money(q.saveMo) + '/mo' : '') + '</span></div>';
-  var deal = q.extra.length ? '<div class="deal">💡 <span><b>' + esc(q.pkg.n) + ' costs less</b> and adds ' + q.extra.map(function (k) { return esc(svcOf(k).n.toLowerCase()); }).join(' and ') + '.</span><button type="button" class="btn sm" data-pk="' + q.pkg.k + '">Switch to ' + esc(q.pkg.n) + '</button></div>' : '';
-  var nx = !q.extra.length && q.pkg.k !== 'all' ? (function () { var a = PKG[PKG.length - 1], la = listPrice(a.has), more = a.setup - q.setup; return more >= 0 && more <= 800 ? '<div class="deal">💡 <span>For <b>' + money(more) + ' more' + (a.mo > q.mo ? ' and ' + money(a.mo - q.mo) + '/mo' : '') + '</b>, Everything adds the rest (worth ' + money(la.setup - q.setup) + ').</span><button type="button" class="btn line sm" data-pk="all">See Everything</button></div>' : ''; })() : '';
+  var deal = q.best ? '<div class="deal">💡 <span><b>' + esc(q.best.pkg.n) + ' costs less</b> for what you picked' + (q.best.gets.length > q.gets.length ? ', and adds more' : '') + '.</span><button type="button" class="btn sm" data-pk="' + q.best.pkg.k + '">Switch to ' + esc(q.best.pkg.n) + '</button></div>' : '';
+  var nx = q.pkg && q.pkg.k === 'launch' ? '<div class="deal">💡 <span>For <b>$500 more and $100/mo</b>, Everything adds deposits, call answering, missed-call texts and a lead revival.</span><button type="button" class="btn line sm" data-pk="all">See Everything</button></div>' : '';
   $('#planBox').innerHTML = '<div class="plan"><h3>Your plan</h3>' + lines + '<div class="tot"><span>' + money(q.setup) + ' setup<br><small>then ' + money(q.mo) + ' a month, 3-month minimum</small></span><span style="text-align:right"><small>We invoice anything you add after our call.<br>Nothing is charged on this page.</small></span></div></div>' + deal + nx;
 }
 $('#svcs').addEventListener('change', function (e) { var c = e.target.closest('[data-svc]'); if (!c || c.disabled) return; P.svc[c.dataset.svc] = c.checked; svcSync(); save(); renderSvc(); });
 $('[data-id="svc"]').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-pk]'); if (!b) return; var p = PKG.filter(function (x) { return x.k === b.dataset.pk; })[0];
-  EXTRA.forEach(function (k) { P.svc[k] = p.has.indexOf(k) >= 0; }); svcSync(); save(); renderSvc(); toast(esc(p.n) + ' picked');
+  var b = e.target.closest('[data-pk]'); if (!b) return; var k = b.dataset.pk;
+  if (k === 'custom') { P.pkg = 'custom'; save(); renderSvc(); toast('Pick what you want below'); return; }
+  var p = PKG.filter(function (x) { return x.k === k; })[0], prev = curPkg();
+  if (prev) prev.has.forEach(function (x) { if (p.has.indexOf(x) < 0) P.svc[x] = false; });
+  P.pkg = k;
+  p.has.forEach(function (x) { P.svc[x] = true; }); svcSync(); save(); renderSvc(); toast(esc(p.n) + ' picked. Add anything else below.');
 });
 function svcSync() {
   P.web = P.web || {};
@@ -1058,7 +1071,7 @@ function svcSync() {
 }
 function planRows() {
   var q = quote();
-  return [['Package', esc(q.pkg.n)], ['Added', q.rest.length ? q.rest.map(function (k) { return esc(svcOf(k).n); }).join(', ') : 'Nothing extra'], ['Price', money(q.setup) + ' setup, then ' + money(q.mo) + '/mo']];
+  return [['Package', q.pkg ? esc(q.pkg.n) : 'Build your own'], ['Added', q.rest.length ? q.rest.map(function (k) { return esc(svcOf(k).n); }).join(', ') : 'Nothing extra'], ['Price', money(q.setup) + ' setup, then ' + money(q.mo) + '/mo']];
 }
 
 /* listings */
