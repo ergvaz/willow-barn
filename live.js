@@ -497,6 +497,13 @@
       '<p class="small">' + (V.approve === 'none' ? 'Nothing after a few minutes?' : 'Nothing by tomorrow?') + ' Check your spam folder' + (V.phone ? ', or call us at <a href="tel:' + esc(String(V.phone).replace(/[^0-9+]/g, '')) + '">' + esc(V.phone) + '</a>' : '') + '.</p>', 'inboxp', 'inbox');
   }
   function openReply() { if (flowState() === 'replied') inbox(true); }
+  /* Open the guided questions with answers given elsewhere (the quote calculator, quote.js): { date, guests (number or label), type, msg }. */
+  function prefill(a) {
+    a = a || {}; if (flowState() === 'replied') { openReply(); return; }
+    var n = Number(a.guests), g = n > 0 ? (V.guestOptions.find(function (o) { var m = String(o[0]).match(/\d+/g) || [], lo = m.length > 1 ? +m[0] : /under|less/i.test(o[0]) ? 0 : m.length ? +m[0] + 1 : 0, hi = m.length > 1 ? +m[1] : /under|less/i.test(o[0]) ? +m[0] - 1 : 1e9; return n >= lo && n <= hi; }) || [''])[0] : String(a.guests || '');
+    A = Object.assign({}, DEF, { date: isIso(a.date) && !booked.has(a.date) ? a.date : '', guests: V.guestOptions.some(function (o) { return o[0] === g; }) ? g : '', type: V.eventTypes.indexOf(a.type) >= 0 ? a.type : '', msg: String(a.msg || '').slice(0, 1500) });
+    openShell(); stage.innerHTML = ''; qi = A.type ? 1 : 0; show(qi, 1);
+  }
   function submit(a) { if (flowState() === 'replied') { openReply(); return; } send(a, 'form'); }
 
   /* ---------- what a venue module gets (see CONTRACT.md) ---------- */
@@ -504,7 +511,7 @@
     V: V, sample: EMPTY, esc: esc, money: money, today: today, iso: iso, parse: parse, fmt: function (d, o) { return o ? fmt(d, o) : fmt(d); },
     isBooked: function (s) { return booked.has(s); }, priceFor: priceFor, openNear: function (s) { try { return openNear(s); } catch (e) { return []; } },
     nextOpen: function (n) { return nextOpen(n || 3); }, tourSlots: function (n) { return tourSlots(n || 3); }, slotLabel: slotLabel,
-    calendar: function (el, o) { return makeCal(el, o); }, flowState: flowState, openGuided: openGuided, openReply: openReply, submit: submit,
+    calendar: function (el, o) { return makeCal(el, o); }, flowState: flowState, openGuided: openGuided, openReply: openReply, submit: submit, prefill: prefill,
     live: { ready: function () { return dataAt > 0; }, bookStyle: bookStyle, send: function (a, onSent) { send(a, 'page', onSent); } }
   };
 
@@ -533,6 +540,9 @@
   document.addEventListener('rv-data', function () {
     if (flow && flow.classList.contains('on') && mode === 'q' && Q[qi].date && cur()) { if (A.date && booked.has(A.date)) { A.date = ''; saveDraft(); } paintAvail(cur(), A.flex ? '' : A.date); }
   });
+  /* the quote calculator or pricing guide on another page sends couples here as ?rv_from=quote (or guide)&rv_date=..&rv_guests=..&rv_msg=.. */
+  (function () { try { var u = new URL(location.href), g = function (k) { return u.searchParams.get(k) || ''; }; if (!/^(quote|guide)$/.test(g('rv_from')) || BARE) return;
+    var a = { date: g('rv_date'), guests: g('rv_guests'), msg: g('rv_msg') }; ['rv_from', 'rv_date', 'rv_guests', 'rv_msg'].forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(null, '', u.pathname + u.search + u.hash); setTimeout(function () { prefill(a); }, 0); } catch (e) { } })();
   emit('rv-ready');
   loadAvail();
 })();
