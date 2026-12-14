@@ -853,11 +853,11 @@ function draftStillWaiting(l) {
 const normBody = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 120);
 function checkReplies(row) {
   const l = row.lead;
-  if (!l.threadId || ['Cold', 'Lost'].includes(l.status)) return;
+  if (!l.threadId) return;
   const th = GmailApp.getThreadById(String(l.threadId));
   if (!th) return;
   const msgs = th.getMessages(), seenAt = msgs.findIndex(m => m.getId() === String(l.seen));
-  let fresh = msgs.slice(seenAt + 1).filter(m => !m.getHeader(TAG) && !m.isDraft());
+  let fresh = msgs.slice(seenAt + 1).filter(m => !m.getHeader(TAG) && !m.isDraft() && !isAutoReply(m));
   update(row, { seen: msgs[msgs.length - 1].getId() });
   if (!fresh.length) return;
   const ours = props().getProperty('D_' + l.id) || ''; // text of a draft we wrote that the owner may have sent as is
@@ -874,6 +874,18 @@ function checkReplies(row) {
   if (!fresh.length) return;
   const text = fresh.map(m => stripQuote(m.getPlainBody())).join('\n\n').trim();
   if (!text) return;
+  if (STOP_ME.test(text)) { // they asked us to stop: nothing more from the assistant, the owner is told
+    update(row, { status: 'Lost', followups: SETTINGS.FOLLOWUP_DAYS.length, after: 99, lastNote: 'Asked us to stop emailing' });
+    alertOwner('Asked to stop: ' + l.name, `${l.name} wrote:\n\n${text}\n\nWe stopped all emails to them.`, 'reply',
+      { badge: 'Stopped', tone: 'info', title: first(l.name) + ' asked us to stop', body: 'We stopped every automatic email to them and marked the lead Lost. Nothing was sent back.', quote: { who: first(l.name) + ' wrote', text: text }, buttons: gmailButtons('thread', l.threadId) });
+    return;
+  }
+  if (l.status === 'Lost') { // they told us no earlier: the owner answers this one
+    alertOwner('New reply from ' + l.name, `${l.name} wrote again:\n\n${text}\n\nThey were marked Lost, so nothing was sent.`, 'reply',
+      { badge: 'New reply', title: first(l.name) + ' wrote again', body: 'They were marked Lost earlier, so nothing was sent. Open it in Gmail to answer.', quote: { who: first(l.name) + ' wrote', text: text }, buttons: gmailButtons('thread', l.threadId) });
+    return;
+  }
+  if (l.status === 'Cold') update(row, { status: 'Inquiry', followups: SETTINGS.FOLLOWUP_DAYS.length, after: 99, lastNote: 'Came back after going Cold' }); // a quiet couple came back: answer them, no new nudges
   if (isPaused(l) || l.status === 'Booked') { // the owner has this couple: tell them, send nothing
     alertOwner('New reply from ' + l.name, `${l.name} wrote:\n\n${text}\n\nThe assistant is paused for this couple, so nothing was sent.`, 'reply',
       { badge: 'New reply', title: first(l.name) + ' wrote back', body: (l.status === 'Booked' ? 'They are booked, so this one is yours.' : 'The assistant is paused for them, so nothing was sent.') + ' Open it in Gmail to answer.',
@@ -1824,6 +1836,12 @@ function classify(msg, src, d) {
   if (LOOKS_LIKE_INQUIRY.test(msg.getSubject() + ' ' + body.slice(0, 2000))) return { kind: 'inquiry', sure: false, why: 'looks like a new couple, but not sure' };
   return { kind: 'other', why: 'not about an event' };
 }
+/* Out-of-office and other automatic replies are never answered. */
+function isAutoReply(m) {
+  const as = String(m.getHeader('Auto-Submitted') || '').toLowerCase();
+  return (as && as !== 'no') || /^(automatic reply|auto[- ]?reply|autoreply|out of (the )?office|away from)/i.test(String(m.getSubject() || '').replace(/^(re|fwd?):\s*/i, ''));
+}
+const STOP_ME = /\b(unsubscribe|stop (emailing|contacting|sending|messaging)|remove me|take me off|don'?t (email|contact) (me|us))\b/i;
 function readInbox(all) {
   const q = inboxQuery();
   if (!q) return;
@@ -1836,7 +1854,7 @@ function readInbox(all) {
       th.addLabel(seen);
       if (known[th.getId()]) return; // a couple's own thread: checkReplies handles it
       const msgs = th.getMessages().filter(m => !m.isDraft() && !m.getHeader(TAG)), msg = msgs[msgs.length - 1];
-      if (!msg || byOwner(msg.getFrom())) return;
+      if (!msg || byOwner(msg.getFrom()) || isAutoReply(msg)) return;
       const src = sourceOf(msg.getFrom(), msg.getPlainBody() || ''), d = parseInquiry(msg, src);
       if (d.email && clients.has(d.email)) return; // already booked: theirs to answer, never ours
       const existing = d.email && leadBy(d.email);
