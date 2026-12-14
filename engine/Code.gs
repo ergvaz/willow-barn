@@ -854,6 +854,7 @@ function tick() {
   });
   try { afterWedding(); } catch (err) { Logger.log('After-wedding failed: ' + err); }
   if (typeof textingTick === 'function') try { textingTick(); } catch (err) { Logger.log('Texting failed: ' + err); }
+  if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { Logger.log('Reviews failed: ' + err); }
 }
 
 /* True while a first reply written in approval mode is still sitting in Gmail Drafts (or was discarded). */
@@ -1868,6 +1869,7 @@ function readInbox(all) {
       if (known[th.getId()]) return; // a couple's own thread: checkReplies handles it
       const msgs = th.getMessages().filter(m => !m.isDraft() && !m.getHeader(TAG)), msg = msgs[msgs.length - 1];
       if (!msg || byOwner(msg.getFrom()) || isAutoReply(msg)) return;
+      if (typeof isReviewMail === 'function' && isReviewMail(msg)) return; // review notifications (Reviews.gs), never a lead
       const src = sourceOf(msg.getFrom(), msg.getPlainBody() || ''), d = parseInquiry(msg, src);
       if (d.email && clients.has(d.email)) return; // already booked: theirs to answer, never ours
       const existing = d.email && leadBy(d.email);
