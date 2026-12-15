@@ -225,6 +225,12 @@ function venueProblems() {
   else if (tz !== here) x.push('Project Settings > Time zone is ' + here + ' but the venue is in ' + tz + ': change it there, or every tour time is wrong');
   return x;
 }
+/* Test addresses (Script Property TEST_EMAILS, comma separated): replies to them always send, even while the owner approves replies first,
+   so Reply Vow can check a venue's replies before go-live without touching the owner's Drafts. */
+function tester(email) {
+  const list = String(PropertiesService.getScriptProperties().getProperty('TEST_EMAILS') || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+  return list.indexOf(String(email || '').toLowerCase().trim()) >= 0;
+}
 /* Pages on SITE_URL find this venue's engine from e=<id> in the link (config.js reads it). Only real venue copies add it. */
 function engineId() { const m = String((CLIENT && CLIENT.engine) || '').match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/); return m ? m[1] : ''; }
 function withE(u) {
@@ -654,7 +660,7 @@ function submitInquiry(d, o) {
     });
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${gl(lead.guests)}.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
-    if (SETTINGS.APPROVE !== 'none') {
+    if (SETTINGS.APPROVE !== 'none' && !tester(lead.email)) {
       const dr = sendMail(lead.email, subj, mail.text, mail.html, into, true);
       update(row, { threadId: dr.threadId || '', msgId: dr.msgId || '', lastNote: 'Reply drafted, waiting for OK' });
       props().setProperty('D_' + lead.id, normBody(body));
@@ -1116,7 +1122,7 @@ function checkReplies(row) {
   threadSend(row, a.body, { slots: a.offer ? offerSlots(3) : [], links: a.offer, pre: a.body.slice(0, 90) });
   update(row, { lastNote: 'They replied, we answered (' + a.by + ')' });
   if (a.needsOwner) { props().setProperty('Q_' + l.id, text.slice(0, 1500)); flagNeeds(row, text, 'Their question is not covered by your facts.', true); return; }
-  const waits = SETTINGS.APPROVE === 'all';
+  const waits = SETTINGS.APPROVE === 'all' && !tester(l.email);
   alertOwner('New reply from ' + l.name, `${l.name} wrote:\n\n${text}\n\n${waits ? 'Our answer is waiting in Drafts' : 'We answered'}:\n\n${a.body}\n\nOpen the thread in Gmail to add anything.`, 'reply',
     { badge: 'New reply', title: first(l.name) + ' wrote back', body: (a.action === 'cancel' ? 'They cancelled their tour, so it is off your calendar. ' : a.action === 'lost' ? 'They chose another venue, so the lead is marked Lost. ' : a.action === 'move' ? 'They asked to move their tour. ' : '') +
         (waits ? 'Our answer is waiting in your Gmail Drafts. Open it, change anything, and tap Send.' : 'We answered in the same thread. Open it in Gmail to add anything.'),
@@ -1170,7 +1176,7 @@ function threadSend(row, body, o) {
   const l = row.lead, subj = String(l.subject || ('Your date at ' + VENUE.name)), subject = 'Re: ' + subj;
   const mail = coupleMail({ pre: o.pre, body, name: l.name, hi: o.hi, slots: o.slots || [], leadId: l.id, tour: o.tour, links: o.links, badge: o.badge, title: o.title, buttons: o.buttons,
     slotIntro: Number(l.tourAt) > Date.now() ? 'Tap a new time to move your tour:' : 'Pick a tour time:' });
-  const draft = SETTINGS.APPROVE === 'all' && !o.noDraft;
+  const draft = SETTINGS.APPROVE === 'all' && !o.noDraft && !tester(l.email);
   const r = sendMail(toList(l), subject, mail.text, mail.html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null, draft);
   if (draft) props().setProperty('D_' + l.id, normBody(body));
   if (!l.threadId && r.threadId) update(row, { threadId: r.threadId, msgId: r.msgId, subject: subj });
