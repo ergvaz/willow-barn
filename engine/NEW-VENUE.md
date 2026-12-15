@@ -12,7 +12,8 @@ tours land on their calendar, leads stay in their Drive. Reply Vow never gets a 
 
 ## After the call (Reply Vow, no owner needed)
 5. Open the copy > Project Settings > Script Properties. Add **VENUE** = the venue file (see `venue-template.json`),
-   with `engine` = this copy's web app link (Deploy > Manage deployments) and `agencyEmail` = the Reply Vow inbox.
+   and set **Time zone** (same page) to the venue's. `timeZone` in the file must match, or nothing sends.
+   Use `engine` = this copy's web app link (Deploy > Manage deployments) and `agencyEmail` = the Reply Vow inbox.
 6. Within 5 minutes the engine emails Reply Vow the owner's private setup link and a list of anything still missing.
    Nothing reaches couples until the list is empty.
 7. Owner fills in the setup page (connect, voice, tours, approvals). Reply Vow finishes the venue file from those answers.

@@ -220,6 +220,9 @@ function venueProblems() {
   if (!V.pricing.rows.length) x.push('pricing.rows (at least one, e.g. Saturday). Prices can still be hidden from couples on the setup page');
   if (!V.tourTimes.length && !(Array.isArray(t.slots) && t.slots.length) && !t.schedLink) x.push('tourTimes, or tour times or a scheduling link on the setup page');
   if (!engineId()) x.push('engine (this copy\'s web app link, ending in /exec)');
+  const tz = String(CLIENT.timeZone || '').trim(), here = Session.getScriptTimeZone();
+  if (!tz) x.push('timeZone (the venue\'s, e.g. America/Chicago)');
+  else if (tz !== here) x.push('Project Settings > Time zone is ' + here + ' but the venue is in ' + tz + ': change it there, or every tour time is wrong');
   return x;
 }
 /* Pages on SITE_URL find this venue's engine from e=<id> in the link (config.js reads it). Only real venue copies add it. */
