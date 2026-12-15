@@ -84,7 +84,7 @@ const BK_STEPS = ['bal14', 'balDue', 'balLate', 'details', 'headcount', 'week'];
 function bkLink(api, key, v) { return ScriptApp.getService().getUrl() + '?api=' + api + '&site=' + SITE + '&k=' + encodeURIComponent(key) + '&v=' + v + '&t=' + sign(key + ':booked:' + v); }
 function detailsUrl(key) {
   const r = siteRoot();
-  return r ? r + 'details.html?site=' + SITE + '&k=' + encodeURIComponent(key) + '&t=' + sign(key + ':details') : '';
+  return r ? withE(r + 'details.html?site=' + SITE + '&k=' + encodeURIComponent(key) + '&t=' + sign(key + ':details')) : '';
 }
 function savedDetails(key) {
   const v = detailsTab().getDataRange().getValues();

@@ -198,7 +198,7 @@ function chatFallback(last, who, msgs, leadId) {
   if (day) parts.push(chatDateText(day));
   else if (/\b(price|prices|pricing|cost|costs|how much|rate|rates|fee|fees|rental|package|packages)\b|\$/.test(t)) parts.push(chatPriceShort());
   if (/\b(available|availability|open dates?|free dates?|dates? (left|open))\b/.test(t) && !day) parts.push(`Tell me the date you have in mind and I'll check it.`);
-  if (/\b(how many|capacity|fit|seat|seats|seated|max(imum)? guests|big)\b/.test(t)) parts.push(`${VENUE.name} seats ${VENUE.capacity} in ${VENUE.mainRoom}. For more guests, ${VENUE.overflowText}.`);
+  if (/\b(how many|capacity|fit|seat|seats|seated|max(imum)? guests|big)\b/.test(t)) parts.push(`${VENUE.name} seats ${VENUE.capacity} in ${VENUE.mainRoom}.` + (VENUE.overflowText ? ` For more guests, ${VENUE.overflowText}.` : ''));
   if (/\b(tour|tours|visit|come see|see the (venue|space|barn|place)|walk ?through|look around)\b/.test(t)) parts.push(`Tours take ${VENUE.tourLength}, ${VENUE.tourDays || 'by appointment'}. Share your email and you'll get tour times you can tap to book.`);
   if (/\b(where|address|located|location|directions|how do we get)\b/.test(t)) parts.push(`We're at ${VENUE.address}. ${VENUE.directions || ''}`.trim());
   if (/\b(include|included|includes|come with|comes with)\b/.test(t) && !parts.some(p => p.indexOf('include') >= 0)) parts.push(`Every booking includes ${VENUE.pricing.includesShort}.`);

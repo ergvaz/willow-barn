@@ -148,7 +148,7 @@ function sendDm(platform, recipientId, text) {
 }
 
 /* ---------- the words (kept short: one text segment where possible) ---------- */
-function dateLink() { return pageBase() || siteRoot() || ''; }
+function dateLink() { return formLink() || (CLIENT ? '' : siteRoot()) || ''; }
 /* Builds a text from parts, leaving out the optional ones (marked with ?) that would push it past one 160-character segment. */
 function fitText(parts) {
   let out = parts.filter(x => x && x[0] !== '?').join(' ');
