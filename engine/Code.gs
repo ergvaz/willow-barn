@@ -583,6 +583,7 @@ function doGet(e) {
   if (q.api === 'avail') return json(publicAvail(q.site));
   if (q.api === 'prices' && typeof publicPrices === 'function') return json(publicPrices(q.site)); // Guide.gs: quote calculator and pricing guide
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
+  if (q.api === 'send') { const r = sendDraft(q.lead, q.d, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
@@ -665,8 +666,8 @@ function submitInquiry(d, o) {
       update(row, { threadId: dr.threadId || '', msgId: dr.msgId || '', lastNote: 'Reply drafted, waiting for OK' });
       props().setProperty('D_' + lead.id, normBody(body));
       alertOwner('Reply ready to send: ' + lead.name, `${asked}${extra}\n\nA reply is waiting in your Gmail Drafts. Open it, change anything, and tap Send.\n\n${body}`, null,
-        { badge: 'Needs your OK', title: 'A reply to ' + fn + ' is ready', body: asked + ' A reply is waiting in your Gmail Drafts. Open it, change anything, and tap Send.',
-          quote, facts: lf, list: [{ title: 'Our draft', text: body }], buttons: gmailButtons('drafts') });
+        { badge: 'Needs your OK', title: 'A reply to ' + fn + ' is ready', body: asked + ' Tap Send it now, or edit it in Gmail first.',
+          quote, facts: lf, list: [{ title: 'Our draft', text: body }], buttons: sendButtons(lead.id, dr.draftId) });
     } else {
       const sent = sendMail(lead.email, subj, mail.text, mail.html, into);
       update(row, { threadId: sent.threadId || '', msgId: sent.msgId || '', seen: sent.id || '', lastNote: 'Reply sent' });
@@ -1159,7 +1160,7 @@ function sendMail(to, subject, text, html, thread, draft) {
   const raw = head.join('\r\n') + '\r\n\r\n' + part('text/plain', text) + '\r\n' + part('text/html', html) + `\r\n--${b}--`;
   const msg = { raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8), threadId: thread ? thread.threadId : undefined };
   let res;
-  if (draft) { const d = Gmail.Users.Drafts.create({ message: msg }, 'me'); res = { id: d.message.id, threadId: d.message.threadId }; }
+  if (draft) { const d = Gmail.Users.Drafts.create({ message: msg }, 'me'); res = { id: d.message.id, threadId: d.message.threadId, draftId: d.id }; }
   else res = Gmail.Users.Messages.send(msg, 'me');
   let msgId = thread && thread.msgId;
   if (!msgId) {
@@ -1167,7 +1168,22 @@ function sendMail(to, subject, text, html, thread, draft) {
     const h = (m.payload.headers || []).find(x => /^message-id$/i.test(x.name));
     msgId = h ? h.value : '';
   }
-  return { id: res.id, threadId: res.threadId, msgId };
+  return { id: res.id, threadId: res.threadId, msgId, draftId: res.draftId || '' };
+}
+/* One-tap "Send it" in the owner's alert: sends the draft we wrote (with any edits they made in Gmail). Signed, so only the alert's link works. */
+function sendButtons(leadId, draftId) {
+  const b = [];
+  if (leadId && draftId) b.push({ label: 'Send it now', url: ScriptApp.getService().getUrl() + '?api=send&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':send:' + draftId), primary: true });
+  return b.concat(gmailButtons('drafts').map(x => Object.assign({}, x, { primary: !b.length, label: b.length ? 'Edit in Gmail first' : x.label })));
+}
+function sendDraft(id, draftId, token) {
+  if (!id || !draftId || token !== sign(id + ':send:' + draftId)) return { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open your Gmail Drafts to send it.' };
+  const row = findLead(id);
+  if (row) useVenue(siteOf(row.lead));
+  try { Gmail.Users.Drafts.send({ id: String(draftId) }, 'me'); }
+  catch (err) { return { kind: 'ok', title: 'Already sent', msg: 'This reply was already sent or deleted from your Drafts.' }; }
+  if (row) update(row, { lastNote: 'Owner sent our draft' });
+  return { kind: 'ok', title: 'Sent', msg: 'Your reply' + (row ? ' to ' + row.lead.name : '') + ' is on its way.' };
 }
 
 
@@ -1181,7 +1197,7 @@ function threadSend(row, body, o) {
   if (draft) props().setProperty('D_' + l.id, normBody(body));
   if (!l.threadId && r.threadId) update(row, { threadId: r.threadId, msgId: r.msgId, subject: subj });
   if (draft) alertOwner('Waiting for your OK: ' + l.name, 'An email to ' + l.name + ' is in your Gmail Drafts. Open it and tap Send.\n\n' + body, null,
-    { badge: 'Needs your OK', title: 'An email to ' + first(l.name) + ' is waiting', body: 'It is in your Gmail Drafts. Open it, change anything, and tap Send.', list: [{ title: 'Our draft', text: body }], buttons: gmailButtons('drafts') });
+    { badge: 'Needs your OK', title: 'An email to ' + first(l.name) + ' is waiting', body: 'Tap Send it now, or edit it in Gmail first.', list: [{ title: 'Our draft', text: body }], buttons: sendButtons(l.id, r.draftId) });
   else if (r.id) update(row, { seen: r.id });
 }
 
