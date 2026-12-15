@@ -1,6 +1,6 @@
 // Applies the venue's chosen look (from setup.html, via the reply engine). Cached so pages paint fast.
 (function () {
-  var K = 'rv-look', root = document.documentElement;
+  var K = 'rv-look' + (window.RV_ENGINE_ID ? '-' + window.RV_ENGINE_ID.slice(-12) : ''), root = document.documentElement;
   function soft(h) { var n = parseInt(h.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(255 - (255 - v) * 0.1); }).join(',') + ')'; }
   function apply(L) {
     if (!L || !/^#[0-9a-f]{6}$/i.test(L.main || '')) return;

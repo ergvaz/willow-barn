@@ -159,6 +159,78 @@ const VENUES = {
     engine: { book: { style: ['request'], sched: '', book: '' }, voice: { persona: 'person', name: '' }, approve: 'first', footer: false, ownerEmail: '', summaryHour: -1, inbox: 'plus', review: 'https://g.page/r/larkspur-gardens-sample/review' }
   }
 };
+/* ======================= 1b. A REAL VENUE'S OWN COPY =======================
+ * Each paying venue runs its own copy of this script inside its OWN Google account (their Gmail, their Calendar, no password shared).
+ * Their facts live in the Script Property VENUE (JSON, see engine/venue-template.json). When it is there:
+ *  - that venue is the ONLY venue: the three samples are removed, so no sample price, room or FAQ can ever reach a real couple;
+ *  - it uses the internal key 'willow' (= "the home venue"), so setup.html, prefs and every switch work unchanged;
+ *  - nothing goes to couples until venueProblems() is empty.
+ */
+const CLIENT = (function () {
+  try { const j = PropertiesService.getScriptProperties().getProperty('VENUE'); return j ? JSON.parse(j) : null; }
+  catch (err) { return { _bad: String(err) }; }
+})();
+if (CLIENT) { Object.keys(VENUES).forEach(k => { delete VENUES[k]; }); VENUES.willow = clientVenue(CLIENT); }
+function clientVenue(j) {
+  const s = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n || 300);
+  const num = v => (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : d);
+  const c = j.colors || {}, pr = j.pricing || {};
+  const rows = (Array.isArray(pr.rows) ? pr.rows : []).map(r => ({ name: s(r.name, 60), days: (Array.isArray(r.days) ? r.days : []).map(Number).filter(d => d >= 0 && d <= 6),
+    peak: num(r.peak), off: num(r.off) || num(r.peak) })).filter(r => r.name && r.days.length && r.peak);
+  const faq = (Array.isArray(j.faq) ? j.faq : []).map(f => {
+    const words = (Array.isArray(f.words) ? f.words : String(f.words || '').split(',')).map(w => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
+    return words.length && f.topic && f.answer ? [s(f.topic, 60), new RegExp(words.join('|'), 'i'), s(f.answer, 600)] : null;
+  }).filter(Boolean);
+  const tt = (Array.isArray(j.tourTimes) ? j.tourTimes : []).map(x => [Number(x[0]), Number(x[1])]).filter(x => x[0] >= 0 && x[0] <= 6 && x[1] >= 6 && x[1] <= 21);
+  const mins = num(j.tourMinutes) || 45, cap = num(j.capacity);
+  return {
+    name: s(j.name, 80), owner: s(j.owner, 40), phone: s(j.phone, 30), address: s(j.address, 200), directions: s(j.directions, 300), meetSpot: s(j.meetSpot, 200),
+    tagline: s(j.tagline, 140), heroUrl: s(j.heroUrl, 300),
+    colors: { main: hex(c.main, '#1f2937'), soft: hex(c.soft, '#f3f4f6'), accent: hex(c.accent, '#b08d57'), ink: hex(c.ink, '#111827'), paper: hex(c.paper, '#ffffff') },
+    capacity: cap, mainRoom: s(j.mainRoom, 60) || 'our main space', overflowText: s(j.overflowText, 200),
+    pricing: { peakMonths: Array.isArray(pr.peakMonths) ? pr.peakMonths.map(Number) : [4, 5, 6, 7, 8, 9], depositPct: num(pr.depositPct), balanceDays: num(pr.balanceDays) || 60,
+      rows: rows, includesShort: s(pr.includes, 200) || 'the space for your event' },
+    tourTimes: tt, tourLength: 'about ' + (mins >= 60 ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes'), tourMinutes: mins,
+    planQuestion: s(j.planQuestion, 200) || 'will the ceremony be here too, or just the reception?',
+    planQuestionEvent: s(j.planQuestionEvent, 200) || 'what kind of event are you planning, and are you thinking daytime or evening?',
+    faq: faq,
+    followups: Array.isArray(j.followups) && j.followups.length === 4 ? j.followups.map(x => s(x, 300)) : [
+      'Did you get a chance to look at tour times? Happy to hold one for you.',
+      'Your date is still open, and I would love to show you around. Just pick a time that suits you.',
+      'Quick one: are you still looking for a venue? Even a "not yet" helps me plan.',
+      'Should I keep your date in mind? Just reply and I will set up a tour. Otherwise this is my last note.'],
+    bookedDates: [], tourDays: s(j.tourDays, 80) || 'by appointment',
+    guestOptions: cap ? [['Under 75', 60], ['75 to 125', 100], ['125 to ' + cap, Math.min(150, cap)], ['More than ' + cap, cap + 40]] : [['Under 75', 60], ['75 to 150', 110], ['More than 150', 180]],
+    budgets: [['Not sure yet']], eventTypes: ['Wedding', 'Elopement or micro wedding', 'Rehearsal dinner', 'Party or corporate event'],
+    mail: { design: { barn: 1, loft: 1, garden: 1 }[j.design] ? j.design : 'garden' },
+    engine: { book: { style: ['slots'], sched: '', book: '' }, voice: { persona: 'person', name: '' }, approve: 'all', footer: false, ownerEmail: s(j.ownerEmail, 120),
+      summaryHour: 8, inbox: 'all', review: s(j.review, 300) }
+  };
+}
+/* Everything a real venue must have before a single email goes to a couple. Empty list = ready. */
+function venueProblems() {
+  if (!CLIENT) return [];
+  if (CLIENT._bad) return ['The VENUE property is not valid JSON: ' + CLIENT._bad];
+  const V = VENUES.willow, t = loadPrefs().tours || {}, x = [];
+  if (!V.name) x.push('name');
+  if (!V.owner) x.push('owner (first name that signs the emails)');
+  if (!V.address) x.push('address');
+  if (!V.capacity) x.push('capacity (most seated guests)');
+  if (!V.pricing.rows.length) x.push('pricing.rows (at least one, e.g. Saturday). Prices can still be hidden from couples on the setup page');
+  if (!V.tourTimes.length && !(Array.isArray(t.slots) && t.slots.length) && !t.schedLink) x.push('tourTimes, or tour times or a scheduling link on the setup page');
+  if (!engineId()) x.push('engine (this copy\'s web app link, ending in /exec)');
+  return x;
+}
+/* Pages on SITE_URL find this venue's engine from e=<id> in the link (config.js reads it). Only real venue copies add it. */
+function engineId() { const m = String((CLIENT && CLIENT.engine) || '').match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/); return m ? m[1] : ''; }
+function withE(u) {
+  const id = engineId(); if (!id || !u || u.indexOf('e=' + id) >= 0) return u;
+  const h = u.indexOf('#'), base = h >= 0 ? u.slice(0, h) : u, hash = h >= 0 ? u.slice(h) : '';
+  if (hash.indexOf('k=') >= 0) return base + hash + '&e=' + id; // private links keep the key and engine in the #part
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'e=' + id + hash;
+}
+
 /* The venue being worked on right now. useVenue(key) switches it (and its settings) before any per-lead work. */
 let VENUE = VENUES.willow, SITE = 'willow', BUILT = {};
 
@@ -188,10 +260,12 @@ const FU_PLANS = { standard: [1, 3, 6, 10], light: [2, 7], off: [] };
 let PREFS = null;
 function setupKey() { return sign('setup-v1'); }
 function adminKey() { return sign('admin-v1'); }
-function adminLink() { Logger.log('Your submissions page (keep private): ' + siteRoot() + 'admin.html#k=' + adminKey()); }
-function setupLink() { Logger.log('Venue setup link (keep private): ' + siteRoot() + 'setup.html#k=' + setupKey()); }
+function adminLink() { Logger.log('Your submissions page (keep private): ' + withE(siteRoot() + 'admin.html#k=' + adminKey())); }
+function setupLink() { Logger.log('Venue setup link (keep private): ' + withE(siteRoot() + 'setup.html#k=' + setupKey())); }
 /* Where the pages live: SITE_URL for Willow, SITE_URL + '<key>/' for the other venues. */
 function siteRoot() { return SETTINGS.SITE_URL ? SETTINGS.SITE_URL.replace(/\/?$/, '/') : ''; }
+/* Where couples can send a new inquiry: a real venue's own website, else our sample form. */
+function formLink() { if (CLIENT) return fixUrl(CLIENT.website || (loadPrefs().biz || {}).website || ''); return pageBase(); }
 function pageBase() { const r = siteRoot(); return !r ? '' : SITE === 'willow' ? r : r + SITE + '/'; }
 function siteLink(path) { path = String(path || '').trim(); if (!path) return ''; if (/^https?:\/\//i.test(path)) return fixUrl(path); return siteRoot() ? siteRoot() + path.replace(/^\//, '') : ''; }
 function isVenue(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(VENUES, k); }
@@ -254,7 +328,7 @@ function savePrefs(d) {
   try { setupSheet().appendRow([at, (x.biz || {}).venue || '', JSON.stringify(Object.assign({}, x, { info: Object.assign({}, info, { facts: facts, emails: style }) })).slice(0, 49000)]); } catch (err) { Logger.log('Setup log failed: ' + err); }
   PREFS = null; applyPrefs();
   const calls = Object.keys(x.help || {}).filter(k => x.help[k]).concat(Object.keys(x.conn || {}).filter(k => x.conn[k] === 'call'));
-  const admin = siteRoot() + 'admin.html#k=' + adminKey();
+  const admin = withE(siteRoot() + 'admin.html#k=' + adminKey());
   const who = (x.biz || {}).owner || 'The venue', vname = (x.biz || {}).venue || VENUE.name, photos = ((x.look || {}).photos || []).length;
   const text = `${who} sent their setup.\n\nFor the call: ${calls.length ? calls.join(', ') : 'nothing'}\nPhotos: ${photos}\n\nSee everything: ${admin}`;
   let html = '';
@@ -380,7 +454,7 @@ function prefsOnto(V, S) {
   if (w1.review) S.REVIEW_URL = fixUrl(w1.review);
   if (w1.next) S.NEXT = { url: fixUrl(w1.next), label: w1.nextLabel || '' };
   if (w1.inbox === 'off') S.INBOX = '';
-  else if (w1.inbox === 'all') S.INBOX = props().getProperty('INBOX_ALL_OK') === 'yes' ? 'all' : (S.INBOX || 'plus'); // the test account never reads its whole inbox
+  else if (w1.inbox === 'all') S.INBOX = (CLIENT || props().getProperty('INBOX_ALL_OK') === 'yes') ? 'all' : (S.INBOX || 'plus'); // the test account never reads its whole inbox
   if (/^#[0-9a-f]{6}$/i.test(L.main || '')) { V.colors.main = L.main; V.colors.soft = mix(L.main, 0.1); }
   if (/^#[0-9a-f]{6}$/i.test(L.accent || '')) V.colors.accent = L.accent;
 }
@@ -433,10 +507,41 @@ function signName() { return VENUE.owner + (SETTINGS.AI.persona === 'assistant' 
 const AI_NOTE = 'Replies may be written with AI help and checked by our team.';
 
 /* ======================= 3. ONE-TIME SETUP ======================= */
+/* A venue's own copy: the owner runs THIS once (Run > turnOn > Allow), then Deploy > New deployment > Web app (Me, Anyone).
+   Nothing reaches couples until Reply Vow saves the venue's facts (Script Property VENUE) and venueProblems() is empty. */
+function turnOn() {
+  const p = props();
+  if (!p.getProperty('VENUE')) p.setProperty('VENUE', JSON.stringify({ name: '', engine: '', agencyEmail: '' }));
+  setup();
+  Logger.log('Reply Vow is on, and waiting. Next: Deploy > New deployment > gear > Web app > Execute as Me, Who has access Anyone > Deploy.');
+  Logger.log('Then click Share (top right) and add Reply Vow as Editor. Reply Vow does the rest. Nothing is sent to anyone until your setup is checked.');
+}
+/* Every run of a venue copy: is it ready? If not, tell Reply Vow what is missing (once a day) and send nothing to couples. */
+function venueGate() {
+  if (!CLIENT) return true;
+  const p = props(), probs = venueProblems(), to = String(CLIENT.agencyEmail || '').trim();
+  if (engineId() && to && !p.getProperty('LINKS_SENT')) {
+    p.setProperty('LINKS_SENT', String(Date.now()));
+    try { GmailApp.sendEmail(to, '[Reply Vow] ' + (VENUE.name || 'New venue') + ': private links', 'Setup page for the owner: ' + withE(siteRoot() + 'setup.html#k=' + setupKey()) + '\n\nTheir answers (keep private): ' + withE(siteRoot() + 'admin.html#k=' + adminKey()), { name: 'Reply Vow' }); }
+    catch (err) { Logger.log('Links email failed: ' + err); }
+  }
+  if (!probs.length) {
+    if (to && !p.getProperty('READY_SENT')) { p.setProperty('READY_SENT', String(Date.now())); try { GmailApp.sendEmail(to, '[Reply Vow] ' + VENUE.name + ' is ready for test inquiries', 'Every must-have fact is in. Send 5 test inquiries from an address that is not the owner\'s, then go live.', { name: 'Reply Vow' }); } catch (err) { Logger.log('Ready email failed: ' + err); } }
+    return true;
+  }
+  const last = Number(p.getProperty('MISSING_SENT')) || 0;
+  if (to && Date.now() - last > 20 * 3600 * 1000) {
+    p.setProperty('MISSING_SENT', String(Date.now()));
+    try { GmailApp.sendEmail(to, '[Reply Vow] ' + (VENUE.name || 'New venue') + ' is not live yet', 'Nothing is sent to couples until these are filled in (Script Property VENUE):\n\n- ' + probs.join('\n- '), { name: 'Reply Vow' }); }
+    catch (err) { Logger.log('Missing email failed: ' + err); }
+  }
+  Logger.log('Not live yet. Missing: ' + probs.join('; '));
+  return false;
+}
 function setup() {
   const p = props();
   if (!p.getProperty('SHEET_ID')) {
-    const ss = SpreadsheetApp.create(VENUE.name + ' leads (Reply Vow)');
+    const ss = SpreadsheetApp.create(p.getProperty('VENUE') ? 'Reply Vow leads' : VENUE.name + ' leads (Reply Vow)');
     ss.getSheets()[0].setName('Leads').appendRow(COLS);
     ss.insertSheet('Booked').appendRow(BOOKED_TAB);
     p.setProperty('SHEET_ID', ss.getId());
@@ -488,7 +593,7 @@ function doGet(e) {
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
   let out;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = CLIENT && venueProblems().length && ['chat', 'relay', 'started'].indexOf(d.api) >= 0 ? { ok: false, error: 'Not open yet' } : d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -498,6 +603,7 @@ function submitInquiry(d, o) {
   const started = Date.now();
   d = d || {}; o = o || {};
   if (!BUILT.willow) applyPrefs(); // the script's own form calls this directly
+  if (CLIENT && venueProblems().length) return { ok: false, error: 'Sorry, this form is not open yet. Please email us directly.' };
   useVenue(d.site);
   const lead = {
     id: 'L' + started.toString(36) + Math.floor(Math.random() * 1296).toString(36), created: new Date(started),
@@ -586,7 +692,7 @@ function availabilityFacts(lead) {
 
 /* ======================= 6. WRITING REPLIES ======================= */
 function venueFacts() {
-  return [`Capacity ${VENUE.capacity} seated in ${VENUE.mainRoom}; for more guests ${VENUE.overflowText}.`,
+  return [`Capacity ${VENUE.capacity} seated in ${VENUE.mainRoom}` + (VENUE.overflowText ? `; for more guests ${VENUE.overflowText}.` : '. There is no option for more guests.'),
     `Prices include ${VENUE.pricing.includesShort}. Deposit ${VENUE.pricing.depositPct}%, balance due ${VENUE.pricing.balanceDays} days before.`,
     `Tours take ${VENUE.tourLength}, ${VENUE.tourDays || 'by appointment'}. Address: ${VENUE.address}. ${VENUE.directions}`]
     .concat(VENUE.faq.map(f => f[0] + ': ' + f[2])).concat(SITE === 'willow' && loadPrefs().facts ? ['FACT SHEET FROM THE VENUE:\n' + loadPrefs().facts] : []).concat(kbFacts()).join('\n');
@@ -629,7 +735,8 @@ function templateFirst(lead, f) {
   else if (f.range) p1 += `Good news: ${fmtDate(lead.date)} is open right now. ${f.dayType} dates run ${money(f.range[0])} to ${money(f.range[1])} depending on the season, which includes ${VENUE.pricing.includesShort}.`;
   else p1 += `Good news: ${fmtDate(lead.date)} is open right now. ${f.dayType} dates in ${f.season} start at ${money(f.price)}, which includes ${VENUE.pricing.includesShort}.`;
   P.push(p1);
-  let p2 = !lead.guests ? `${VENUE.mainRoom} seats up to ${VENUE.capacity}, and for bigger groups ${VENUE.overflowText}.` : lead.guests > VENUE.capacity ? `For ${lead.guests} guests, ${VENUE.overflowText}.` : `${lead.guests} guests fits beautifully in ${VENUE.mainRoom}, with plenty of room to dance.`;
+  const Room = VENUE.mainRoom.charAt(0).toUpperCase() + VENUE.mainRoom.slice(1);
+  let p2 = !lead.guests ? `${Room} seats up to ${VENUE.capacity}` + (VENUE.overflowText ? `, and for bigger groups ${VENUE.overflowText}.` : '.') : lead.guests > VENUE.capacity ? (VENUE.overflowText ? `For ${lead.guests} guests, ${VENUE.overflowText}.` : `${Room} seats up to ${VENUE.capacity}, so ${lead.guests} guests is more than we can host. ${VENUE.human || VENUE.owner} will reply personally about your options.`) : `${lead.guests} guests fits beautifully in ${VENUE.mainRoom}, with plenty of room to dance.`;
   const extra = faqAnswers(lead.message);
   if (f.status === 'open' && !f.fitsBudget) extra.push(`If budget matters, weekday and off-season dates start at ${money(f.cheapest)} with everything included.`);
   if (extra.length) p2 += ' ' + extra.join(' ');
@@ -856,6 +963,7 @@ function tick() {
 }
 function tickRun() {
   applyPrefs();
+  if (!venueGate()) return; // a venue copy with missing facts sends nothing
   const now = Date.now();
   if (!props().getProperty('W1_SINCE')) props().setProperty('W1_SINCE', String(now));
   try { morningSummary(); } catch (err) { Logger.log('Summary failed: ' + err); }
@@ -1260,7 +1368,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 function sign(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, props().getProperty('LINK_SECRET'))).slice(0, 22); }
 function bookUrl(id, ms) {
   const q = 'lead=' + encodeURIComponent(id) + '&slot=' + ms + '&t=' + sign(id + ':' + ms) + (SITE === 'willow' ? '' : '&site=' + SITE);
-  return pageBase() ? pageBase() + 'book.html?' + q : ScriptApp.getService().getUrl() + '?book=1&' + q;
+  return pageBase() ? withE(pageBase() + 'book.html?' + q) : ScriptApp.getService().getUrl() + '?book=1&' + q;
 }
 
 /* ======================= 13. EMAIL DESIGN (rvMail) =======================
@@ -1834,7 +1942,7 @@ function afterWedding() {
 function trackUrl(id, url) {
   if (!id || !url || /[?&]api=go&|go\.html\?/.test(url)) return url;
   const q = 'site=' + SITE + '&lead=' + encodeURIComponent(id) + '&u=' + encodeURIComponent(url) + '&t=' + sign(id + ':go:' + url);
-  return siteRoot() ? siteRoot() + 'go.html?' + q : ScriptApp.getService().getUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
+  return siteRoot() ? withE(siteRoot() + 'go.html?' + q) : ScriptApp.getService().getUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
 }
 /* Called by go.html on the venue's site: records the tap and answers where to send them. */
 function goTap(id, u, t) {

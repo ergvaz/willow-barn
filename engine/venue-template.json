@@ -1,0 +1,35 @@
+{
+  "name": "Oak Hollow Farm",
+  "owner": "Dana",
+  "ownerEmail": "",
+  "phone": "(555) 222-1000",
+  "address": "9 Ridge Rd, Millbrook, NY",
+  "directions": "Turn in at the white fence and park by the barn.",
+  "meetSpot": "Dana will meet you on the porch.",
+  "website": "https://oakhollowfarm.example.com",
+  "review": "https://g.page/r/their-google-review-link/review",
+  "tagline": "A working farm with a restored 1900s barn",
+  "capacity": 150,
+  "mainRoom": "the Big Barn",
+  "overflowText": "",
+  "pricing": {
+    "rows": [
+      { "name": "Saturday", "days": [6], "peak": 7200, "off": 5900 },
+      { "name": "Friday or Sunday", "days": [5, 0], "peak": 4800, "off": 3900 }
+    ],
+    "peakMonths": [4, 5, 6, 7, 8, 9],
+    "depositPct": 30,
+    "balanceDays": 60,
+    "includes": "tables, chairs and the bridal cottage"
+  },
+  "tourTimes": [[3, 16], [6, 11]],
+  "tourMinutes": 45,
+  "tourDays": "Wednesday afternoons and Saturday mornings",
+  "faq": [
+    { "topic": "Dogs", "words": "dog, pet", "answer": "Dogs are welcome outdoors." }
+  ],
+  "colors": { "main": "#2f4a3a", "accent": "#c8963e" },
+  "design": "garden",
+  "engine": "https://script.google.com/macros/s/PASTE-THIS-VENUE-COPY-ID/exec",
+  "agencyEmail": "the Reply Vow inbox that gets setup links and alerts"
+}

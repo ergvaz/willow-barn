@@ -20,7 +20,7 @@
  * ===================================================================== */
 
 function assistKey() { return sign('assist-v1'); }
-function assistLink() { Logger.log('Your AI assistant (keep private): ' + siteRoot() + 'assistant.html#k=' + assistKey()); }
+function assistLink() { Logger.log('Your AI assistant (keep private): ' + withE(siteRoot() + 'assistant.html#k=' + assistKey())); }
 
 const AS_COLS = [['new', 'New'], ['replied', 'Replied'], ['tour', 'Tour booked'], ['toured', 'Toured'], ['booked', 'Booked'], ['cold', 'Cold']];
 const AS_CAP = 60000;          // context size for Claude, in characters
@@ -291,7 +291,7 @@ function asTopic(q) {
   let best = null, sc = 0;
   kbFacts().forEach(line => { const L = line.toLowerCase(), s = words.filter(w => L.indexOf(w) >= 0).length; if (s > sc) { sc = s; best = line; } });
   if (best) { const i = best.indexOf(': '); return { name: best.slice(0, i), answer: best.slice(i + 2) }; }
-  if (/capacity|how many guests|fit|seat/.test(t)) return { name: 'Capacity', answer: `${VENUE.mainRoom} seats ${VENUE.capacity}; for more guests ${VENUE.overflowText}.` };
+  if (/capacity|how many guests|fit|seat/.test(t)) return { name: 'Capacity', answer: `${VENUE.mainRoom} seats ${VENUE.capacity}` + (VENUE.overflowText ? `; for more guests ${VENUE.overflowText}.` : '.') };
   if (/price|cost|how much|rate|fee/.test(t)) return { name: 'Pricing', answer: VENUE.pricing.rows.map(r => `${r.name}: ${money(r.peak)} in peak season, ${money(r.off)} off-season`).join('. ') + `. Includes ${VENUE.pricing.includesShort}.` };
   if (/tour|visit/.test(t) && /time|when|day/.test(t)) return { name: 'Tours', answer: `Tours take ${VENUE.tourLength}, ${VENUE.tourDays || 'by appointment'}.` };
   if (/address|where|direction/.test(t)) return { name: 'Address', answer: `${VENUE.address}. ${VENUE.directions || ''}`.trim() };

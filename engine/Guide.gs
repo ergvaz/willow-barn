@@ -10,7 +10,7 @@
  */
 
 /* The pricing guide page for the venue being worked on: SITE_URL + 'guide.html?site=<key>'. Empty when there is no site. */
-function guideUrl() { const r = siteRoot(); return r ? r + 'guide.html?site=' + encodeURIComponent(SITE) : ''; }
+function guideUrl() { const r = siteRoot(); return r ? withE(r + 'guide.html?site=' + encodeURIComponent(SITE)) : ''; }
 
 /* Button for the first reply email. Nothing when the service is off, there is no site, or the venue keeps prices for the tour. */
 function guideButtons() {
@@ -41,7 +41,7 @@ function publicPrices(site) {
     eventDays: (E.days || [0, 1, 2, 3, 4, 5, 6]).slice(), blocked: (E.blocked || []).slice(), booked: booked,
     tour: { days: VENUE.tourDays || '', length: VENUE.tourLength || '' },
     faq: (VENUE.faq || []).map(f => [f[0], f[2]]),
-    formUrl: pageBase(), guideUrl: guideUrl(),
+    formUrl: formLink(), guideUrl: guideUrl(),
     services: { quote: svcOn('quote'), guide: svcOn('guide') }
   };
   try { if (cache) cache.put('prices:' + SITE, JSON.stringify(out), 60); } catch (err) { Logger.log(err); }
