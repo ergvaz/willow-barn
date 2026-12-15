@@ -47,7 +47,7 @@ window.RV_VENUES = window.RV_VENUES || {};
     planQuestion: 'are you picturing the ceremony on the rooftop, or inside the Main Hall?',
     guestOptions: [['Under 80', 60], ['80 to 150', 120], ['150 to 220', 180], ['More than 220', 250]],
     budgets: [['Under $6k', 0, 6000], ['$6k to $9k', 6000, 9000], ['$9k to $14k', 9000, 14000], ['Not sure yet']],
-    eventTypes: ['Wedding', 'Elopement or micro wedding', 'Rehearsal dinner', 'Party or corporate event'],
+    eventTypes: ['Wedding', 'Elopement or micro wedding', 'Rehearsal dinner', 'Birthday, quinceañera or other party', 'Company or corporate event'],
     answers: [
       [/skyline|window|view|rooftop|sunset/i, 'The skyline at sunset is the reason most couples choose us.', 'start'],
       [/rain|weather|wind/i, 'If the weather turns, the ceremony moves into the Main Hall in front of the west windows, so you keep the skyline behind you. We make the call together by noon that day, and the terrace still opens for cocktails if it clears.'],
@@ -444,7 +444,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       '</div>' +
       '<span class="lm-lab" id="lumen-blab">Venue budget</span><div class="lm-chips" role="group" aria-labelledby="lumen-blab" id="lumen-budgets">' +
       V.budgets.map(function (b) { return '<button type="button" class="lm-chip" data-b="' + esc(b[0]) + '">' + esc(b[0]) + '</button>'; }).join('') + '</div>' +
-      '<div class="lm-fld"><label for="lumen-type">What are you planning?</label><select id="lumen-type" name="type">' + V.eventTypes.map(function (t) { return '<option' + (t === (S.type || V.eventTypes[0]) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="lm-fld"><label for="lumen-type">What are you planning?</label><select id="lumen-type" name="type"><option value=""' + (S.type ? '' : ' selected') + '>Pick one</option>' + V.eventTypes.map(function (t) { return '<option' + (t === S.type ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select><p class="lm-err" id="lumen-e-type">Please pick what you are planning. Not listed? Pick the closest and tell us more below.</p></div>' +
       '<div class="lm-fld"><label for="lumen-msg">Anything you want to ask? <em>(optional)</em></label><textarea id="lumen-msg" name="msg" rows="3">' + esc(S.msg || '') + '</textarea></div>' +
       '<button type="submit" class="lm-btn lm-ink lm-wide lm-go">Get my reply</button>' +
       '<p class="lm-fine">Your reply arrives in about a minute, written by ' + esc(V.voice.assistantName) + ', our virtual assistant. ' + esc(V.owner) + ' reads every one.</p>' +
@@ -585,9 +585,11 @@ window.RV_VENUES = window.RV_VENUES || {};
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!ready()) { show(1); $('err1').classList.add('on'); return; }
-      var n = check('name', okName()), m = check('email', okEmail());
+      var n = check('name', okName()), m = check('email', okEmail()), ty = !!$('type').value;
+      $('e-type').classList.toggle('on', !ty);
       if (!n) { $('name').focus(); return; }
       if (!m) { $('email').focus(); return; }
+      if (!ty) { $('type').focus(); return; }
       RV.submit({
         type: $('type').value, date: st.flex ? '' : st.date, flex: !!st.flex, guests: st.guests,
         name: $('name').value.trim(), partner: $('partner').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(),

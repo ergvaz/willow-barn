@@ -8,6 +8,7 @@
   var longFmt = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
   var dep = function (amt) { return Math.round(amt * P.depositPct / 100); };
 
+  $('type').insertAdjacentHTML('beforeend', V.eventTypes.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join(''));
   $('guests').innerHTML = V.guestOptions.map(function (g) { return '<button type="button" class="rs-chip" data-g="' + esc(g[0]) + '" aria-pressed="false">' + esc(g[0]) + '</button>'; }).join('');
   $('incl').innerHTML = (P.includes || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
   var cal = RV.calendar($('cal'), { prices: true, onPick: function (k) { st.date = k; $('e1').textContent = ''; paint(); }, onTaken: function (k) { taken(k); } });
@@ -74,12 +75,13 @@
   $('3').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!st.date || RV.isBooked(st.date)) { show(1); $('e1').textContent = 'That date was just taken. Please pick another open date.'; return; }
-    var n = field('name', okName()), m = field('email', okEmail());
+    var n = field('name', okName()), m = field('email', okEmail()), ty = field('type', !!$('type').value);
     if (!n) { $('name').focus(); return; }
     if (!m) { $('email').focus(); return; }
+    if (!ty) { $('type').focus(); return; }
     var p = RV.priceFor(st.date), when = RV.fmt(RV.parse(st.date), longFmt);
     st.email = $('email').value.trim();
-    RV.live.send({ type: V.eventTypes[0], date: st.date, flex: false, guests: st.guests, name: $('name').value.trim(), partner: '', email: st.email, phone: $('phone').value.trim(), budget: '',
+    RV.live.send({ type: $('type').value, date: st.date, flex: false, guests: st.guests, name: $('name').value.trim(), partner: '', email: st.email, phone: $('phone').value.trim(), budget: '',
       msg: 'Started booking online and asked to hold ' + when + ' for ' + st.guests.toLowerCase() + ' guests. Price shown: from ' + money(p.amt) + ', deposit ' + money(dep(p.amt)) + '. No payment was taken (sample booking page).' },
       function () { st.sent = true; show(4); });
   });

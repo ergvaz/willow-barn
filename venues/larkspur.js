@@ -52,7 +52,7 @@ window.RV_VENUES = window.RV_VENUES || {};
     planQuestion: 'are you picturing the ceremony in the rose garden, or under glass in the Conservatory?',
     guestOptions: [['Under 50', 40], ['50 to 90', 70], ['90 to 140', 120], ['More than 140', 160]],
     budgets: [['Under $4k', 0, 4000], ['$4k to $6k', 4000, 6000], ['$6k to $9k', 6000, 9000], ['Not sure yet']],
-    eventTypes: ['Wedding', 'Elopement or micro wedding', 'Engagement or anniversary party', 'Garden party or private dinner'],
+    eventTypes: ['Wedding', 'Elopement or micro wedding', 'Engagement or anniversary party', 'Birthday, quinceañera or other party', 'Garden party or private dinner', 'Company or corporate event'],
     answers: [
       [/rose garden|roses/i, 'The rose garden is where most couples fall for this place, and I did too.', 'start'],
       [/bloom|flower|season/i, 'The roses are at their fullest from late May to early July, with a second flush in September. The Conservatory is green all year.'],
@@ -419,6 +419,7 @@ window.RV_VENUES = window.RV_VENUES || {};
     var leafIco = '<svg class="lk-art" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + floret(10, 10, 8.5, -90) + '</svg>';
     var cta = function (cls) { return '<button type="button" class="lk-btn ' + (cls || '') + '" data-start data-lk-cta>' + LABEL_NEW + '</button>'; };
     var nameParts = String(V.name).split(' '), n1 = esc(nameParts[0]), n2 = esc(nameParts.slice(1).join(' '));
+    var SEND_NOTE = V.approve === 'none' ? 'Your reply arrives in about a minute, any hour of the day.' : V.owner + ' reads every inquiry. Your reply comes by email, usually the same day.';
     var chips = function (group, list, multi) {
       return '<div class="lk-chips" role="group" data-group="' + group + '"' + (multi ? ' data-multi' : '') + '>' + list.map(function (l) { return '<button type="button" class="lk-chip" data-val="' + esc(l) + '" aria-pressed="false">' + CHECK + '<span>' + esc(l) + '</span></button>'; }).join('') + '</div>';
     };
@@ -447,9 +448,9 @@ window.RV_VENUES = window.RV_VENUES || {};
       '</div></div></section>' +
 
       '<section class="lk-sec lk-how" id="larkspur-how"><div class="lk-wrap lk-how-in"><div class="lk-how-pic"><div class="lk-frame lk-left"><div class="lk-pic"><img src="' + esc(V.photos.flow) + '" alt="A sage green door in the old stone garden wall, with roses beside it" loading="lazy"></div></div>' + spire('lk-spire') + '</div>' +
-      '<div><span class="lk-eyebrow">How booking works</span><h2>From first note to <em>garden gate</em></h2><p class="lk-lede">No form that disappears into an inbox. You hear back in about a minute, at any hour, and ' + esc(V.owner) + ' arranges your visit herself.</p>' +
+      '<div><span class="lk-eyebrow">How booking works</span><h2>From first note to <em>garden gate</em></h2><p class="lk-lede">No form that disappears into an inbox. ' + (V.approve === 'none' ? 'You hear back in about a minute, at any hour, and ' : 'You hear back by email, usually the same day, and ') + esc(V.owner) + ' arranges your visit herself.</p>' +
       '<ol class="lk-steps"><li><h3>Send your inquiry</h3><p>One short form: your date, your guest count and the days that suit you for a visit.</p></li>' +
-      '<li><h3>Get a reply in about a minute</h3><p>Whether your date is open, the price for that day and what is included.</p></li>' +
+      '<li><h3>' + (V.approve === 'none' ? 'Get a reply in about a minute' : 'Get a personal reply') + '</h3><p>Whether your date is open, the price for that day and what is included.</p></li>' +
       '<li><h3>Ask for a tour time</h3><p>Tours are private, ' + esc(V.tourWhen) + ', and take ' + esc(V.tourLength) + '. ' + esc(V.owner) + ' confirms your time personally, or offers the nearest ones.</p></li></ol>' +
       cta('lk-cream') + '</div></div></section>' +
 
@@ -463,17 +464,17 @@ window.RV_VENUES = window.RV_VENUES || {};
       V.reviews.map(function (r) { return '<figure class="lk-rev">' + vine('lk-q') + '<blockquote>' + esc(r[0]) + '</blockquote><cite>' + esc(r[1]) + '</cite></figure>'; }).join('') + '</div></div></section>' +
 
       '<section class="lk-sec lk-inq" id="larkspur-inquire">' + spire('lk-side lk-l') + spire('lk-side lk-r') + '<div class="lk-inq-wrap"><form class="lk-form" id="larkspur-form" novalidate autocomplete="on">' +
-      '<div class="lk-form-head">' + mark() + '<h2 id="larkspur-form-title" tabindex="-1">Check <em>your date</em></h2><p>Fill this in once. Your reply arrives in about a minute, and ' + esc(V.owner) + ' confirms your tour herself.</p></div>' +
+      '<div class="lk-form-head">' + mark() + '<h2 id="larkspur-form-title" tabindex="-1">Check <em>your date</em></h2><p>Fill this in once. ' + (V.approve === 'none' ? 'Your reply arrives in about a minute, and ' : esc(V.owner) + ' reads every inquiry, so your reply comes by email, usually the same day, and she ') + (V.approve === 'none' ? esc(V.owner) + ' confirms' : 'confirms') + ' your tour herself.</p></div>' +
 
       '<fieldset class="lk-group"><legend><i>1.</i> Your celebration</legend>' +
-      '<div class="lk-field"><span class="lk-label" id="larkspur-l-type">What are you celebrating?</span>' + chips('type', V.eventTypes) + '</div>' +
+      '<div class="lk-field"><span class="lk-label" id="larkspur-l-type">What are you celebrating?</span>' + chips('type', V.eventTypes) + '<p class="lk-err" id="larkspur-type-err" role="alert"></p></div>' +
       '<div class="lk-field"><label class="lk-label" for="larkspur-date">Your date</label><div class="lk-datebox"><input class="lk-in" type="date" id="larkspur-date" name="date" aria-describedby="larkspur-date-status larkspur-date-err"></div>' +
       '<div class="lk-status" id="larkspur-date-status" aria-live="polite"></div>' +
       '<label class="lk-check"><input type="checkbox" id="larkspur-flex" name="flex"><span class="lk-box">' + CHECK + '</span><span>We\'re flexible<small>Show us nearby dates too</small></span></label>' +
       '<p class="lk-err" id="larkspur-date-err" role="alert"></p></div>' +
       '<div class="lk-field"><span class="lk-label">How many guests?</span>' + chips('guests', V.guestOptions.map(function (g) { return g[0]; })) + '</div></fieldset>' +
 
-      '<fieldset class="lk-group"><legend><i>2.</i> The two of you</legend>' +
+      '<fieldset class="lk-group"><legend><i>2.</i> About you</legend>' +
       '<div class="lk-two"><div class="lk-field"><label class="lk-label" for="larkspur-name">Your name</label><input class="lk-in" type="text" id="larkspur-name" name="name" autocomplete="name" autocapitalize="words" aria-describedby="larkspur-name-err"><p class="lk-err" id="larkspur-name-err" role="alert"></p></div>' +
       '<div class="lk-field"><label class="lk-label" for="larkspur-partner">Partner\'s name <small>(optional)</small></label><input class="lk-in" type="text" id="larkspur-partner" name="partner" autocomplete="off" autocapitalize="words"></div></div>' +
       '<div class="lk-two"><div class="lk-field"><label class="lk-label" for="larkspur-email">Email</label><input class="lk-in" type="email" id="larkspur-email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="larkspur-email-err"><p class="lk-err" id="larkspur-email-err" role="alert"></p></div>' +
@@ -484,7 +485,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       '<div class="lk-field"><span class="lk-label">Which days suit you for a private tour? <small>Pick any that work</small></span>' + chips('tourPref', tourOpts, true) + '</div>' +
       '<div class="lk-field"><label class="lk-label" for="larkspur-msg">Anything you would like ' + esc(V.owner) + ' to know? <small>(optional)</small></label><textarea class="lk-in" id="larkspur-msg" name="msg" rows="4"></textarea></div></fieldset>' +
 
-      '<div class="lk-send"><p class="lk-err" id="larkspur-form-err" role="alert"></p><button type="submit" class="lk-btn" id="larkspur-submit">Send my inquiry</button><p id="larkspur-send-note">Your reply arrives in about a minute, any hour of the day.</p></div>' +
+      '<div class="lk-send"><p class="lk-err" id="larkspur-form-err" role="alert"></p><button type="submit" class="lk-btn" id="larkspur-submit">Send my inquiry</button><p id="larkspur-send-note">' + esc(SEND_NOTE) + '</p></div>' +
       '</form></div></section>' +
 
       '<section class="lk-sec" id="larkspur-faq"><div class="lk-wrap lk-faq-in"><div class="lk-faq-side"><span class="lk-eyebrow">Good to know</span><h2>Questions, <em>answered</em></h2><p class="lk-lede">Something else on your mind? Add it to your inquiry and it gets answered in your reply.</p>' + cta('lk-ghost') + '</div>' +
@@ -501,9 +502,9 @@ window.RV_VENUES = window.RV_VENUES || {};
     var form = q('#larkspur-form'), dateEl = q('#larkspur-date'), flexEl = q('#larkspur-flex'), statusEl = q('#larkspur-date-status');
     var st = { type: '', guests: '', budget: '', tourPref: [] };
     var has = function (list, v) { return list.indexOf(v) >= 0; };
-    st.type = has(V.eventTypes, S.type) ? S.type : V.eventTypes[0];
+    st.type = has(V.eventTypes, S.type) ? S.type : ''; // nothing chosen for them: a birthday must never arrive labelled as a wedding
     var gl = V.guestOptions.map(function (g) { return g[0]; }), bl = V.budgets.map(function (b) { return b[0]; });
-    st.guests = has(gl, S.guests) ? S.guests : gl[Math.min(1, gl.length - 1)];
+    st.guests = has(gl, S.guests) ? S.guests : '';
     st.budget = has(bl, S.budget) ? S.budget : bl[bl.length - 1];
     st.tourPref = (S.tourPref || []).filter(function (x) { return has(tourOpts, x); });
     q('#larkspur-name').value = S.name || ''; q('#larkspur-partner').value = S.partner || ''; q('#larkspur-email').value = S.email || '';
@@ -542,7 +543,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       var done = RV.flowState() === 'replied', sb = q('#larkspur-submit');
       qa('[data-lk-cta]').forEach(function (b) { var t = done ? LABEL_DONE : LABEL_NEW; if (b.textContent !== t) b.textContent = t; });
       if (sb) { var t2 = done ? LABEL_DONE : 'Send my inquiry'; if (sb.textContent !== t2) sb.textContent = t2; }
-      var note = q('#larkspur-send-note'); if (note) { var t3 = done ? 'Your inquiry is in. Open your reply any time.' : 'Your reply arrives in about a minute, any hour of the day.'; if (note.textContent !== t3) note.textContent = t3; }
+      var note = q('#larkspur-send-note'); if (note) { var t3 = done ? 'Your inquiry is in. Open your reply any time.' : SEND_NOTE; if (note.textContent !== t3) note.textContent = t3; }
     }
 
     root.addEventListener('click', function (e) {
@@ -551,6 +552,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       if (alt) { dateEl.value = alt; setErr('larkspur-date-err', '', dateEl); paintDate(); return; }
       var g = chip.parentNode, k = g.getAttribute('data-group'), v = chip.getAttribute('data-val'); if (!k) return;
       if (g.hasAttribute('data-multi')) { var i = st[k].indexOf(v); if (i >= 0) st[k].splice(i, 1); else st[k].push(v); } else st[k] = v;
+      if (k === 'type') setErr('larkspur-type-err', '');
       paintChips();
     });
     ['input', 'change'].forEach(function (ev) { dateEl.addEventListener(ev, function () { setErr('larkspur-date-err', '', dateEl); paintDate(); }); });
@@ -566,6 +568,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       if (dateEl.value && !date) { setErr('larkspur-date-err', 'Please pick a date in the future.', dateEl); bad.push(dateEl); }
       else if (!date && !flex) { setErr('larkspur-date-err', 'Please pick a date, or tick "We\'re flexible".', dateEl); bad.push(dateEl); }
       else setErr('larkspur-date-err', '', dateEl);
+      if (!st.type) { setErr('larkspur-type-err', 'Please pick what you are celebrating. Not listed? Pick the closest one and tell us more below.'); bad.push(q('.lk-chips[data-group="type"] .lk-chip')); } else setErr('larkspur-type-err', '');
       if (name.length < 2) { setErr('larkspur-name-err', 'Please tell us your name.', nameEl); bad.push(nameEl); } else setErr('larkspur-name-err', '', nameEl);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { setErr('larkspur-email-err', email ? 'That email does not look right. Please check it.' : 'Please add your email so we can send your reply.', emailEl); bad.push(emailEl); } else setErr('larkspur-email-err', '', emailEl);
       if (bad.length) {
