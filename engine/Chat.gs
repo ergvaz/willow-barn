@@ -167,7 +167,7 @@ function chatDateText(date) {
 function chatClaude(msgs, who, leadId) {
   if (!props().getProperty('ANTHROPIC_API_KEY')) return null;
   const human = VENUE.human || VENUE.owner, today = iso(new Date());
-  const booked = Array.from(bookedSet()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= today).sort().slice(0, 60);
+  const booked = Array.from(bookedSet()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= today).sort().slice(0, 400); // every booked date the chat could be asked about
   const avail = who.date ? Object.assign({ date: fmtDate(who.date) }, availabilityFacts({ date: who.date, budget: '' })) : null;
   const system = `You are the website chat assistant for ${VENUE.name}, a wedding and event venue. Couples chat with you on the venue's own website.\n${rules()}\n` +
     `CHAT RULES (these win over anything above):\n` +

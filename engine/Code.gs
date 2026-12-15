@@ -699,10 +699,10 @@ function faqAnswers(text) { return VENUE.faq.filter(f => f[1].test(text || '')).
 
 /* ======================= 7. TOUR BOOKING ======================= */
 function tourSlots(n) {
-  const cal = CalendarApp.getDefaultCalendar(), out = [], now = Date.now(), blocked = SETTINGS.EVENT ? SETTINGS.EVENT.blocked : [], away = awayUntil();
+  const cal = CalendarApp.getDefaultCalendar(), out = [], now = Date.now(), blocked = SETTINGS.EVENT ? SETTINGS.EVENT.blocked : [], away = awayUntil(), events = bookedSetRaw();
   for (let i = 0; i < 40 && out.length < n; i++) {
     const d = new Date(now + i * DAY);
-    if (blocked.indexOf(iso(d)) >= 0 || (away && iso(d) < away)) continue; // no tours offered while the owner is away
+    if (blocked.indexOf(iso(d)) >= 0 || events.has(iso(d)) || (away && iso(d) < away)) continue; // never a tour on a day the venue hosts an event // no tours offered while the owner is away
     const day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), tours = cal.getEvents(day0, new Date(day0.getTime() + DAY)).filter(x => /^(Tour|REQUESTED tour)/.test(x.getTitle()) && !otherVenueTour(x)).length;
     let left = (SETTINGS.TOURS_PER_DAY || 99) - tours;
     VENUE.tourTimes.filter(t => t[0] === d.getDay()).sort((a, b) => a[1] - b[1]).forEach(t => {
@@ -749,7 +749,7 @@ function bookTour(id, ms, token) {
     const s = new Date(ms), e = new Date(ms + VENUE.tourMinutes * 60000), blocked = SETTINGS.EVENT ? SETTINGS.EVENT.blocked : [], away = awayUntil();
     const dayN = cal.getEvents(new Date(s.getFullYear(), s.getMonth(), s.getDate()), new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1))
       .filter(x => /^(Tour|REQUESTED tour)/.test(x.getTitle()) && !otherVenueTour(x) && String(x.getId()) !== String(l.eventId || '')).length;
-    const noLonger = blocked.indexOf(iso(s)) >= 0 || (away && iso(s) < away) || dayN >= (SETTINGS.TOURS_PER_DAY || 99); // rules may have changed since the email went out
+    const noLonger = blocked.indexOf(iso(s)) >= 0 || bookedSetRaw().has(iso(s)) || (away && iso(s) < away) || dayN >= (SETTINGS.TOURS_PER_DAY || 99); // rules may have changed since the email went out
     if (ms < Date.now() || busy(cal, s, e) || noLonger) return res('oops', 'That time was just taken', 'Reply to our email and we\'ll find you another time.');
     let moved = false;
     if (cur && cur > Date.now()) {
@@ -904,11 +904,24 @@ function tickLead(row, now) {
         if (age >= (SETTINGS.FOLLOWUP_DAYS[SETTINGS.FOLLOWUP_DAYS.length - 1] || 0) + 4) update(row, { status: 'Cold', lastNote: 'First reply was never sent from Drafts' });
       } else if (due && !isPaused(l)) {
         update(row, { followups: n + 1, lastNote: 'Follow-up ' + (n + 1) + ' sent' });
-        threadSend(row, VENUE.followups[n], { slots: offerSlots(3), links: true, pre: VENUE.followups[n] });
+        const fuText = followupText(l, n);
+        threadSend(row, fuText, { slots: offerSlots(3), links: true, pre: fuText });
       } else if ((n >= SETTINGS.FOLLOWUP_DAYS.length || isPaused(l)) && age >= SETTINGS.FOLLOWUP_DAYS[SETTINGS.FOLLOWUP_DAYS.length - 1] + 4 && !isPaused(l)) {
         update(row, { status: 'Cold', lastNote: 'No answer after follow-ups' });
       }
     }
+}
+
+/* A follow-up never claims "your date is still open" without checking again right now. */
+function followupText(l, n) {
+  const t = String(VENUE.followups[n] || '');
+  if (!/your date is still open/i.test(t)) return t;
+  const f = l.date ? availabilityFacts(l) : null;
+  if (f && f.status === 'open') return t;
+  const say = !f || f.status === 'flexible' ? 'We still have open dates this season'
+    : f.status === 'check' ? 'I\'m still checking your date personally'
+    : fmtDate(l.date) + ' has since been booked, but ' + (f.options && f.options.length ? list(f.options) + (f.options.length > 1 ? ' are' : ' is') + ' still open' : 'I\'d love to help you find another date');
+  return t.replace(/your date is still open/i, say);
 }
 
 /* Inquiries that arrived while the script was busy: answered now, oldest first. */
@@ -1702,7 +1715,7 @@ function setOutcome(id, o, token) {
     useVenue(siteOf(row.lead));
     const l = row.lead;
     if (l.status === 'Booked') return { kind: 'ok', title: 'Already booked', msg: l.name + ' is already marked as booked.' };
-    if (o === 'booked') { markBooked(row); return { kind: 'ok', title: 'Congratulations!', msg: `${l.name} is marked as booked. Sales follow-ups stopped and they get a thank-you and review request after the event. ` +
+    if (o === 'booked') { const clash = l.date && bookedSetRaw().has(String(l.date)); markBooked(row); return { kind: 'ok', title: 'Congratulations!', msg: (clash ? `Heads up: ${fmtDate(l.date)} was already in your booked list for another event. Check the Booked tab so the date isn't double-booked. ` : '') + `${l.name} is marked as booked. Sales follow-ups stopped and they get a thank-you and review request after the event. ` +
       (l.date ? `We put ${fmtDate(l.date)} in the Booked tab of your lead sheet. If they booked a different date, change it there so the thank-you goes out on the right day.` : `They hadn't picked a date yet: add their event date in the Booked tab of your lead sheet so the thank-you goes out on the right day.`) }; }
     update(row, { status: 'Toured', outcome: o, afterAt: Number(l.afterAt) || Date.now(), lastNote: 'Tour: ' + OUTCOMES[o] });
     if (o === 'noshow') {
