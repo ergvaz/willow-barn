@@ -156,7 +156,8 @@ function chatPrices() {
 /* One sentence about a date, from availabilityFacts (worked out in code, never guessed). */
 function chatDateText(date) {
   const f = availabilityFacts({ date, budget: '' }), human = VENUE.human || VENUE.owner, when = fmtDate(date);
-  if (f.status === 'taken') return `${when} is already spoken for${f.why ? ' (' + f.why + ')' : ''}. Close dates still open: ${list(f.options)}.`;
+  if (f.status === 'taken' || f.status === 'closed') return (f.status === 'closed' ? `We host events on ${hostDays()}, so ${when} isn't available` : `${when} is already spoken for`) + (f.options.length ? `. Close dates still open: ${list(f.options)}.` : `. Tell me a few other dates and I'll check them.`);
+  if (f.status === 'flexible') return `That date has already passed. Tell me the date you have in mind and I'll check it.`;
   if (f.status === 'check') return `${human} checks ${when} personally, so share your email and you will hear back today.`;
   const price = f.priceShared === false ? '' : f.range ? ` ${f.dayType} dates run ${money(f.range[0])} to ${money(f.range[1])}.` : ` ${f.dayType} dates in ${f.season} start at ${money(f.price)}.`;
   return `${when} is open right now.${price} Only ${human} can hold a date and confirm the final price.`;
