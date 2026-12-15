@@ -31,7 +31,7 @@ RV_VENUES.willow = {
  planQuestion:'will the ceremony be here too, or just the reception?',
  guestOptions:[['Under 75',60],['75 to 125',100],['125 to 180',150],['More than 180',200]],
  budgets:[['Under $5k',0,5000],['$5k to $8k',5000,8000],['$8k to $12k',8000,12000],['Not sure yet']],
- eventTypes:['Wedding','Elopement or micro wedding','Rehearsal dinner','Party or corporate event'],
+ eventTypes:['Wedding','Elopement or micro wedding','Rehearsal dinner','Birthday, quinceañera or other party','Company or corporate event'],
  answers:[[/willow/i,'The willows are our favorite part too.','start'],
   [/rain/i,'If it rains, the ceremony moves under the covered willow pavilion and the barn doors open right onto it, so nobody gets wet and the photos still feel like the meadow.'],
   [/cater|food/i,"Any licensed caterer is welcome, with no minimum, and I'll send you our list of five favorites."],

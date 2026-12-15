@@ -57,9 +57,9 @@
 .rs-fld{margin:0 0 14px}
 .rs-fld label{display:block;font-weight:600;font-size:15.5px;margin:0 0 6px}
 .rs-fld label em{font-style:normal;font-weight:400;color:var(--mut)}
-.rs-fld input{display:block;width:100%;min-height:52px;padding:12px 14px;font:400 17px/1.3 var(--bf);color:var(--ink);background:var(--pg);border:1.5px solid var(--ln);border-radius:0;-webkit-appearance:none;appearance:none}
-.rs-fld input:focus{border-color:var(--m);outline:0}
-.rs-fld.bad input{border-color:var(--bad)}
+.rs-fld input,.rs-fld select{display:block;width:100%;min-height:52px;padding:12px 14px;font:400 17px/1.3 var(--bf);color:var(--ink);background:var(--pg);border:1.5px solid var(--ln);border-radius:0;-webkit-appearance:none;appearance:none}
+.rs-fld input:focus,.rs-fld select:focus{border-color:var(--m);outline:0}
+.rs-fld.bad input,.rs-fld.bad select{border-color:var(--bad)}
 .rs-fld p{margin:6px 0 0;color:var(--bad);font-size:15px;font-weight:600;display:none}
 .rs-fld.bad p{display:block}
 .rs-fine{font-size:14.5px;color:var(--mut);margin:14px 0 0}
@@ -105,6 +105,7 @@
 <h2 id="rs-3h" tabindex="-1">Request this date</h2>
 <p class="rs-sub" id="rs-3sub"></p>
 <div class="rs-sample"><b>No payment today</b>This is a sample venue, so no card is charged. On a real venue this is their own booking and payment page.</div>
+<div class="rs-fld" id="rs-f-type"><label for="rs-type">What are you planning?</label><select id="rs-type" name="type"><option value="">Pick one</option></select><p>Please pick what you are planning.</p></div>
 <div class="rs-fld" id="rs-f-name"><label for="rs-name">Your name</label><input id="rs-name" name="name" autocomplete="name" autocapitalize="words"><p>Please tell us your name.</p></div>
 <div class="rs-fld" id="rs-f-email"><label for="rs-email">Email</label><input id="rs-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"><p>Please enter an email like name@example.com.</p></div>
 <div class="rs-fld"><label for="rs-phone">Phone <em>(optional)</em></label><input id="rs-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"></div>

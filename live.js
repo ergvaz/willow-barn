@@ -343,7 +343,9 @@
     alts.innerHTML = (r[2] || []).map(function (d) { return '<button type="button" data-alt="' + iso(d) + '">' + esc(fmt(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</button>'; }).join('');
   }
   function qHTML(i) {
-    var q = Q[i], b = '<div class="n">' + (i + 1) + ' of ' + Q.length + '</div><h2>' + esc(q.t) + '</h2><p class="hint">' + esc(q.h) + '</p>';
+    var q = Q[i], wed = !A.type || /wedding|elope/i.test(A.type), qt = q.k === 'names' && !wed ? 'Who should we write to?' : q.t; // a birthday or company event never gets "Who's getting married?"
+    if (q.k === 'names') q.fields[1][1] = wed ? "Partner's name (optional)" : 'Anyone else planning with you? (optional)';
+    var b = '<div class="n">' + (i + 1) + ' of ' + Q.length + '</div><h2>' + esc(qt) + '</h2><p class="hint">' + esc(q.h) + '</p>';
     if (q.ch) b += '<div class="choices">' + q.ch.map(function (c, j) { return '<button type="button" class="ch' + (A[q.k] === c ? ' on' : '') + '" data-ch="' + esc(c) + '"><kbd aria-hidden="true">' + 'ABCDEF'[j] + '</kbd><span>' + esc(c) + (q.sub && q.sub[c] ? '<small>' + esc(q.sub[c]) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
     if (q.date) b += '<div id="rvl-cal"></div><div class="avail" id="rvl-avail" aria-live="polite"></div><div class="alts" id="rvl-alts"></div><button type="button" class="ch' + (A.flex ? ' on' : '') + '" data-flex>We\'re flexible on the date</button>';
     if (q.fields) b += q.fields.map(function (f) { return '<label class="flab" for="rvl-' + f[0] + '">' + esc(f[1]) + '</label><input class="fi" id="rvl-' + f[0] + '" data-k="' + f[0] + '" type="' + f[2] + '" autocomplete="' + f[3] + '"' + (f[2] === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : f[2] === 'tel' ? ' inputmode="tel"' : ' autocapitalize="words"') + ' value="' + esc(A[f[0]]) + '">'; }).join('');

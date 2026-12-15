@@ -657,7 +657,7 @@ var DEF = {
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
 var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
 var FRESH = !localStorage.getItem(STORE);
-if (!DEMO && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
+if (!DEMO && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.tours.slots = []; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
   if (!LIVE) { P.list.email = ''; P.list.about = ''; P.dep.link = ''; P.look.style = 'modern'; P.look.main = '#2b2b2b'; P.look.accent = '#c9b48a'; P.look.font = 'montserrat'; P.look.shape = 'square'; }
 }
 /* answers typed without the private link come along the first time it is opened in this browser */
