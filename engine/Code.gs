@@ -275,7 +275,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.6';
+const VERSION = '2026-12-16.7';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -669,6 +669,25 @@ function venueGate() {
   }
   Logger.log('Not live yet. Missing: ' + probs.join('; '));
   return false;
+}
+/* Chase the setup form (Nate Herk tip): counted from when Staygent got the venue's private links (their copy is switched on).
+   Day 2 and day 4 from 9 AM: a friendly reminder to the owner with the setup link. Day 5: Staygent is told to call. Stops once the setup is sent. */
+function setupChase() {
+  if (!CLIENT) return;
+  const p = props(), start = Number(p.getProperty('LINKS_SENT')) || 0;
+  if (!start || p.getProperty('PREFS_SENT') || new Date().getHours() < 9) return;
+  const days = (Date.now() - start) / DAY, link = withE(siteRoot() + 'setup.html#k=' + setupKey()), who = VENUE.owner || 'there', vn = VENUE.name || 'your venue';
+  const step = days >= 5 ? 3 : days >= 4 ? 2 : days >= 2 ? 1 : 0, done = Number(p.getProperty('CHASE')) || 0;
+  if (!step || step <= done) return;
+  p.setProperty('CHASE', String(step));
+  if (step === 3) { agencyAlert('setup not finished after 5 days', `${vn} hasn't sent their setup page yet (2 reminders went out). Time for a quick call to finish it together.\n\nTheir setup page: ${link}`); return; }
+  if (done === 0 && step === 2) p.setProperty('CHASE', '2'); // a long pause: one reminder, not two at once
+  const subj = step === 1 ? 'Your setup is waiting (about 20 minutes)' : 'Quick reminder: your setup page';
+  const body = `Hi ${who},\n\nYour reply assistant is ready to go as soon as your setup page is done. It takes about 20 minutes, your answers save as you go, and nothing reaches couples until we've checked it together.\n\nOpen your setup page: ${link}\n\nStuck on anything? Just reply to this email.`;
+  let html = '';
+  try { html = rvMail({ design: 'replyvow', venue: mailVenue(), kind: 'owner', pre: 'About 20 minutes, and it saves as you go.', badge: 'Setup', title: subj, body: body.replace(/\n\nOpen your setup page: .*\n\n/, '\n\n'), buttons: siteRoot() ? [{ label: 'Open my setup page', url: link, primary: true }] : [], footerNote: BRAND }); } catch (err) { Logger.log(err); }
+  const o = { name: BRAND }; if (html) o.htmlBody = html; const ag = agencyTo(); if (ag) o.replyTo = ag;
+  GmailApp.sendEmail(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), subj, body, o);
 }
 function setup() {
   const p = props();
@@ -1294,7 +1313,9 @@ function tick() {
 }
 function tickRun() {
   applyPrefs();
-  if (!venueGate()) return; // a venue copy with missing facts sends nothing
+  const ready = venueGate();
+  try { setupChase(); } catch (err) { logErr('Setup reminder', err); }
+  if (!ready) return; // a venue copy with missing facts sends nothing
   const now = Date.now();
   if (!props().getProperty('W1_SINCE')) props().setProperty('W1_SINCE', String(now));
   try { errorDigest(); } catch (err) { Logger.log('Error digest failed: ' + err); }
