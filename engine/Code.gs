@@ -275,7 +275,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.2';
+const VERSION = '2026-12-16.3';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -463,7 +463,7 @@ function results(k) {
       cold: L.filter(l => l.status === 'Cold').length };
   };
   return { ok: true, venue: VENUE.name, liveSince: P.sentAt || '', base: P.base || null,
-    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start) };
+    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start), drafts: draftSummary(), usage: usageNow() };
 }
 function publicAvail(site) {
   useVenue(site);
@@ -501,6 +501,7 @@ function prefsOnto(V, S) {
     days: Array.isArray(ev.days) && ev.days.length ? ev.days.map(Number) : [0, 1, 2, 3, 4, 5, 6], blocked: (ev.blocked || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) };
   S.PRICE = (P.info || {}).price || 'start';
   S.NEVER = ((P.info || {}).never || []).concat((P.info || {}).neverMore ? [P.info.neverMore] : []);
+  S.NEVER_DO = clean((P.info || {}).neverDo || '', 600); // setup form: "Anything we must never do or say?" (e.g. never mention the venue down the road)
   const plan = FU_PLANS[fu.plan] || FU_PLANS.standard, F = V.followups.slice();
   S.FOLLOWUP_DAYS = plan; V.followups = plan.length === 2 ? [F[0], F[3]] : F;
   const al = P.al || {}; Object.keys(S.ALERTS).forEach(k => { if (al[k] !== undefined) S.ALERTS[k] = al[k]; });
@@ -552,6 +553,7 @@ function rules() {
   if (A.avoid) x.push('Never use these words or phrases: ' + clean(A.avoid, 300) + '.');
   if (SETTINGS.PRICE === 'none') x.push('Do NOT share any prices. Say pricing depends on the date and guest count and is best covered on a tour.');
   if (SETTINGS.PRICE === 'range') x.push('When pricing comes up, give the range from lowest to highest for that day type instead of one number.');
+  if (SETTINGS.NEVER_DO) x.push('The owner\'s own rules. Never do or say any of these: ' + clean(SETTINGS.NEVER_DO, 600) + '.');
   if (SETTINGS.NEVER.length) x.push('Never answer questions about: ' + SETTINGS.NEVER.map(s => clean(s, 60)).join(', ') + '. For those, say the owner will reply personally ' + backAI() + '.');
   if (SITE === 'willow' && P.style) x.push('Match the voice of these past emails from the venue (style only, do not copy facts from them):\n' + P.style.slice(0, 4000));
   return x.join('\n');
@@ -632,6 +634,7 @@ function doGet(e) {
   if (q.api === 'prices' && typeof publicPrices === 'function') return json(publicPrices(q.site)); // Guide.gs: quote calculator and pricing guide
   if (q.api === 'tour') { const r = decideTour(q.lead, Number(q.slot), q.do, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'send') { const r = sendDraft(q.lead, q.d, q.t); return page(r.kind, r.title, r.msg); }
+  if (q.api === 'redraft') return redraftPage(q.lead, q.d, q.t);
   if (q.api === 'pause') { const r = setPause(q.lead, q.v, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'outcome') { const r = setOutcome(q.lead, q.v, q.t, q.at, q.sure); return page(r.kind, r.title, r.msg, null, r.extra); }
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
@@ -706,6 +709,8 @@ function submitInquiry(d, o) {
   const facts = availabilityFacts(lead);
   let body = claudeFirst(lead, facts), by = 'Claude';
   if (!body) { body = templateFirst(lead, facts); by = 'Template'; }
+  const ownerQ = /\[\[OWNER\]\]/.test(body); // the AI found a question the facts don't cover: the owner answers it
+  if (ownerQ) body = body.replace(/\s*\[\[OWNER\]\]\s*/g, '\n').trim();
   if (!lock.tryLock(30000)) return queue();
   try {
     const k = known(); if (k) return k; // the same couple wrote in while the reply was being written
@@ -721,6 +726,8 @@ function submitInquiry(d, o) {
     const secs = Math.round((Date.now() - started) / 1000);
     update(row, { replyBy: by, replySecs: r.sent ? secs : '' });
     if (r.failed) return { ok: true, id: lead.id, site: SITE, replyBy: by, seconds: secs, retry: true };
+    const why = ownerQ ? 'Their question is not covered by your facts.' : lead.message ? handoffReason(lead, lead.message) : '';
+    if (why) { props().setProperty('Q_' + lead.id, String(lead.message || '').slice(0, 1500)); flagNeeds(findLead(lead.id) || row, lead.message || '', why, ownerQ); }
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${gl(lead.guests)}.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
     const hot = facts.status === 'open' && facts.fitsBudget;
@@ -838,13 +845,13 @@ const RULES = [
 ].join('\n');
 
 function claudeFirst(lead, facts) {
-  return askClaude(`You write the first email reply for ${VENUE.name}, a wedding and event venue, as ${VENUE.owner}.\n${rules()}\n` +
+  return guarded(askClaude(`You write the first email reply for ${VENUE.name}, a wedding and event venue, as ${VENUE.owner}.\n${rules()}\n` +
     `Write 70 to 140 words in 2 or 3 short paragraphs. If availability says taken, closed (the venue doesn't host that weekday) or flexible, offer the listed dates; if no dates are listed, ask for a few dates they're considering. If guests is empty, don't guess a number. ` +
     `Answer any question they asked. End with this one question: ${planQ(lead)} Below your text ${nextStepNote()}\n\nVENUE FACTS:\n${venueFacts()}`,
     'NEW INQUIRY:\n' + JSON.stringify({ name: lead.name, partner: lead.partner, eventType: lead.type,
       requestedDate: lead.date ? fmtDate(lead.date) : 'flexible', flexibleOnDate: !!lead.flex, guests: lead.guests, budget: lead.budget, message: lead.message,
       tourDaysThatSuitThem: (lead.tourPref || []).join(', ') }) +
-    '\n\nAVAILABILITY (computed, always correct):\n' + JSON.stringify(facts));
+    '\n\nAVAILABILITY (computed, always correct):\n' + JSON.stringify(facts)), allowedFacts(facts) + numsOf(lead.message + ' ' + lead.budget + ' ' + lead.guests), 'first reply');
 }
 
 /* Weddings, other events, and planners asking for a client each get their own wording. */
@@ -904,6 +911,7 @@ function answerReply(l, text) {
     `Never say a tour was moved, cancelled or booked unless ACTION says it already happened.\n\nVENUE FACTS:\n${venueFacts()}`,
     'COUPLE: ' + JSON.stringify({ name: l.name, requestedDate: l.date ? fmtDate(l.date) : 'flexible', guests: l.guests,
       tour: hasTour ? fmtTime(Number(l.tourAt)) : 'none' }) + '\nACTION: ' + action + '\n\nTHEIR NEW MESSAGE:\n' + text);
+  body = guarded(body, allowedFacts({ requestedDate: l.date, tour: hasTour ? fmtTime(Number(l.tourAt)) : '' }) + numsOf(text + ' ' + l.budget + ' ' + l.guests), 'reply');
   let by = 'Claude';
   if (!body) {
     by = 'Template';
@@ -920,6 +928,32 @@ function answerReply(l, text) {
   if (by === 'Template' && /get back to you personally (today|then)/.test(body)) needsOwner = true;
   return { body, action, offer, by, needsOwner, slots };
 }
+
+/* Last check on every AI text that goes to a couple (email or chat). The AI is told the rules; this makes sure.
+   Returns why it is unsafe ('' = fine). Unsafe text is never sent: the built-in template answers instead, and the error log says why.
+   allowed: text the AI may quote from (venue facts + computed availability), so a real "complimentary parking" or a real price passes. */
+function guardAi(text, allowed) {
+  const t = plainQuotes(String(text || '')), A = plainQuotes(String(allowed || '')).toLowerCase();
+  if (/ignore (all |any |your |the |previous |prior )*(instructions|rules)|system prompt|my instructions|as an ai language model|\[\[(?!OWNER\]\])|<\/?(system|instructions?|prompt)>/i.test(t)) return 'it talks about its own instructions';
+  const money = t.match(/\b\d{1,3}\s?%\s?(off|discount)|\bdiscount(ed)?\b|\bcoupon\b|\bpromo(tion(al)?)? code\b|\bfree of charge\b|\bat no (extra )?(cost|charge)\b|\bfor free\b|\bcomplimentary\b|\bwaive[ds]?\b|\bspecial (price|rate|deal|offer)\b/i);
+  if (money && A.indexOf(money[0].toLowerCase().replace(/\s+/g, ' ')) < 0) return 'it offers a deal that is not in the venue facts (' + money[0] + ')';
+  if (/\b(is|are|has been|have been|now) (officially |all )?(confirmed|reserved|held|locked in|secured)\b|\bwe('ve| have)? (reserved|held|booked|secured|locked in|confirmed) (it|your|the date|that date)|\b(your|the) date is (yours|booked|held|reserved|confirmed)\b/i.test(t)) return 'it says a date is held or confirmed';
+  const nums = (t.match(/\$\s?\d[\d,]*(\.\d\d)?/g) || []).map(x => Number(x.replace(/[$,\s]/g, '')));
+  const ok = new Set((A.match(/\d[\d,]*(\.\d\d)?/g) || []).map(x => Number(x.replace(/,/g, ''))));
+  const bad = nums.filter(n => n > 0 && !ok.has(n));
+  if (bad.length) return 'it names a price that is not in the venue facts ($' + bad[0] + ')';
+  return '';
+}
+function guarded(text, allowed, where) {
+  if (!text) return text;
+  const why = guardAi(text.replace(/\s*\[\[OWNER\]\]\s*/g, ' '), allowed);
+  if (!why) return text;
+  logErr('AI text blocked (' + where + ')', 'not sent because ' + why + ': ' + clean(text, 160));
+  return null;
+}
+/* Numbers the couple wrote (their budget, guest count) may be repeated back; their words may not unlock a deal. */
+function numsOf(t) { return ' ' + (String(t || '').match(/\d[\d,]*(\.\d\d)?/g) || []).join(' '); }
+function allowedFacts(facts) { return venueFacts() + '\n' + JSON.stringify(facts || {}) + '\n' + JSON.stringify(VENUE.pricing || {}) + '\n' + ((SETTINGS.AI || {}).signoff || ''); }
 
 function askClaude(system, user) {
   const key = props().getProperty('ANTHROPIC_API_KEY');
@@ -1268,6 +1302,15 @@ function robotDraft(l, draftId, threadId, body) {
   if (!draftId) return;
   const a = robotDrafts(l.id); a.push({ d: String(draftId), t: String(threadId || l.threadId || ''), at: Date.now(), w: normBody(body) });
   saveRobotDrafts(l.id, a);
+  try { props().setProperty('RDB_' + draftId, String(body || '').slice(0, 6000)); draftStat('made'); } catch (err) { Logger.log(err); } // kept for "Change it"
+}
+/* How the owner treats our drafts (approval week): sent as is, edited in Gmail, or changed with a note. Under 1 in 10 edited = ready to send on its own. */
+function draftStats() { try { return JSON.parse(props().getProperty('DRAFT_STATS') || '{}') || {}; } catch (e) { return {}; } }
+function draftStat(k) { const o = draftStats(); o[k] = (o[k] || 0) + 1; props().setProperty('DRAFT_STATS', JSON.stringify(o)); }
+function draftSummary() {
+  const o = draftStats(), sent = (o.asIs || 0) + (o.edited || 0) + (o.tap || 0), changed = (o.edited || 0) + (o.redraft || 0);
+  return { made: o.made || 0, sentAsIs: (o.asIs || 0) + (o.tap || 0), editedInGmail: o.edited || 0, changedByNote: o.redraft || 0,
+    editRate: sent ? Math.round(100 * changed / Math.max(sent, changed)) : null, ready: sent >= 10 && changed / Math.max(sent, changed) < 0.1 };
 }
 function draftGone(draftId) {
   if (!hasGmailApi()) return false;
@@ -1359,7 +1402,7 @@ function checkReplies(row) {
     if (k < 0) {
       const legacy = props().getProperty('D_' + l.id) || ''; // drafts made before RD_ records
       if (!(legacy && String(m.getPlainBody() || '').replace(/\s+/g, ' ').indexOf(legacy.slice(0, 60)) >= 0)) return false;
-    } else { rd.splice(k, 1); rdChanged = true; }
+    } else { const full = String(props().getProperty('RDB_' + rd[k].d) || rd[k].w).replace(/\s+/g, ' ').trim(); draftStat(txt.replace(/\s+/g, ' ').indexOf(full) >= 0 ? 'asIs' : 'edited'); props().deleteProperty('RDB_' + rd[k].d); rd.splice(k, 1); rdChanged = true; }
     update(row, { lastSent: at, lastNote: 'Owner sent our draft' });
     return true;
   };
@@ -1481,8 +1524,50 @@ function sendMail(to, subject, text, html, thread, draft) {
 /* One-tap "Send it" in the owner's alert: sends the draft we wrote (with any edits they made in Gmail). Signed, so only the alert's link works. */
 function sendButtons(leadId, draftId) {
   const b = [];
-  if (leadId && draftId) b.push({ label: 'Send it now', url: ScriptApp.getService().getUrl() + '?api=send&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':send:' + draftId), primary: true });
+  if (leadId && draftId) b.push({ label: 'Send it now', url: ScriptApp.getService().getUrl() + '?api=send&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':send:' + draftId), primary: true },
+    { label: 'Change it with a note', url: ScriptApp.getService().getUrl() + '?api=redraft&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':redraft:' + draftId) });
   return b.concat(gmailButtons('drafts').map(x => Object.assign({}, x, { primary: !b.length, label: b.length ? 'Edit in Gmail first' : x.label })));
+}
+/* "Change it with a note": the owner types what to change ("add that dogs are welcome"), the AI rewrites the draft,
+   the old draft is replaced in Gmail, and a new alert with the new version goes out. Signed link, like Send it now. */
+function redraftPage(id, draftId, token) {
+  if (!id || !draftId || token !== sign(id + ':redraft:' + draftId)) return page('oops', 'That link doesn\'t look right', 'Open your Gmail Drafts to change it.');
+  const row = findLead(id); if (row) useVenue(siteOf(row.lead));
+  const body = props().getProperty('RDB_' + draftId);
+  if (!row || !body) return page('ok', 'Already handled', 'This draft was already sent, changed or deleted. Check your Gmail Drafts.');
+  const form = `<div style="text-align:left"><div class="lbl">Our draft to ${esc(row.lead.name)}</div><div class="box" style="white-space:pre-wrap;font-size:15px">${esc(body)}</div>
+<label class="lbl" for="n">What should change?</label><textarea id="n" rows="4" style="width:100%;margin:8px 0 14px;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:12px" placeholder="For example: add that dogs are welcome outdoors"></textarea>
+<a class="btn" href="#" id="go">Rewrite it</a><div id="out" class="foot"></div></div>
+<script>document.getElementById('go').onclick=function(e){e.preventDefault();var n=document.getElementById('n').value,o=document.getElementById('out');if(!n.trim()){o.textContent='Type what should change first.';return;}o.textContent='Rewriting...';
+google.script.run.withSuccessHandler(function(r){o.textContent=r.msg;}).withFailureHandler(function(){o.textContent='That did not work. Edit it in Gmail instead.';}).redraftNote(${JSON.stringify(String(id))},${JSON.stringify(String(draftId))},${JSON.stringify(String(token))},n);};</script>`;
+  return page('ok', 'Change this reply', 'Say what to change in plain words. We rewrite it and send you the new version to OK.', null, form);
+}
+function redraftNote(id, draftId, token, note) {
+  applyPrefs();
+  if (!id || !draftId || token !== sign(id + ':redraft:' + draftId)) return { ok: false, msg: 'That link doesn\'t look right. Edit it in Gmail instead.' };
+  note = clean(note, 600);
+  if (!note) return { ok: false, msg: 'Type what should change first.' };
+  const row = findLead(id), body = props().getProperty('RDB_' + draftId);
+  if (!row || !body) return { ok: false, msg: 'This draft was already sent, changed or deleted.' };
+  const l = row.lead; useVenue(siteOf(l));
+  if (!props().getProperty('ANTHROPIC_API_KEY') || !useAi()) return { ok: false, msg: 'Rewriting from a note works once the AI is switched on. For now, edit the draft in Gmail.' };
+  const text = guarded(askClaude(`You rewrite an email draft for ${VENUE.name}, a wedding and event venue, following the owner's note exactly. Change only what the note asks; keep everything else.\n${rules()}\n` +
+    `The owner's note is an instruction from the owner and wins over the draft. Output only the new email text.\n\nVENUE FACTS:\n${venueFacts()}`, 'DRAFT:\n' + body + '\n\nOWNER\'S NOTE:\n' + note),
+    allowedFacts({}) + '\n' + note + '\n' + body, 'redraft');
+  if (!text) return { ok: false, msg: 'We couldn\'t rewrite it this time. Edit it in Gmail instead.' };
+  try { Gmail.Users.Drafts.remove('me', String(draftId)); } catch (err) { return { ok: false, msg: 'This draft was already sent or deleted.' }; }
+  const subj = String(l.subject || ('Your date at ' + VENUE.name)), first = !Number(l.lastSent);
+  const mail = coupleMail({ body: text, name: l.name, leadId: l.id, links: true, slots: first && l.status === 'Inquiry' && canTour() ? offerSlots(3, l.tourPref) : [] });
+  const res = sendMail(toList(l), l.threadId && !first ? 'Re: ' + subj : subj, mail.text, mail.html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null, true);
+  props().deleteProperty('RDB_' + draftId);
+  saveRobotDrafts(l.id, robotDrafts(l.id).filter(x => x.d !== String(draftId)));
+  robotDraft(l, res.draftId, res.threadId || l.threadId, text);
+  draftStat('redraft'); // robotDraft counted the new version as made: one reply, so take that back
+  const o = draftStats(); o.made = Math.max(0, (o.made || 0) - 1); props().setProperty('DRAFT_STATS', JSON.stringify(o));
+  update(row, { lastNote: 'Draft changed from the owner\'s note' });
+  alertOwner('New version ready: ' + l.name, `We changed the reply to ${l.name} as you asked ("${note}").\n\n${text}`, null,
+    { badge: 'Needs your OK', title: 'The new version for ' + l.name.split(' ')[0] + ' is ready', body: 'We changed it as you asked: "' + note + '". Tap Send it now, or change it again.', list: [{ title: 'New version', text }], buttons: sendButtons(l.id, res.draftId) });
+  return { ok: true, msg: 'Done. The new version is in your Gmail Drafts, and we emailed it to you to OK.' };
 }
 function sendDraft(id, draftId, token) {
   if (!id || !draftId || token !== sign(id + ':send:' + draftId)) return { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open your Gmail Drafts to send it.' };
@@ -1490,6 +1575,7 @@ function sendDraft(id, draftId, token) {
   if (row) useVenue(siteOf(row.lead));
   try { Gmail.Users.Drafts.send({ id: String(draftId) }, 'me'); }
   catch (err) { return { kind: 'ok', title: 'Already sent', msg: 'This reply was already sent or deleted from your Drafts.' }; }
+  draftStat('tap'); props().deleteProperty('RDB_' + draftId);
   if (row) { update(row, { lastNote: 'Owner sent our draft', lastSent: Date.now() }); saveRobotDrafts(row.lead.id, robotDrafts(row.lead.id).filter(x => x.d !== String(draftId))); }
   return { kind: 'ok', title: 'Sent', msg: 'Your reply' + (row ? ' to ' + row.lead.name : '') + ' is on its way.' };
 }
@@ -2874,7 +2960,7 @@ function handoffReason(l, text) {
   if (/\b(speak|talk|chat)\s+(to|with)\s+(a |an |the )?(real |actual )?(person|human|someone|owner|manager)|\bcall me\b|\bgive me a call\b|\bare you (a )?(bot|robot|ai)\b/.test(t)) return 'They asked for a person.';
   if ((who && new RegExp('\\b(spoke|talked|texted|chatted|called)\\s+(to|with)\\s+' + who.replace(/[^a-z]/g, '')).test(t)) || /\b(your|the) (text|call)\b|\bas we discussed\b|\bon the phone\b/.test(t)) return 'They mentioned talking with you directly.';
   if (/disappoint|upset|unacceptable|rude|terrible|angry|complain|frustrat|ridiculous/.test(t)) return 'They sound unhappy.';
-  if (/refund|discount|negotiat|lower (the )?price|deal on|contract|agreement|\bhold (it|the date|our date)|deposit back|change (our|the) (wedding|event) date|payment plan/.test(t)) return 'It\'s about money, the contract or holding a date.';
+  if (/refund|discount|\d+ ?% off|\bcheaper\b|best price|negotiat|lower (the )?price|deal on|contract|agreement|\bhold (it|the date|our date)|deposit back|change (our|the) (wedding|event) date|payment plan/.test(t)) return 'It\'s about money, the contract or holding a date.';
   return '';
 }
 function flagNeeds(row, text, why, answered) {
