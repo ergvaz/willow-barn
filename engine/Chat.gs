@@ -48,7 +48,7 @@ function chatIn(d) {
       if (r && r.ok) {
         leadId = r.id; leadName = who.name; made = true;
         cache.put(leadKey, leadId, 21600); cache.put(leadKey + ':name', leadName, 21600);
-        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email in about a minute with ' +
+        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email ' + (SETTINGS.APPROVE !== 'none' && !tester(who.email) ? 'soon, once ' + human + ' has checked it, ' : 'in about a minute ') + 'with ' +
           (who.date ? 'availability for ' + fmtDate(who.date) + ', ' : 'open dates, ') + (SETTINGS.PRICE === 'none' ? '' : 'pricing ') + 'and tour times. ' + human + ' confirms the date and the final price personally.';
       } else reply = 'Hmm, that email did not go through. Could you check it and send it again?';
     }
@@ -74,7 +74,7 @@ function chatOffText() { return 'Chat is not switched on here yet. You can send 
 
 /* Cleans the conversation the page sent: last few messages, short, plain text. */
 function chatMsgs(a) {
-  return (Array.isArray(a) ? a : []).slice(-CHAT.KEEP).map(m => ({ role: m && m.role === 'user' ? 'user' : 'bot', text: clean(m && m.text, CHAT.MAX_LEN) }))
+  return (Array.isArray(a) ? a : []).slice(-CHAT.KEEP).map(m => ({ role: m && m.role === 'user' ? 'user' : 'bot', text: clean(m && m.role === 'user' && typeof plainQuotes === 'function' ? plainQuotes(m.text) : m && m.text, CHAT.MAX_LEN) })) // curly quotes from phones read like straight ones
     .filter(m => m.text);
 }
 

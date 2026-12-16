@@ -162,7 +162,7 @@ function fitText(parts) {
 }
 const STOP_LINE = 'Reply STOP to opt out.';
 const SMS_WORDS = {
-  remind24: (l, t) => fitText([VENUE.name + ': your tour is tomorrow at ' + fmtClock(t) + '.', '?' + VENUE.address + '.', '?To move it, use the link in our email.', STOP_LINE]),
+  remind24: (l, t) => fitText([VENUE.name + ': your tour is ' + (typeof dayWord === 'function' ? dayWord(t) : 'tomorrow') + ' at ' + fmtClock(t) + '.', '?' + VENUE.address + '.', '?To move it, use the link in our email.', STOP_LINE]),
   remind2: (l, t) => fitText([VENUE.name + ': see you at ' + fmtClock(t) + ' today!', '?' + (VENUE.directions || ''), STOP_LINE]),
   missed: () => fitText([VENUE.name + ' here, sorry we missed your call!', 'Check your date and book a tour: ' + dateLink(), '?We will call you back too.', STOP_LINE]),
   pointer: () => fitText(['Thanks! This number only sends reminders.', VENUE.owner + ' answers by email, or call ' + VENUE.phone + '.', STOP_LINE]),
