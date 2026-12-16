@@ -62,7 +62,7 @@
     if (['none', 'first', 'all'].indexOf(r.approve) >= 0) V.approve = r.approve;
     if (r.tourApproval === 'owner' || r.tourApproval === 'auto') tourOwner = r.tourApproval === 'owner';
     if (typeof r.phone === 'string' && r.phone.trim()) V.phone = r.phone.trim();
-    pricesHidden = r.prices === 'hide' || (r.prices !== 'show' && !!r.prices && typeof r.prices === 'object' && Array.isArray(r.prices.rows) && !r.prices.rows.length);
+    pricesHidden = r.priceMode === 'hide' || (r.prices && r.prices.mode === 'hide') || r.prices === 'hide' || (r.prices !== 'show' && !!r.prices && typeof r.prices === 'object' && Array.isArray(r.prices.rows) && !r.prices.rows.length);
     booked = new Set((Array.isArray(r.booked) ? r.booked : []).filter(isIso));
     liveSlots = (Array.isArray(r.tourSlots) ? r.tourSlots : []).map(Number).filter(function (x) { return x > 0; });
     var pr = r.prices || {};
