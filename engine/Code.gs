@@ -275,7 +275,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.5';
+const VERSION = '2026-12-16.6';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -350,8 +350,9 @@ function savePrefs(d) {
   if (d.base !== undefined && d.base !== null && d.base !== '' && !d.force && Number(d.base) < savedAt)
     return { ok: false, stale: true, savedAt, error: 'stale', msg: 'These settings were changed somewhere else since you opened this page. Reload to see the latest, or save again to replace them.' };
   const x = d.prefs || {}, info = x.info || {};
-  const facts = clean(info.facts, 8000), style = String(info.emails || '').slice(0, 8000);
-  delete info.facts; delete info.emails;
+  const facts = clean(info.facts, 8000), style = String(info.emails || '').slice(0, 8000), past = String(info.past || '').slice(0, 8000);
+  delete info.facts; delete info.emails; delete info.past;
+  props().setProperty('PAST', past); // real past inquiries for the dry run (testPast): kept apart, never sent anywhere
   const json = JSON.stringify(x);
   if (json.length > 8500) return { ok: false, error: 'Too much text in one field' };
   const at = new Date();
@@ -377,7 +378,7 @@ function prefsSavedAt() { const t = new Date(loadPrefs().sentAt || 0).getTime();
 function prefsForPage(k) {
   if (k !== setupKey()) return { ok: false, error: 'Setup key not valid' };
   const P = loadPrefs(), out = JSON.parse(JSON.stringify(P));
-  out.info = out.info || {}; out.info.facts = P.facts; out.info.emails = P.style;
+  out.info = out.info || {}; out.info.facts = P.facts; out.info.emails = P.style; out.info.past = props().getProperty('PAST') || '';
   delete out.facts; delete out.style; delete out.sentAt;
   return { ok: true, prefs: Object.keys(out).length > 1 ? out : null, sent: P.sentAt, savedAt: prefsSavedAt() };
 }
@@ -701,6 +702,7 @@ function doGet(e) {
   if (q.api === 'prefs') return json(prefsForPage(q.k));
   if (q.api === 'subs') return json(submissions(q.k));
   if (q.api === 'results') return json(results(q.k));
+  if (q.api === 'dryrun') return json(q.k === adminKey() ? testPast() : { ok: false, error: 'Admin key not valid' });
   if (q.api === 'board') return json(typeof boardIn === 'function' ? boardIn(q.k, q.site) : { ok: false, error: 'assistant not installed' }); // Assistant.gs
   useVenue(q.site); // the venue's pages pass ?site=<key>. Booking links also find the venue from the lead.
   if (q.api === 'look') return json(publicLook(q.site));
@@ -1002,6 +1004,49 @@ function answerReply(l, text) {
   if (/\[\[OWNER\]\]/.test(body)) { needsOwner = true; body = body.replace(/\s*\[\[OWNER\]\]\s*/g, ' ').trim(); }
   if (by === 'Template' && /get back to you personally (today|then)/.test(body)) needsOwner = true;
   return { body, action, offer, by, needsOwner, slots };
+}
+
+/* Dry run on real past inquiries (Nate Herk tip: test on 20 real inquiries before going live). Nothing is sent to anyone but Staygent.
+   Sources: the "past inquiries" box on the setup page (Script Property PAST) and a "Past inquiries" tab (one inquiry per row, column A).
+   Writes every reply to a "Dry run" tab with flags, and emails Staygent a summary. Run testPast from the editor, or ?api=dryrun&k=<admin key>. */
+function pastInquiries() {
+  const out = String(props().getProperty('PAST') || '').split(/\n\s*-{3,}\s*\n/).map(t => t.trim()).filter(t => t.length > 15);
+  try {
+    const t = SpreadsheetApp.openById(props().getProperty('SHEET_ID')).getSheetByName('Past inquiries');
+    if (t) t.getDataRange().getValues().slice(1).forEach(r => { const x = String(r[0] || '').trim(); if (x.length > 15) out.push(x); });
+  } catch (err) { Logger.log(err); }
+  return out.slice(0, 25);
+}
+function testPast() {
+  applyPrefs(); useVenue('willow');
+  const list = pastInquiries(), res = [];
+  list.forEach((txt, i) => {
+    const msg = { getPlainBody: () => txt, getFrom: () => '', getReplyTo: () => '' };
+    let d; try { d = parseInquiry(msg, { kind: 'form', name: 'Past inquiry' }); } catch (err) { d = { message: txt }; }
+    const lead = { id: 'DRY' + (i + 1), name: d.name || 'Couple ' + (i + 1), partner: d.partner || '', date: d.date || '', guests: Number(d.guests) || '', budget: d.budget || '', message: d.message || txt.slice(0, 1500), type: d.type || 'Wedding', tourPref: [] };
+    const flags = [];
+    if (!d.date) flags.push('no date found');
+    if (lead.date && parse(lead.date).getTime() < Date.now()) flags.push('date is in the past (treated as flexible)');
+    if (!d.email) flags.push('no email found');
+    const facts = availabilityFacts(lead);
+    let body = null, by = 'Template';
+    try { body = claudeFirst(lead, facts); if (body) by = 'AI'; } catch (err) { flags.push('AI error'); }
+    if (!body) body = templateFirst(lead, facts);
+    if (/\[\[OWNER\]\]/.test(body)) { flags.push('owner would be asked: question not in the facts'); body = body.replace(/\s*\[\[OWNER\]\]\s*/g, '\n').trim(); }
+    const why = handoffReason(lead, lead.message); if (why) flags.push('owner would be asked: ' + why);
+    if (lead.guests && VENUE.capacity && lead.guests > VENUE.capacity) flags.push('over capacity');
+    res.push({ n: i + 1, name: lead.name, date: lead.date, guests: lead.guests, status: facts.status, by, flags, reply: body });
+  });
+  const ss = SpreadsheetApp.openById(props().getProperty('SHEET_ID'));
+  let t = ss.getSheetByName('Dry run'); if (!t) t = ss.insertSheet('Dry run');
+  t.appendRow(['Run ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM d h:mm a'), 'Couple', 'Date found', 'Guests', 'Date status', 'Written by', 'Check these', 'Reply we would send']);
+  res.forEach(r => t.appendRow([r.n, r.name, r.date ? "'" + r.date : '', r.guests, r.status, r.by, r.flags.join('; '), r.reply]));
+  const flagged = res.filter(r => r.flags.length);
+  if (res.length) agencyAlert('dry run on ' + res.length + ' past inquiries',
+    `${res.length} real past inquiries went through ${VENUE.name}'s replies. Nothing was sent to any couple.\n\n${flagged.length} need a look:\n` +
+    (flagged.length ? flagged.map(r => `- #${r.n} ${r.name}: ${r.flags.join('; ')}`).join('\n') : '- none') + `\n\nEvery reply is in the "Dry run" tab: https://docs.google.com/spreadsheets/d/${props().getProperty('SHEET_ID')}`);
+  Logger.log('Dry run: ' + res.length + ' inquiries, ' + flagged.length + ' to check. See the Dry run tab.');
+  return { ok: true, count: res.length, flagged: flagged.length, results: res };
 }
 
 /* Running summary on each couple's card (Nate Herk tip): what they've asked about so far, and their latest words.
