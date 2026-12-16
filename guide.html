@@ -219,7 +219,8 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
       (gal.length === 3 ? '<div class="strip">' + gal.map(function (g) { return '<img src="' + esc(g[0]) + '" alt="' + esc(g[2] || '') + '">'; }).join('') + '</div>' : '') + '</div></section>';
     // questions + tour
     faq = faq.filter(function (f) { return f && f[0] && f[1]; });
-    var back = E && E.approve && E.approve !== 'none' ? ', and ' + esc(owner) + ' will reply personally.' : ', and you will hear back within minutes.';
+    /* reply timing: only promise minutes when the engine says replies go out on their own (or for the sample venues) */
+    var ap = E && E.approve, back = ap === 'none' || (!ap && !REAL) ? ', and you will hear back within minutes.' : ap ? ', and ' + esc(owner) + ' will reply personally.' : ', and we will reply by email.';
     h += '<section class="pg" aria-labelledby="' + (faq.length ? 'g-faq' : 'g-tour') + '"><div class="in">' + (faq.length ? '<h2 id="g-faq">Questions couples ask</h2><dl class="faq">' +
       faq.slice(0, 8).map(function (f) { return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
       '<div class="tour"><h3 id="g-tour">Come see it in person</h3><p>Tours take ' + esc(tourLen || 'about an hour') + (tourDays ? ', ' + esc(tourDays) : '') + '. ' +
