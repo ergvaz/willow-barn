@@ -149,12 +149,12 @@ function reportText(R) {
   var b = R.base || {}, w = R.week, m = R.month, days = R.liveSince ? Math.max(1, Math.round((Date.now() - new Date(R.liveSince)) / 864e5)) : 0;
   var head = days >= 25 ? 'Your 30-day results' : 'Your first week';
   var x = days >= 25 ? m : w;
-  return 'Hi ' + (b.owner || 'there') + ',\n\n' + head + ' with Reply Vow at ' + R.venue + ':\n\n' +
+  return 'Hi ' + (b.owner || 'there') + ',\n\n' + head + ' with Staygent at ' + R.venue + ':\n\n' +
     '- ' + x.inquiries + ' inquiries, ' + x.answered + ' answered, typically in ' + secs(x.medianSecs) + (b.reply ? ' (before: ' + (REPLY[b.reply] || b.reply).toLowerCase() + ')' : '') + '\n' +
     '- ' + x.afterHours + ' came in at night or on a weekend and still got an answer right away\n' +
     '- ' + x.tours + ' tours booked' + (days >= 25 && b.tours !== '' && b.tours != null ? ' (you told us about ' + b.tours + ' a month before)' : '') + '\n' +
     '- ' + x.followups + ' follow-ups sent to quiet couples, so you didn\'t have to\n\n' +
-    (b.worth ? 'One extra wedding is worth about $' + Number(b.worth).toLocaleString() + ' to you.\n\n' : '') + 'Anything you want changed in how we reply? Just answer this email.\n\nEli\nReply Vow';
+    (b.worth ? 'One extra wedding is worth about $' + Number(b.worth).toLocaleString() + ' to you.\n\n' : '') + 'Anything you want changed in how we reply? Just answer this email.\n\nEli\nStaygent';
 }
 function resultsCard() {
   var R = DATA.results; if (!R || !R.ok) return '';

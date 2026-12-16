@@ -487,7 +487,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       '<footer class="lm-foot"><div class="lm-wrap"><div class="lm-foot-grid"><div><div class="lm-logo"><i></i>' + esc(V.name) + '</div><p style="margin-top:12px;max-width:24em">A top-floor loft with a rooftop terrace, downtown Riverton.</p></div>' +
       '<div><h3>Find us</h3><p>' + esc(V.address) + '<br>' + esc(V.phone) + '<br>' + esc(V.email) + '<br>' + esc(V.instagram) + '</p></div>' +
       '<div><h3>Tours</h3><p>' + V.tourHours + '<br>' + esc(V.tourLength.charAt(0).toUpperCase() + V.tourLength.slice(1)) + '</p></div></div>' +
-      '<div class="lm-foot-end"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></div></div></footer>';
+      '<div class="lm-foot-end"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Staygent</span></div></div></footer>';
 
     var $ = function (id) { return root.querySelector('#lumen-' + id); };
     var grid = $('grid'), res = $('res');
