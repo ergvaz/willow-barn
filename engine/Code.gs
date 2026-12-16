@@ -275,7 +275,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.3';
+const VERSION = '2026-12-16.4';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -450,20 +450,94 @@ function applyPrefs() { BUILT = {}; useVenue('willow'); }
  * Willow Barn only: leads of the other sample venues (site column) are left out. */
 function results(k) {
   if (k !== adminKey()) return { ok: false, error: 'Admin key not valid' };
+  return resultsData();
+}
+function resultsData() {
   useVenue('willow');
   const P = loadPrefs(), start = P.sentAt ? new Date(P.sentAt).getTime() : 0, now = Date.now();
   const leads = rows().map(x => x.lead).filter(l => l.id && !/test/i.test(String(l.name)) && (!l.site || l.site === 'willow'));
   const ts = l => l.created instanceof Date ? l.created.getTime() : new Date(l.created).getTime();
   const win = from => {
     const L = leads.filter(l => { const t = ts(l); return t && t >= from; });
-    const secs = L.map(l => Number(l.replySecs)).filter(n => n > 0).sort((a, b) => a - b);
+    const secs = L.filter(l => l.replySecs !== '' && l.replySecs !== null && l.replySecs !== undefined && Number(l.replySecs) >= 0).map(l => Number(l.replySecs)).sort((a, b) => a - b); // 0 seconds counts as answered
     const off = L.filter(l => { const d = new Date(ts(l)), h = d.getHours(), w = d.getDay(); return h < 8 || h >= 18 || w === 0 || w === 6; });
     return { inquiries: L.length, answered: secs.length, medianSecs: secs.length ? secs[Math.floor(secs.length / 2)] : null,
       afterHours: off.length, tours: L.filter(l => l.tourAt).length, followups: L.reduce((a, l) => a + (Number(l.followups) || 0), 0),
       cold: L.filter(l => l.status === 'Cold').length };
   };
-  return { ok: true, venue: VENUE.name, liveSince: P.sentAt || '', base: P.base || null,
-    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start), drafts: draftSummary(), usage: usageNow() };
+  return { ok: true, venue: VENUE.name, liveSince: P.sentAt || '', base: P.base || null, goal: P.goal || null,
+    week: win(now - 7 * DAY), month: win(now - 30 * DAY), all: win(start), drafts: draftSummary(), usage: usageNow(), later: laterList() };
+}
+
+/* ---------- Results emails: day 30, 60, 90, then every 30 days (Nate Herk tips: one agreed number proved at 30/60/90,
+   a short monthly value email, results first then a quote then a referral, "anything else?", fresh facts, a later list).
+   Goes to the owner (and the coordinator, if the setup form named one), from the venue's own Gmail, with replies going to Staygent. */
+const LATER_TAB = ['Asked', 'What they asked for', 'Status'];
+function laterTab() {
+  const ss = SpreadsheetApp.openById(props().getProperty('SHEET_ID'));
+  let t = ss.getSheetByName('Later'); if (!t) { t = ss.insertSheet('Later'); t.appendRow(LATER_TAB); }
+  return t;
+}
+/* Asks that are outside the venue's package: written down, not built for free, offered in the next results email. */
+function laterList() {
+  try { return laterTab().getDataRange().getValues().slice(1).filter(r => r[1] && !/^(done|no|dropped)$/i.test(String(r[2] || '').trim())).map(r => String(r[1])).slice(0, 8); }
+  catch (err) { return []; }
+}
+const REPLY_WORDS = { hour: 'within an hour', same: 'the same day', next: 'the next day', later: '2 days or more' };
+function spanText(secs) { return secs == null ? 'no replies yet' : secs < 90 ? secs + ' seconds' : secs < 5400 ? Math.round(secs / 60) + ' minutes' : Math.round(secs / 3600) + ' hours'; }
+/* Which report is due now: 30, 60, 90, 120... days after go-live (the setup send), once each, from 9 AM venue time. */
+function reportDue(now) {
+  const P = loadPrefs(); if (!P.sentAt) return 0;
+  const days = Math.floor((now - new Date(P.sentAt).getTime()) / DAY);
+  if (days < 30 || new Date(now).getHours() < 9) return 0;
+  const n = Math.floor(days / 30) * 30;
+  return n > (Number(props().getProperty('REPORT_DAY')) || 0) ? n : 0;
+}
+function reportsTick() {
+  useVenue('willow');
+  if (SETTINGS.ALERTS && SETTINGS.ALERTS.report === false) return;
+  const n = reportDue(Date.now()); if (!n) return;
+  props().setProperty('REPORT_DAY', String(n)); // before sending: a failure is logged, never sent twice
+  sendReport(n);
+}
+function reportContent(n) {
+  const R = resultsData(), P = loadPrefs(), b = R.base || {}, g = R.goal || {}, m = R.month, who = VENUE.human || VENUE.owner || 'there';
+  const target = Number(g.target) || 0, before = Number(b.tours) || 0;
+  const lines = [], stats = [[String(m.answered), 'Inquiries answered'], [spanText(m.medianSecs), 'Typical reply time'], [String(m.tours), 'Tours booked']];
+  lines.push(`In the last 30 days we answered ${m.answered} of ${m.inquiries} inquiries, typically in ${spanText(m.medianSecs)}` + (REPLY_WORDS[b.reply] ? ` (before, replies went out ${REPLY_WORDS[b.reply]}).` : '.') +
+    (m.afterHours ? ` ${m.afterHours} of them came in after hours or on a weekend.` : ''));
+  lines.push(`Tours booked: ${m.tours}` + (before ? `, against ${before} a month before ${BRAND}.` : '.') + (target ? ` Our agreed target is ${target} a month: ${m.tours >= target ? 'reached.' : (target - m.tours) + ' to go.'}` : ''));
+  if (g.win) lines.push(`You told us a win for the first 3 months would be: "${clean(g.win, 200)}".`);
+  const asks = [];
+  if (n === 30) asks.push({ title: 'Mind if we quote you?', text: 'If these numbers feel right, reply with one or two sentences about what changed for you. We\'d love to share it (only with your OK).' });
+  if (n === 60) asks.push({ title: 'Know another venue owner who\'d want this?', text: 'Reply with their name. If they join, you get a thank-you from us.' },
+    { title: 'Anything else we could take off your plate?', text: 'Reply with whatever eats your time. We\'ll tell you honestly if we can help.' });
+  if (n >= 90) {
+    const sv = P.svc || {};
+    const idea = m.cold >= 5 || R.all.cold >= 8 ? `${R.all.cold} inquiries went quiet since we started. A one-time old-lead revival email could bring some of them back.`
+      : !sv.chat ? 'A chat box on your website answers couples who would rather not fill in a form.'
+      : !sv.reviews ? 'We can draft replies to your Google reviews for you to approve.' : '';
+    if (idea) asks.push({ title: 'One idea for next month', text: idea + ' Reply "tell me more" and we\'ll send the details.' });
+  }
+  const later = R.later || [];
+  if (later.length) asks.push({ title: 'Your later list', text: 'Things you asked about that aren\'t in your plan yet: ' + later.join('; ') + '. Reply with any you want priced.' });
+  asks.push({ title: 'Anything changed?', text: 'New prices, packages, dates or rules? Tap Update my facts so every answer stays right.' });
+  const title = n === 30 ? 'Your first 30 days' : n <= 90 ? 'Your day ' + n + ' results' : 'Your month with ' + BRAND;
+  const body = `Hi ${who}, here are your numbers.\n\n` + lines.join('\n') + `\n\nYou'll hear from us every month with these numbers.`;
+  return { title, body, stats, asks, R };
+}
+function sendReport(n) {
+  const c = reportContent(n), P = loadPrefs(), to = SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail();
+  const cc = clean(((P.biz || {}).team || ''), 120).toLowerCase(), ag = agencyTo();
+  const btn = siteRoot() ? [{ label: 'Update my facts', url: withE(siteRoot() + 'setup.html#k=' + setupKey()), primary: true }] : [];
+  let html = '';
+  try { html = rvMail({ design: 'replyvow', venue: mailVenue(), kind: 'owner', pre: c.body.split('\n')[2] || c.title, badge: 'Results', title: c.title, body: c.body, stats: c.stats, list: c.asks, buttons: btn, footerNote: BRAND + ', engine version ' + VERSION }); }
+  catch (err) { logErr('Results email design', err); }
+  const text = c.body + '\n\n' + c.asks.map(a => a.title + '\n' + a.text).join('\n\n') + (btn.length ? '\n\nUpdate my facts: ' + btn[0].url : '');
+  const o = { name: BRAND, htmlBody: html || undefined };
+  if (ag) o.replyTo = ag; if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(cc) && cc !== String(to).toLowerCase()) o.cc = cc;
+  if (ag && ag.toLowerCase() !== String(to).toLowerCase()) o.bcc = ag;
+  try { GmailApp.sendEmail(to, '[' + VENUE.name + '] ' + c.title, text, o); } catch (err) { logErr('Results email', err); }
 }
 function publicAvail(site) {
   useVenue(site);
@@ -1177,6 +1251,7 @@ function tickRun() {
   try { afterWedding(); } catch (err) { logErr('After-wedding', err); }
   if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { logErr('Booked emails', err); }
   if (typeof textingTick === 'function') try { textingTick(); } catch (err) { logErr('Texting', err); }
+  try { reportsTick(); } catch (err) { logErr('Results email', err); }
   if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { logErr('Reviews', err); }
 }
 /* A tap on a tour button (bookTour), an owner link or a new inquiry may change this lead while tick works on it: take the script lock
