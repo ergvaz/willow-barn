@@ -33,6 +33,8 @@
  *   TWILIO_SID, TWILIO_TOKEN      the venue's Twilio subaccount
  *   TWILIO_MSG_SERVICE_<site>     the Messaging Service that holds the approved campaign (MG...)
  *   TWILIO_FROM_<site>            the venue's texting number, +1XXXXXXXXXX (used if no service)
+ *   DMS                on = the venue pays for the Instagram/Facebook DM add-on ($75/mo). Anything else: no DM is answered,
+ *                      and metaConnectLink() won't make a link. DMs are never part of a package.
  *   META_PAGE_TOKEN_<site>        the venue's Facebook Page token (also answers its Instagram). Set by itself when the
  *                                 owner uses the "Connect Instagram and Facebook" page: run metaConnectLink() for their link.
  *   <site> is willow, lumen or larkspur (one script per venue later: just willow).
@@ -61,7 +63,7 @@ function textingStatus() {
   out.push((has('TWILIO_SID') && has('TWILIO_TOKEN') ? 'OK   ' : 'MISS ') + 'Twilio account keys');
   if (textingMode() === 'test') out.push((has('TEST_PHONE') ? 'OK   ' : 'MISS ') + 'Test phone');
   Object.keys(VENUES).forEach(k => {
-    out.push(k + ': ' + (has('TWILIO_MSG_SERVICE_' + k) || has('TWILIO_FROM_' + k) ? 'texting number set' : 'no texting number') + ', ' + (has('META_PAGE_TOKEN_' + k) ? 'DMs connected' + (has('META_IG_ID_' + k) ? ' (Facebook + Instagram)' : ' (Facebook only)') : 'DMs not connected (send metaConnectLink())'));
+    out.push(k + ': ' + (has('TWILIO_MSG_SERVICE_' + k) || has('TWILIO_FROM_' + k) ? 'texting number set' : 'no texting number') + ', ' + (!dmsPaid() ? 'DM add-on not bought' : has('META_PAGE_TOKEN_' + k) ? 'DMs connected' + (has('META_IG_ID_' + k) ? ' (Facebook + Instagram)' : ' (Facebook only)') : 'DMs not connected (send metaConnectLink())'));
   });
   Logger.log(out.join('\n'));
   return out;
@@ -92,7 +94,7 @@ function venueHour(ms) { return Number(Utilities.formatDate(new Date(ms), Sessio
 function quietNow(ms) { const h = venueHour(ms); return h < TXT.QUIET_START || h >= TXT.QUIET_END; }
 function nextTextWindow(ms) { // next 8 AM venue time
   let t = ms; for (let i = 0; i < 24 * 4 && quietNow(t); i++) t += 15 * 60000;
-  return t;
+  return t > ms ? t - (t % 3600000) : t; // on the hour: 8:00, not 8:10
 }
 
 /* ---------- the log tab ---------- */
@@ -135,9 +137,11 @@ function sendText(to, body, o) {
 }
 
 /* One DM reply (Facebook Messenger or Instagram, both through the venue's Page token). */
+function dmsPaid() { return String(props().getProperty('DMS') || '').toLowerCase() === 'on'; }
 function sendDm(platform, recipientId, text) {
   const mode = textingMode(), tok = props().getProperty('META_PAGE_TOKEN_' + SITE);
   const done = (ok, why) => { logText('out', platform, recipientId, text, why); return { ok, why }; };
+  if (!dmsPaid()) return done(false, 'skipped: DM add-on not on their plan');
   if (mode === 'off') return done(false, 'skipped: DMs are off');
   if (mode === 'test') return done(false, 'test mode: not sent');
   if (!tok) return done(false, 'skipped: no Page token for ' + SITE);
@@ -178,7 +182,14 @@ const SMS_WORDS = {
 /* ---------- 1. tour reminders (called from tick in Code.gs, right after the email reminder) ---------- */
 function smsTourReminder(row, which) {
   const l = row.lead; if (!smsAllowed(l)) return null;
-  const t = Number(l.tourAt);
+  const t = Number(l.tourAt), now = Date.now();
+  if (textingMode() !== 'off' && quietNow(now)) { // an early or late tour: the text waits for 8 AM (built fresh then), unless the tour is over by then
+    const at = nextTextWindow(now);
+    if (at >= t - 30 * 60000) { logText('out', 'sms', e164(l.phone), '(tour reminder)', 'skipped: quiet hours until the tour', l.id); return { ok: false, why: 'quiet hours' }; }
+    queueText(l.phone, '', at, l.id, { remind: which, tour: t });
+    logText('out', 'sms', e164(l.phone), '(tour reminder waits for ' + TXT.QUIET_START + ' AM)', 'queued', l.id);
+    return { ok: true, why: 'queued' };
+  }
   return sendText(l.phone, SMS_WORDS[which === '24' ? 'remind24' : 'remind2'](l, t), { leadId: l.id });
 }
 function smsAllowed(l) { return /^yes/i.test(String(l.smsOk || '')) && !!e164(l.phone); }
@@ -276,6 +287,7 @@ function incomingDm(x) {
   const plat = x.platform === 'facebook' ? 'facebook' : 'instagram', label = plat === 'facebook' ? 'Facebook' : 'Instagram';
   const sender = String(x.sender || ''), text = String(x.text || '').trim();
   if (!sender) return { ok: false, error: 'no sender' };
+  if (!dmsPaid()) { logText('in', plat, sender, text, 'ignored: DM add-on not on their plan'); return { ok: true, ignored: 'not on plan' }; } // paid add-on only
   if (x.echo) { // the owner (or another tool) wrote to this person: we step back for good
     if (!x.ours) props().setProperty(seenKey('dmOwner', x.recipient || ''), String(Date.now()));
     return { ok: true, echo: true };
@@ -303,9 +315,9 @@ function incomingDm(x) {
 }
 
 /* ---------- 3. queued texts (missed calls after hours) ---------- */
-function queueText(to, body, atMs, leadId) {
+function queueText(to, body, atMs, leadId, extra) {
   const q = JSON.parse(props().getProperty('SMS_QUEUE') || '[]');
-  q.push({ to: e164(to), body, at: atMs, site: SITE, leadId: leadId || '' });
+  q.push(Object.assign({ to: e164(to), body, at: atMs, site: SITE, leadId: leadId || '' }, extra || {}));
   props().setProperty('SMS_QUEUE', JSON.stringify(q.slice(-200)));
 }
 /* Called from tick in Code.gs. */
@@ -316,6 +328,12 @@ function textingTick() {
     if (m.at > now) { keep.push(m); return; }
     useVenue(m.site);
     if (quietNow(now)) { keep.push(m); return; }
+    if (m.remind) { // a tour reminder that waited for morning: only if that tour is still on, at that time, and not about to start
+      const row = typeof findLead === 'function' ? findLead(m.leadId) : null, l = row && row.lead;
+      if (!l || l.status !== 'Tour booked' || Number(l.tourAt) !== Number(m.tour) || Number(m.tour) - now < 30 * 60000 || !smsAllowed(l)) return;
+      sendText(l.phone, SMS_WORDS[m.remind === '24' ? 'remind24' : 'remind2'](l, Number(m.tour)), { leadId: l.id });
+      return;
+    }
     sendText(m.to, m.body, { leadId: m.leadId });
   });
   props().setProperty('SMS_QUEUE', JSON.stringify(keep));
@@ -329,6 +347,7 @@ function connectSig(site, exp) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('connect.' + site + '.' + exp, String(props().getProperty('RELAY_SECRET') || '')));
 }
 function metaConnectLink() {
+  if (!dmsPaid()) { Logger.log('Instagram/Facebook DMs are a paid add-on: set the DMS script property to on once they buy it.'); return ''; }
   if (!props().getProperty('RELAY_SECRET')) { Logger.log('Set the RELAY_SECRET script property first (same value as the relay).'); return ''; }
   const root = siteRoot(); if (!root) { Logger.log('No site address (SETTINGS.SITE_URL): the connect page lives there.'); return ''; }
   const exp = Date.now() + 14 * 24 * H;

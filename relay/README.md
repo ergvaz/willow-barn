@@ -30,7 +30,8 @@ Status (Dec 16): everything below is BUILT and OFF. Eli's call: no texting sign-
 5. Venue's phone: forward unanswered calls to the Twilio number (their carrier's "forward when no answer").
 6. Site: `config.js` gets `window.RV_SMS = true` (shows the "Text me tour reminders" box). Needed live before the carrier review.
 
-## Per venue (Instagram and Facebook DMs)
+## Per venue (Instagram and Facebook DMs: PAID ADD-ON, $75/mo, never in a package)
+0. Only once they buy it: engine script property `DMS` = `on`. Without it no DM is answered and no connect link is made.
 1. In the venue's engine run `metaConnectLink()`: a private link (14 days) to connect.html. Send it to the owner.
 2. They sign in with Facebook and pick their Page. The relay subscribes the Page to our webhook and hands the Page key
    to their engine (`META_PAGE_TOKEN_<venue>`, `META_PAGE_ID_<venue>`, `META_IG_ID_<venue>`). Staygent gets an email.

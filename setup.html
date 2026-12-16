@@ -757,14 +757,14 @@ var CONN = [
   { k: 'inbox', n: 'Listing sites', by: 'The Knot, WeddingWire, Zola', c: '#d9a441', i: 'L', d: 'Leads from listing sites get the same instant reply.', how: 'forward' },
   { k: 'gbp', n: 'Google reviews', by: 'Google', c: '#34a853', i: '★', d: 'The thank-you after each event links to your review page.', can: ['Read your review link and rating'], how: 'oauth' },
   { k: 'crm', n: 'Booking software', by: 'HoneyBook, Tripleseat and more', c: '#7a4cc2', i: 'H', d: 'Keep it. New inquiries still land there, with our reply already sent.', how: 'crm', opt: true },
-  { k: 'ig', n: 'Instagram messages', by: 'Meta', c: '#e1306c', i: 'IG', d: 'DMs get the same quick answers. Usually switched on last.', can: ['Read and answer Instagram DMs', 'Nothing on your posts or followers'], how: 'oauth', opt: true }
+  { k: 'ig', n: 'Instagram and Facebook messages', by: 'Meta', c: '#e1306c', i: 'IG', d: 'Part of your DM add-on. A quick reply to every DM, then the full answer by email.', svc: 'dms', can: ['Read and answer Instagram DMs', 'Nothing on your posts or followers'], how: 'oauth', opt: true }
 ];
 var SITES = { squarespace: ['Squarespace', 'Settings, then Permissions, then Invite contributor, with the role Website Editor. We email you the address to invite.'], wix: ['Wix', 'Settings, then Roles and permissions, then Invite people, with the role Website Manager. We email you the address to invite.'], wordpress: ['WordPress', 'Users, then Add New, with the role Editor. We email you the address to invite.'], showit: ['Showit', 'This one is easiest on a quick call together.'], other: ['Something else', 'No problem, we\'ll do it together on the call.'], none: ['No website yet', 'We can build you one. Ask us about it on the call.'] };
 function cs(k) { return P.conn[k] || ''; }
 function renderConns() {
   var must = CONN.filter(function (x) { return !x.opt; }), handled = must.filter(function (x) { return cs(x.k); }).length;
   $('#cprog').innerHTML = '<span>' + (handled === must.length ? 'All set' : handled + ' of ' + must.length + ' handled') + '</span><span class="t"><i style="width:' + Math.round(handled / must.length * 100) + '%"></i></span>';
-  $('#conns').innerHTML = CONN.map(function (x) {
+  $('#conns').innerHTML = CONN.filter(function (x) { return !x.svc || P.svc[x.svc]; }).map(function (x) { // a paid add-on's connection shows only once they pick it
     var s = cs(x.k), st = s === 'done' ? '<span class="st ok">✓ Connected</span>' : s === 'call' ? '<span class="st call">On the call</span>' : s === 'skip' ? '<span class="st skip">Skipped</span>' : '<span class="st todo">' + (x.opt ? 'Optional' : 'To do') + '</span>';
     var acts = s ? '<button class="btn line sm" type="button" data-cset="' + x.k + ':">' + (s === 'done' ? 'Disconnect' : 'Change') + '</button>'
       : '<button class="btn sm" type="button" data-con="' + x.k + '">' + (x.how === 'oauth' ? 'Connect' : 'Set up') + '</button><button class="btn line sm" type="button" data-cset="' + x.k + ':call">Help me on the call</button><button class="btn ghost sm" type="button" data-cset="' + x.k + ':skip">Skip for now</button>';
@@ -1120,7 +1120,7 @@ var SVC = [
   { k: 'revival', n: 'Old lead revival', d: 'We write to couples who asked in the last year and never booked. Dates still open, tours offered.', setup: 500, mo: 0, per: 'per campaign' },
   { k: 'slow', n: 'Slow-date filler', d: 'Open dates in the next few months go out to past inquiries with a special offer you approve.', setup: 300, mo: 0, per: 'per campaign' },
   { k: 'missed', n: 'Missed-call text back', d: 'Anyone whose call you miss gets a text with your inquiry link.', setup: 0, mo: 50, soon: 'Starts 3 to 5 weeks after carrier approval' },
-  { k: 'dms', n: 'Instagram and Facebook messages', d: 'DMs get the same fast answer and tour times.', setup: 0, mo: 75, soon: 'Coming soon' },
+  { k: 'dms', n: 'Instagram and Facebook messages', d: 'A quick reply to every DM, then the full answer by email.', setup: 0, mo: 75, soon: 'Coming soon' },
   { k: 'portal', n: 'Couple portal', d: 'One page per couple with their timeline, payments, vendors and planning checklist.', setup: 1500, mo: 100, soon: 'Coming soon' }
 ];
 var SHOW_SOON = true;
@@ -1135,7 +1135,7 @@ var MORE = {
   revival: ['Bring back couples who went quiet', 'Many couples who asked in the last year never booked anywhere. We write to them with your open dates and a tour offer.', ['We find them in the inbox you connect', 'You approve the email before anything goes out', 'Replies get the same fast answers and tour times', 'One campaign, paid once. Run it again whenever you like']],
   slow: ['Fill your open dates', 'Open dates in the next few months go out to past inquiries with a special offer you choose.', ['Great for Fridays, Sundays and off-season dates', 'You set the offer and approve the email', 'Interested couples get tour times right away']],
   missed: ['A text for every missed call', 'Anyone whose call you miss gets a friendly text with your inquiry link, so they don\'t call the next venue.', ['Sent within a minute, during hours you choose', 'Starts 3 to 5 weeks after phone carrier approval']],
-  dms: ['Instagram and Facebook messages', 'Couples who message you on Instagram or Facebook get the same fast answer and tour times.', ['Only answers wedding and event questions', 'Steps back as soon as you reply yourself', 'Coming soon']],
+  dms: ['Instagram and Facebook messages', 'Couples who message you on Instagram or Facebook get a quick reply right away, then your full answer with dates, pricing and tour times by email.', ['Only answers wedding and event questions', 'Steps back as soon as you reply yourself', 'Coming soon']],
   portal: ['One page per couple', 'After they book, each couple gets a private page with their timeline, payments, vendors and planning checklist.', ['Fewer "quick question" emails', 'Coming soon']],
   quote: ['Instant quote calculator', 'A small calculator on your website. Couples pick their date and guest count and see an estimated price range right away, based on your real prices.', ['Peak and off-season, day of the week and guest count all counted', 'Clearly marked as an estimate, final quote from you', 'One tap takes them to check the date and book a tour', 'Prefer not to show prices? It shows a "starting at" version instead']],
   guide: ['Your pricing guide', 'A polished, printable pricing guide in your colors, with your photos, prices, what is included and your FAQ.', ['A button to it goes in every first reply', 'Prints to a clean PDF', 'We update it whenever your prices change']],
@@ -1224,7 +1224,7 @@ $('[data-id="svc"]').addEventListener('click', function (e) {
   P.pkg = k;
   p.has.forEach(function (x) { P.svc[x] = true; }); svcSync(); save(); renderSvc(); toast(esc(p.n) + ' picked. Add anything else below.');
 });
-function svcSync() {
+function svcSync() { if (typeof renderConns === 'function' && document.getElementById('conns')) renderConns();
   P.svc.assistant = true; // AI assistant comes with every plan
   P.web = P.web || {};
   if (P.svc.web) { P.web.newSite = 'yes'; if (!P.web.has) P.web.has = 'no'; }
