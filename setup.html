@@ -240,6 +240,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
 .spin{width:28px;height:28px;border:2px solid var(--line);border-top-color:var(--fg);border-radius:50%;margin:0 auto 16px;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:14.5px;margin:0 0 26px;color:var(--muted)}
 .note b{color:var(--fg);font-weight:500}
+.cnt{font-size:13.5px;color:var(--muted);margin:6px 2px 0;text-align:right}.cnt.full{color:#7a4e0b}
 .note.warn{background:#fffaf0;border-color:#f5e3c0;color:#7a4e0b}.note.warn b{color:#5c3a06}
 /* services and packages */
 .svcs{display:grid;gap:10px}
@@ -302,7 +303,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
 
 <section class="step" data-id="svc" data-min="1">
  <div class="main">
-  <h1>What are we setting up? <span class="mu">Pick a plan.</span></h1><p class="lead">Pick what you want. Prices are the same for every venue, and packages save you money. Nothing is charged on this page.</p>
+  <h1>What are we setting up? <span class="mu">Pick a plan.</span></h1><p class="lead" id="svcLead">Pick what you want. Prices are the same for every venue, and packages save you money. Nothing is charged on this page.</p>
   <div class="pk" id="pk"></div>
   <div class="svcs" id="svcs"></div>
   <div id="planBox"></div>
@@ -442,7 +443,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
   </div></div>
   <div class="helpslot"></div>
   <div class="helpable">
-   <div class="q"><label for="f-facts">Your pricing sheet and FAQs</label><p class="sub">Paste it in, messy is fine. Or add a link to a PDF or Google Doc.</p><textarea id="f-facts" data-k="info.facts" rows="6" placeholder="Capacity, packages, what's included, deposit, rain plan, catering rules..."></textarea></div>
+   <div class="q"><label for="f-facts">Your pricing sheet and FAQs</label><p class="sub">Paste it in, messy is fine. Or add a link to a PDF or Google Doc.</p><textarea id="f-facts" data-k="info.facts" rows="6" maxlength="7000" data-count placeholder="Capacity, packages, what's included, deposit, rain plan, catering rules..."></textarea></div>
    <div class="q"><label for="f-flink">Or a link <small>(optional)</small></label><input id="f-flink" type="text" data-k="info.factsLink" inputmode="url" placeholder="https://"></div>
   </div>
  </div>
@@ -451,7 +452,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
 <section class="step" data-id="voice" data-min="1">
  <div class="main">
   <h1>Make it sound like you</h1><p class="lead">Both optional, and both make replies better.</p>
-  <div class="q"><label for="f-emails">Paste 3 to 5 emails you've sent couples</label><p class="sub">Remove last names and phone numbers first.</p><textarea id="f-emails" data-k="info.emails" rows="6" placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></div>
+  <div class="q"><label for="f-emails">Paste 3 to 5 emails you've sent couples</label><p class="sub">Remove last names and phone numbers first.</p><textarea id="f-emails" data-k="info.emails" rows="6" maxlength="7000" data-count placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></div>
   <div class="q"><span class="l">Always hand these topics to me</span><div class="chips" id="never"></div></div>
  </div>
 </section>
@@ -630,8 +631,15 @@ var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 var hash = new URLSearchParams(location.hash.slice(1));
 var KEY = hash.get('k') || '', ENG = window.ENGINE || '', LIVE = !!(KEY && ENG), BAD = '';
 var DEMO = !LIVE && hash.get('demo') === '1';
-/* three separate stores: real answers with the private link, real answers without it, and the sample demo */
-var MINE = 'rv-setup-v2-mine', STORE = LIVE ? 'rv-setup-v2-live' : DEMO ? 'rv-setup-v2-demo' : MINE;
+/* #founding=1 (with #k=...): founding venue rate for the main Reply package */
+var FOUNDING = hash.get('founding') === '1';
+/* No public price list: prices show only with a private setup link (after the demo call) or in the demo */
+var SHOWPRICE = !!KEY || DEMO;
+function hsh(x) { var h = 5381; for (var i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+var ENGID = window.RV_ENGINE_ID || (String(ENG).match(/\/s\/([\w-]+)\/exec/) || [])[1] || 'none';
+/* three separate stores: real answers with the private link (one per engine and key, so venues on one device never mix),
+ * real answers without it, and the sample demo. OLD_LIVE is the store every venue used to share. */
+var MINE = 'rv-setup-v2-mine', OLD_LIVE = 'rv-setup-v2-live', STORE = LIVE ? OLD_LIVE + ':' + ENGID.slice(-16) + ':' + hsh(KEY) : DEMO ? 'rv-setup-v2-demo' : MINE;
 var V = window.VENUE || {};
 
 var DEF = {
@@ -655,11 +663,19 @@ var DEF = {
   meta: { step: 0, sent: '' }
 };
 function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { o[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
-var P; try { P = merge(DEF, JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { P = merge(DEF, null); }
-var FRESH = !localStorage.getItem(STORE);
-if (!DEMO && FRESH) { ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.tours.slots = []; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
+function freshP() {
+  var P = merge(DEF, null);
+  if (DEMO) return P;
+  ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.tours.slots = []; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
   if (!LIVE) { P.list.email = ''; P.list.about = ''; P.dep.link = ''; P.look.style = 'modern'; P.look.main = '#2b2b2b'; P.look.accent = '#c9b48a'; P.look.font = 'montserrat'; P.look.shape = 'square'; }
+  return P;
 }
+var P, SAVED = null; try { SAVED = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+var FRESH = !SAVED;
+P = SAVED ? merge(DEF, SAVED) : freshP();
+/* answers from the old shared store: used only once the server copy shows they belong to this same venue */
+var OLDP = null; if (LIVE && FRESH) { try { OLDP = JSON.parse(localStorage.getItem(OLD_LIVE) || 'null'); } catch (e) {} }
+var NEWER = '';
 /* answers typed without the private link come along the first time it is opened in this browser */
 if (LIVE && FRESH) { try { var mine = JSON.parse(localStorage.getItem(MINE) || 'null'); if (mine && mine.biz && mine.biz.venue) { P = merge(P, mine); P.meta = { step: 0, sent: '' }; P.look.photos = (P.look.photos || []).filter(function (x) { return x && !/^demo/.test(x.id); }); if (P.look.logo && /^demo/.test(P.look.logo.id)) P.look.logo = null; } } catch (e) {} }
 P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
@@ -668,18 +684,28 @@ function get(k) { return k.split('.').reduce(function (o, x) { return o == null 
 function set(k, v) { var p = k.split('.'), o = P; for (var i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = v; save(); }
 var tSave;
 function store() { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }
-function save() { store(); $('#saved span').textContent = 'Saving'; clearTimeout(tSave); tSave = setTimeout(function () { $('#saved span').textContent = 'Saved'; }, 400); refresh(); }
+function save() { P.meta.edited = new Date().toISOString(); store(); $('#saved span').textContent = 'Saving'; clearTimeout(tSave); tSave = setTimeout(function () { $('#saved span').textContent = 'Saved'; }, 400); refresh(); }
 function toast(h) { var t = $('#toast'); t.innerHTML = h; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 2400); }
 
 function banner() {
   var m = $('#mode');
   if (BAD === 'key') { m.className = 'mode bad'; m.innerHTML = '<span><b>This setup link isn\'t valid anymore.</b> You can look around, but nothing can be sent. Ask us for a fresh link.</span>'; }
   else if (BAD === 'net') { m.className = 'mode'; m.innerHTML = '<span><b>Can\'t reach your assistant right now.</b> Your answers still save on this device. Reload in a minute before you send.</span>'; }
-  else if (LIVE) { m.className = 'mode live'; m.innerHTML = '<span>Your private setup link. Answers save as you go. Nothing changes for couples until you send it at the end.</span>'; }
+  else if (LIVE) { m.className = 'mode live'; m.innerHTML = '<span>Your private setup link. Answers save as you go. Nothing changes for couples until you send it at the end.' + (NEWER ? '<br><b>We loaded the newest copy of your setup</b>, sent ' + esc(NEWER) + '.' : '') + '</span>'; }
   else if (DEMO) { m.className = 'mode'; m.innerHTML = '<span><b>Demo.</b> Filled in for Willow Barn, a sample venue. Nothing is sent anywhere.</span>'; }
   else { m.className = 'mode'; m.innerHTML = '<span><b>Your answers save on this device as you go.</b> To send them to us, open the private setup link from Staygent in this same browser.</span>'; }
 }
 
+/* character counter under the long text boxes (the facts and past emails), 7,000 characters each */
+function counters() {
+  $$('textarea[data-count]').forEach(function (t) {
+    var c = t.nextElementSibling; if (!c || !c.classList.contains('cnt')) { c = document.createElement('p'); c.className = 'cnt'; c.setAttribute('aria-live', 'polite'); t.parentNode.insertBefore(c, t.nextSibling); }
+    var n = t.value.length, max = Number(t.getAttribute('maxlength')) || 7000, f = function (x) { return x.toLocaleString('en-US'); };
+    c.classList.toggle('full', n >= max);
+    c.textContent = n > max ? f(n) + ' of ' + f(max) + ' characters. Please trim it a little.' : n === max ? 'That\'s the limit of ' + f(max) + ' characters. Trim it, or add a link instead.' : f(n) + ' of ' + f(max) + ' characters';
+  });
+}
+document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('textarea[data-count]')) counters(); });
 function bindAll() {
   $('#state').innerHTML = '<option value="">Choose</option>' + STATES.map(function (s) { return '<option>' + s + '</option>'; }).join('');
   $$('[data-k]').forEach(function (el) {
@@ -921,8 +947,10 @@ var drop = $('#drop');
 drop.addEventListener('drop', function (e) { addPhotos(e.dataTransfer.files); });
 $('#thumbs').addEventListener('click', function (e) {
   var b = e.target.closest('[data-rp]'); if (!b) return; var id = b.dataset.rp;
-  P.look.photos = P.look.photos.filter(function (p) { return p.id !== id; }); save(); renderThumbs();
-  if (LIVE && !/^(tmp|demo)/.test(id)) fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'photoDel', k: KEY, id: id }) }).catch(function () {});
+  /* only hidden for now: the file is deleted from your photo folder when you send the setup */
+  P.look.photos = P.look.photos.filter(function (p) { return p.id !== id; });
+  if (LIVE && !/^(tmp|demo)/.test(id)) P.look.removed = (P.look.removed || []).filter(function (x) { return x !== id; }).concat(id);
+  save(); renderThumbs();
 });
 $('#logoBox').addEventListener('change', function (e) {
   var f = e.target.files && e.target.files[0]; if (!f) return;
@@ -975,19 +1003,41 @@ $('#rev').addEventListener('click', function (e) {
   var b = e.target.closest('[data-go]'); if (b) return go(idx(b.dataset.go));
   if (e.target.id === 'again') { if (LIVE) { P.meta.sent = ''; store(); renderReview(); } else { localStorage.removeItem(STORE); location.reload(); } }
 });
-function send() {
+function send(force) {
   if (BAD === 'key') return toast('This setup link isn\'t valid anymore. Ask us for a fresh one.');
   if (pending) return toast('Hang on, photos are still uploading');
   var b = $('#next'); b.disabled = true; b.textContent = 'Sending...';
   var done = function () { P.meta.sent = new Date().toISOString(); store(); b.disabled = false; renderReview(); window.scrollTo(0, 0); confetti(); };
   if (!LIVE) return setTimeout(done, 600);
-  var body = JSON.parse(JSON.stringify(P)); delete body.meta;
+  var body = JSON.parse(JSON.stringify(P)); delete body.meta; delete body.look.removed;
   body.look.photos = body.look.photos.filter(function (p) { return !p.err && !p.up; });
-  fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'prefs', k: KEY, prefs: body }) })
+  if (FOUNDING) body.founding = true;
+  var msg = { api: 'prefs', k: KEY, prefs: body, base: P.meta.base || '' }; if (force) msg.force = true;
+  fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(msg) })
     .then(function (r) { return r.json(); })
-    .then(function (r) { if (!r.ok) throw new Error(r.error || 'failed'); done(); })
-    .catch(function () { b.disabled = false; renderReview(); toast('Couldn\'t send just now. Your answers are saved. Try again in a minute.'); });
+    .then(function (r) {
+      if (r && r.stale && !force) { b.disabled = false; renderReview(); return stale(); }
+      if (!r || !r.ok) { var e = new Error('refused'); e.msg = r && (typeof r.msg === 'string' && r.msg.trim() ? r.msg : typeof r.error === 'string' ? r.error : '') || ''; throw e; }
+      P.meta.base = r.savedAt || ''; P.meta.edited = '';
+      /* photos removed on this page are deleted from the photo folder only now, once the setup is safely saved */
+      var gone = (P.look.removed || []).slice(); P.look.removed = [];
+      gone.forEach(function (id) { fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'photoDel', k: KEY, id: id }) }).catch(function () {}); });
+      done();
+    })
+    .catch(function (e) {
+      b.disabled = false; renderReview();
+      openModal('<h2>That didn\'t send</h2><p>' + esc(e && e.msg ? e.msg : 'We couldn\'t reach your assistant just now. Check your connection and send again.') + '</p><p>Your answers are saved on this device.</p><button type="button" class="btn" data-close>Got it</button>');
+    });
 }
+/* someone else sent this setup after this page loaded it */
+function stale() {
+  openModal('<h2>Someone else changed this setup</h2><p>Reload to see their changes.</p><p class="mnote">Or send yours anyway. Theirs will be replaced by what is on this page.</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn" id="stReload">Reload</button><button type="button" class="btn line" id="stForce">Send mine anyway</button></div>');
+}
+$('#modal').addEventListener('click', function (e) {
+  if (e.target.id === 'stReload') { P.meta.base = ''; P.meta.edited = ''; P.meta.sent = ''; store(); location.reload(); }
+  else if (e.target.id === 'stForce') { closeModal(); send(true); }
+});
 function finishHere() {
   openModal('<h2>Your answers are saved</h2><p>They stay in this browser on this device, so nothing is lost.</p><p>To send them to us, open the private setup link from Staygent in this same browser. Your answers will be waiting there, ready to send.</p><p class="mnote">No link yet? Reply to our email and we will send it.</p><button type="button" class="btn" data-close>Got it</button>');
 }
@@ -1045,7 +1095,7 @@ $('#w-keep').addEventListener('click', function (e) {
 
 /* services and prices: one place to change them */
 var SVC = [
-  { k: 'core', n: 'Never Miss an Inquiry', d: 'Every inquiry answered in under a minute, tours booked, follow-ups, reminders, Google review requests, your lead board and your AI assistant.', setup: 1500, mo: 400, lock: true },
+  { k: 'core', n: 'Reply', d: 'Every inquiry answered in under a minute, tours booked, follow-ups, reminders, Google review requests, your lead board and your AI assistant.', setup: FOUNDING ? 450 : 1500, mo: 400, lock: true },
   { k: 'web', n: 'New website', d: 'A fast, beautiful site built around your photos, with the inquiry form built in.', setup: 2000, mo: 0 },
   { k: 'listings', n: 'Listing sites set up', d: 'We create or fix your listings on The Knot, WeddingWire and Zola, and connect their leads.', setup: 300, mo: 0 },
   { k: 'quote', n: 'Instant quote calculator', d: 'Couples pick a date and guest count on your site and see a price range right away.', setup: 300, mo: 0 },
@@ -1090,12 +1140,12 @@ var MORE = {
 function learnMore(k) {
   var m = MORE[k]; if (!m) return;
   var x = k.indexOf('pkg:') === 0 ? null : svcOf(k), pk = k.indexOf('pkg:') === 0 ? PKG.filter(function (p) { return 'pkg:' + p.k === k; })[0] : null;
-  var pr = x ? (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + (x.per ? ' ' + x.per : '') : pk ? money(pk.setup) + ' + ' + money(pk.mo) + '/mo' : '';
+  var pr = !SHOWPRICE ? '' : x ? (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + (x.per ? ' ' + x.per : '') : pk ? money(pk.setup) + ' + ' + money(pk.mo) + '/mo' : '';
   openModal('<h2>' + esc(m[0]) + '</h2>' + (pr ? '<p class="lmh"><b>' + pr + '</b></p>' : '') + '<div class="lmb"><p>' + esc(m[1]) + '</p><ul>' + m[2].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div><button type="button" class="btn" data-close>Got it</button>');
 }
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-lm]'); if (!b) return; e.preventDefault(); e.stopPropagation(); learnMore(b.dataset.lm); }, true);
 var PKG = [
-  { k: 'core', n: 'Reply', has: [], setup: 1500, mo: 400, d: 'Fast answers built into your current site' },
+  { k: 'core', n: 'Reply', has: [], setup: FOUNDING ? 450 : 1500, mo: 400, d: 'Fast answers built into your current site' },
   { k: 'launch', n: 'Launch', has: ['web', 'listings', 'quote', 'guide'], setup: 3000, mo: 400, d: 'Plus a new website, listing sites, quote calculator and pricing guide' },
   { k: 'all', n: 'Full Service', has: ['web', 'listings', 'quote', 'guide', 'calls', 'chat', 'reviews', 'gbp', 'booked', 'deposits'], setup: 4000, mo: 700, d: 'Plus calls, chat, review replies, Google profile care, booked-couple emails and deposits' }
 ];
@@ -1103,7 +1153,9 @@ var EXTRA = SVC.filter(function (x) { return !x.lock; }).map(function (x) { retu
 function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
 function svcOf(k) { return SVC.filter(function (x) { return x.k === k; })[0]; }
 function picked() { return EXTRA.filter(function (k) { return P.svc[k]; }); }
-function listPrice(ks) { var s = 1500, m = 400; ks.forEach(function (k) { var x = svcOf(k); s += x.setup; m += x.mo; }); return { setup: s, mo: m }; }
+/* founding venues: $450 setup + $400/mo and a 1-month minimum, for the main Reply package */
+function minTerm(q) { return FOUNDING && (!q.pkg || q.pkg.k === 'core') ? '1-month minimum' : '3-month minimum'; }
+function listPrice(ks) { var B = svcOf('core'), s = B.setup, m = B.mo; ks.forEach(function (k) { var x = svcOf(k); s += x.setup; m += x.mo; }); return { setup: s, mo: m }; }
 function cost(o) { return o.setup + 3 * o.mo; }
 function bestFor(ks) {
   var best = null;
@@ -1129,24 +1181,28 @@ function quote() {
 }
 function renderSvc() {
   var q = quote(), ks = picked();
+  if (!SHOWPRICE) $('#svcLead').textContent = 'Pick what you want. We go over prices together on our call. Nothing is charged on this page.';
+  else if (FOUNDING) $('#svcLead').textContent = 'Pick what you want. As a founding venue, Reply is $450 setup and $400 a month, with a 1-month minimum. Nothing is charged on this page.';
   $('#pk').innerHTML = PKG.map(function (p) {
     var lp = listPrice(p.has), on = P.pkg === p.k;
-    return '<div class="pkw"><button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b><span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span><small>' + esc(p.d) + '</small>' + (lp.setup > p.setup || lp.mo > p.mo ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button><button type="button" class="lm" data-lm="pkg:' + p.k + '">Learn more</button></div>';
-  }).join('') + '<div class="pkw"><button type="button" data-pk="custom" class="' + (P.pkg === 'custom' ? 'on' : '') + '"><b>Build your own</b><span class="p">Pick below</span><small>The main service plus only the add-ons you want, at the prices listed.</small></button><button type="button" class="lm" data-lm="pkg:custom">Learn more</button></div>';
+    return '<div class="pkw"><button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b>' + (SHOWPRICE ? '<span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span>' : '') + (FOUNDING && SHOWPRICE && p.k === 'core' ? '<span class="sv2">Founding venue rate, 1-month minimum</span>' : '') + '<small>' + esc(p.d) + '</small>' + (SHOWPRICE && (lp.setup > p.setup || lp.mo > p.mo) ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button><button type="button" class="lm" data-lm="pkg:' + p.k + '">Learn more</button></div>';
+  }).join('') + '<div class="pkw"><button type="button" data-pk="custom" class="' + (P.pkg === 'custom' ? 'on' : '') + '"><b>Build your own</b>' + (SHOWPRICE ? '<span class="p">Pick below</span>' : '') + '<small>The main service plus only the add-ons you want' + (SHOWPRICE ? ', at the prices listed' : '') + '.</small></button><button type="button" class="lm" data-lm="pkg:custom">Learn more</button></div>';
   var vis = SVC.filter(function (x) { return SHOW_SOON || !x.soon; }), now = vis.filter(function (x) { return !x.soon; }), soon = vis.filter(function (x) { return x.soon; });
   var card = function (x) {
     var inPk = !!q.pkg && q.pkg.has.indexOf(x.k) >= 0;
-    var pr = (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '');
-    return '<label class="sv' + (x.lock || inPk ? ' lock' : '') + '"><input type="checkbox" data-svc="' + x.k + '"' + (x.lock || inPk || P.svc[x.k] ? ' checked' : '') + (x.lock || inPk ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b>' + esc(x.n) + '</b>' + (x.lock ? '<span class="inc">Included</span>' : inPk ? '<span class="inc">In ' + esc(q.pkg.n) + '</span>' : '') + '<span class="d">' + esc(x.d) + '</span><button type="button" class="lm" data-lm="' + x.k + '">Learn more</button>' + (x.soon ? '<span class="soon">' + esc(x.soon) + '</span>' : '') + '</span><span class="pr">' + pr + '<small>' + (x.lock ? 'the base' : inPk ? 'in your package' : x.per ? x.per : x.mo && x.setup ? 'setup + monthly' : x.mo ? 'monthly' : 'one time') + '</small></span></label>';
+    var pr = !SHOWPRICE ? '' : (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '');
+    return '<label class="sv' + (x.lock || inPk ? ' lock' : '') + '"><input type="checkbox" data-svc="' + x.k + '"' + (x.lock || inPk || P.svc[x.k] ? ' checked' : '') + (x.lock || inPk ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b>' + esc(x.n) + '</b>' + (x.lock ? '<span class="inc">Included</span>' : inPk ? '<span class="inc">In ' + esc(q.pkg.n) + '</span>' : '') + '<span class="d">' + esc(x.d) + '</span><button type="button" class="lm" data-lm="' + x.k + '">Learn more</button>' + (x.soon ? '<span class="soon">' + esc(x.soon) + '</span>' : '') + '</span>' + (SHOWPRICE ? '<span class="pr">' + pr + '<small>' + (x.lock ? 'the base' : inPk ? 'in your package' : x.per ? x.per : x.mo && x.setup ? 'setup + monthly' : x.mo ? 'monthly' : 'one time') + '</small></span>' : '') + '</label>';
   };
   $('#svcs').innerHTML = '<p class="pvlab" style="margin:4px 0 2px">' + (q.pkg ? 'Add anything else to ' + esc(q.pkg.n) + ':' : 'Pick what you want:') + '</p>' + now.map(card).join('') + (soon.length ? '<p class="pvlab" style="margin:12px 0 0">Coming soon. Pick them now and we switch them on when ready.</p>' + soon.map(card).join('') : '');
-  var row = function (k) { var x = svcOf(k); return '<div class="ln"><span>+ ' + esc(x.n) + '</span><span>' + (x.setup ? money(x.setup) : '') + (x.setup && x.mo ? ' + ' : '') + (x.mo ? money(x.mo) + '/mo' : '') + '</span></div>'; };
-  var lines = q.pkg ? '<div class="ln"><span>Package: ' + esc(q.pkg.n) + '</span><span>' + money(q.pkg.setup) + ' + ' + money(q.pkg.mo) + '/mo</span></div>' + q.rest.map(row).join('')
-    : '<div class="ln"><span>Never Miss an Inquiry</span><span>$1,500 + $400/mo</span></div>' + q.rest.map(row).join('');
-  if (q.saveSetup > 0 || q.saveMo > 0) lines += '<div class="ln s"><span>Package savings</span><span>' + money(q.saveSetup) + (q.saveMo > 0 ? ' + ' + money(q.saveMo) + '/mo' : '') + '</span></div>';
-  var deal = q.best ? '<div class="deal"><span><b>' + esc(q.best.pkg.n) + ' costs less</b> for what you picked' + (q.best.gets.length > q.gets.length ? ', and adds more' : '') + '.</span><button type="button" class="btn sm" data-pk="' + q.best.pkg.k + '">Switch to ' + esc(q.best.pkg.n) + '</button></div>' : '';
-  var nx = q.pkg && q.pkg.k === 'launch' ? '<div class="deal"><span>For <b>$1,000 more and $300/mo</b>, Full Service adds calls, chat, review replies, Google profile care, booked-couple emails and deposits.</span><button type="button" class="btn line sm" data-pk="all">See Full Service</button></div>' : '';
-  $('#planBox').innerHTML = '<div class="plan"><h3>Your plan</h3>' + lines + '<div class="tot"><span>' + money(q.setup) + ' setup<br><small>then ' + money(q.mo) + ' a month, 3-month minimum</small></span><span style="text-align:right"><small>We invoice anything you add after our call.<br>Nothing is charged on this page.</small></span></div></div>' + deal + nx;
+  var amt = function (a, b) { return SHOWPRICE ? '<span>' + a + (a && b ? ' + ' : '') + b + '</span>' : ''; };
+  var row = function (k) { var x = svcOf(k); return '<div class="ln"><span>+ ' + esc(x.n) + '</span>' + amt(x.setup ? money(x.setup) : '', x.mo ? money(x.mo) + '/mo' : '') + '</div>'; };
+  var B = svcOf('core'), fr = FOUNDING && SHOWPRICE ? ' (founding venue rate)' : '';
+  var lines = q.pkg ? '<div class="ln"><span>Package: ' + esc(q.pkg.n) + (q.pkg.k === 'core' ? fr : '') + '</span>' + amt(money(q.pkg.setup), money(q.pkg.mo) + '/mo') + '</div>' + q.rest.map(row).join('')
+    : '<div class="ln"><span>' + esc(B.n) + fr + '</span>' + amt(money(B.setup), money(B.mo) + '/mo') + '</div>' + q.rest.map(row).join('');
+  if (SHOWPRICE && (q.saveSetup > 0 || q.saveMo > 0)) lines += '<div class="ln s"><span>Package savings</span><span>' + money(q.saveSetup) + (q.saveMo > 0 ? ' + ' + money(q.saveMo) + '/mo' : '') + '</span></div>';
+  var deal = q.best && SHOWPRICE ? '<div class="deal"><span><b>' + esc(q.best.pkg.n) + ' costs less</b> for what you picked' + (q.best.gets.length > q.gets.length ? ', and adds more' : '') + '.</span><button type="button" class="btn sm" data-pk="' + q.best.pkg.k + '">Switch to ' + esc(q.best.pkg.n) + '</button></div>' : '';
+  var nx = SHOWPRICE && q.pkg && q.pkg.k === 'launch' ? '<div class="deal"><span>For <b>$1,000 more and $300/mo</b>, Full Service adds calls, chat, review replies, Google profile care, booked-couple emails and deposits.</span><button type="button" class="btn line sm" data-pk="all">See Full Service</button></div>' : '';
+  $('#planBox').innerHTML = '<div class="plan"><h3>Your plan</h3>' + lines + '<div class="tot">' + (SHOWPRICE ? '<span>' + money(q.setup) + ' setup<br><small>then ' + money(q.mo) + ' a month, ' + minTerm(q) + '</small></span>' : '<span>We go over prices together on our call.</span>') + '<span style="text-align:right"><small>We invoice anything you add after our call.<br>Nothing is charged on this page.</small></span></div></div>' + deal + nx;
 }
 $('#svcs').addEventListener('change', function (e) { var c = e.target.closest('[data-svc]'); if (!c || c.disabled) return; P.svc[c.dataset.svc] = c.checked; svcSync(); save(); renderSvc(); });
 $('[data-id="svc"]').addEventListener('click', function (e) {
@@ -1167,7 +1223,9 @@ function svcSync() {
 }
 function planRows() {
   var q = quote();
-  return [['Package', q.pkg ? esc(q.pkg.n) : 'Build your own'], ['Added', q.rest.length ? q.rest.map(function (k) { return esc(svcOf(k).n); }).join(', ') : 'Nothing extra'], ['Price', money(q.setup) + ' setup, then ' + money(q.mo) + '/mo']];
+  var r = [['Package', q.pkg ? esc(q.pkg.n) : 'Build your own'], ['Added', q.rest.length ? q.rest.map(function (k) { return esc(svcOf(k).n); }).join(', ') : 'Nothing extra']];
+  if (SHOWPRICE) r.push(['Price', money(q.setup) + ' setup, then ' + money(q.mo) + '/mo, ' + minTerm(q) + (FOUNDING && (!q.pkg || q.pkg.k === 'core') ? ' (founding venue rate)' : '')]);
+  return r;
 }
 
 /* listings */
@@ -1246,7 +1304,7 @@ function refresh() {
   renderPreview(); renderSlots(); renderSite(); renderBook(); renderWeb(); renderSvc(); renderList(); renderDep(); renderGrow();
 }
 function start() {
-  banner(); bindAll(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
+  banner(); bindAll(); counters(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
   $$('input[name="look.photoMode"]').forEach(function (r) { r.addEventListener('change', renderThumbs); });
   go(P.meta.step || 0);
 }
@@ -1254,7 +1312,24 @@ if (LIVE) {
   $('#steps').style.display = 'none'; $('.nav').style.visibility = 'hidden';
   var ld = document.createElement('div'); ld.className = 'loading'; ld.innerHTML = '<div class="spin"></div>Loading your setup...'; $('#steps').parentNode.insertBefore(ld, $('#steps'));
   fetch(ENG + '?api=prefs&k=' + encodeURIComponent(KEY)).then(function (r) { return r.json(); })
-    .then(function (r) { if (!r.ok) { BAD = 'key'; return; } if (FRESH && r.prefs) { P = merge(P, r.prefs); P.meta = { step: 0, sent: r.sent || '' }; } })
+    .then(function (r) {
+      if (!r.ok) { BAD = 'key'; return; }
+      var sv = typeof r.savedAt === 'string' ? r.savedAt : ''; // newer engines only
+      /* the old shared store moves over only when it clearly belongs to this venue (same venue name as the server copy) */
+      var vn = function (x) { return String(x && x.biz && x.biz.venue || '').trim().toLowerCase(); };
+      if (FRESH && OLDP && r.prefs && vn(OLDP) && vn(OLDP) === vn(r.prefs)) {
+        P = merge(DEF, OLDP); P.meta = { step: 0, sent: (OLDP.meta || {}).sent || '', base: sv, edited: (OLDP.meta || {}).edited || '' }; FRESH = false;
+        P.look.photos = (P.look.photos || []).filter(function (p) { return p && !p.up && !p.err && !/^(tmp|demo)/.test(p.id); }); if (P.look.logo && (P.look.logo.up || /^(tmp|demo)/.test(P.look.logo.id))) P.look.logo = null;
+        try { localStorage.removeItem(OLD_LIVE); } catch (e) {}
+      }
+      if (FRESH) { if (r.prefs) P = merge(P, r.prefs); P.meta = { step: 0, sent: r.sent || '', base: sv }; store(); return; }
+      /* someone sent this setup since this device last saw it, and nothing was changed here after that: show theirs */
+      if (sv && r.prefs && sv > (P.meta.base || '') && sv > (P.meta.edited || '')) {
+        P = merge(freshP(), r.prefs); P.meta = { step: 0, sent: r.sent || '', base: sv };
+        try { NEWER = new Date(sv).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { NEWER = 'recently'; }
+      }
+      store();
+    })
     .catch(function () { BAD = 'net'; })
     .then(function () { ld.remove(); $('#steps').style.display = ''; $('.nav').style.visibility = ''; start(); });
 } else start();
