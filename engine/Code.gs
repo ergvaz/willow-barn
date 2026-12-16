@@ -280,7 +280,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.8';
+const VERSION = '2026-12-16.9';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -323,7 +323,7 @@ function buildVenue(key) {
     APPROVE: SETTINGS.APPROVAL_MODE ? 'first' : (en.approve || 'none'),
     TOUR_APPROVAL: style.indexOf('request') >= 0 && style.indexOf('slots') < 0,
     TOUR_NOTICE_H: 12, TOURS_PER_DAY: 99, PRICE: 'start',
-    EVENT: { minDays: 0, maxMonths: 0, days: [0, 1, 2, 3, 4, 5, 6], blocked: [] },
+    EVENT: { minDays: 0, maxMonths: 0, days: pricedDays(V), blocked: [] },
     BOOK: { style: style.length ? style : ['slots'], sched: fixUrl(bk.sched), book: siteLink(bk.book) },
     ALERTS: { hot: true, all: false, reply: true, tour: true, summary: en.summaryHour === undefined ? -1 : en.summaryHour }, NEVER: [],
     FOLLOWUP_DAYS: DEFAULTS.FOLLOWUP_DAYS.slice(), OWNER_EMAIL: en.ownerEmail || DEFAULTS.OWNER_EMAIL,
@@ -573,12 +573,13 @@ function prefsOnto(V, S) {
   const bsx = Array.isArray(t.bookStyle) ? t.bookStyle.filter(x => ['request', 'slots', 'online'].indexOf(x) >= 0) : [];
   S.BOOK = { style: bsx.length ? bsx : ['slots'], sched: fixUrl(t.schedLink), book: fixUrl(t.bookLink) };
   S.TOUR_APPROVAL = ap.tours === 'owner' || (bsx.indexOf('request') >= 0 && bsx.indexOf('slots') < 0);
-  if (Array.isArray(t.slots)) V.tourTimes = t.slots.map(x => [Number(x[0]), Number(x[1])]);
+  // An empty list on the setup page (skipped) keeps the fact sheet's tour times: it must never switch a live venue off.
+  if (Array.isArray(t.slots) && t.slots.length) V.tourTimes = t.slots.map(x => [Number(x[0]), Number(x[1])]);
   if (t.len) { V.tourMinutes = Number(t.len); V.tourLength = 'about ' + (t.len >= 60 ? (t.len / 60) + (t.len === 60 ? ' hour' : ' hours') : t.len + ' minutes'); }
   if (t.notice) S.TOUR_NOTICE_H = Number(t.notice);
   if (t.perDay) S.TOURS_PER_DAY = Number(t.perDay);
   S.EVENT = { minDays: (Number(ev.minWeeks) || 0) * 7, maxMonths: Number(ev.maxMonths) || 0,
-    days: Array.isArray(ev.days) && ev.days.length ? ev.days.map(Number) : [0, 1, 2, 3, 4, 5, 6], blocked: (ev.blocked || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) };
+    days: Array.isArray(ev.days) && ev.days.length ? ev.days.map(Number) : pricedDays(V), blocked: (ev.blocked || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) };
   S.PRICE = (P.info || {}).price || 'start';
   S.NEVER = ((P.info || {}).never || []).concat((P.info || {}).neverMore ? [P.info.neverMore] : []);
   S.NEVER_DO = clean((P.info || {}).neverDo || '', 600); // setup form: "Anything we must never do or say?" (e.g. never mention the venue down the road)
@@ -649,7 +650,7 @@ function turnOn() {
   const p = props();
   if (!p.getProperty('VENUE')) p.setProperty('VENUE', JSON.stringify({ name: '', engine: '', agencyEmail: '' }));
   setup();
-  Logger.log(BRAND + ' is on, and waiting. Next: Deploy > New deployment > gear > Web app > Execute as Me, Who has access Anyone > Deploy.');
+  Logger.log(BRAND + ' is on, and waiting. Next: Project Settings (gear on the left) > Time zone: pick yours. Then Deploy > New deployment > gear > Web app > Execute as Me, Who has access Anyone > Deploy.');
   Logger.log('Then click Share (top right) and add ' + BRAND + ' as Editor. ' + BRAND + ' does the rest. Nothing is sent to anyone until your setup is checked.');
 }
 /* Every run of a venue copy: is it ready? If not, tell Staygent what is missing (once a day) and send nothing to couples. */
@@ -663,7 +664,23 @@ function venueGate() {
     catch (err) { Logger.log('Links email failed: ' + err); }
   }
   if (!probs.length) {
-    if (to && !p.getProperty('READY_SENT')) { p.setProperty('READY_SENT', String(Date.now())); try { gmailSend(to, '[' + BRAND + '] ' + VENUE.name + ' is ready for test inquiries', 'Every must-have fact is in. Send 5 test inquiries from an address that is not the owner\'s, then go live.', { name: BRAND }); } catch (err) { Logger.log('Ready email failed: ' + err); } }
+    if (to && !p.getProperty('READY_SENT')) {
+      // The public web app runs the settings it was deployed with: a time zone changed after Deploy keeps its pages closed
+      // ("not open yet") until the OWNER makes a new version. Check it before saying "ready".
+      const web = webAppOpen();
+      if (web === false) {
+        const lastW = Number(p.getProperty('WEB_STALE_SENT')) || 0;
+        if (Date.now() - lastW > 20 * 3600 * 1000) {
+          p.setProperty('WEB_STALE_SENT', String(Date.now()));
+          try { gmailSend(to, '[' + BRAND + '] ' + VENUE.name + ': the owner must redeploy once', 'Every fact is in, but the venue\'s web pages (form, tour booking, setup page) still run the settings from before the time zone was set, so they show "not open yet".\n\n' +
+            'The OWNER (not ' + BRAND + ': a redeploy by you would send email from your account) opens the project: Deploy > Manage deployments > pencil > Version: New version > Deploy. Takes 30 seconds; we can do it on a short call.', { name: BRAND }); }
+          catch (err) { Logger.log('Redeploy email failed: ' + err); }
+        }
+        Logger.log('Facts are in, but the web app still runs old settings: the owner must redeploy (new version).');
+        return true;
+      }
+      p.setProperty('READY_SENT', String(Date.now())); try { gmailSend(to, '[' + BRAND + '] ' + VENUE.name + ' is ready for test inquiries', 'Every must-have fact is in, and the venue\'s web pages are open. Send 5 test inquiries from an address that is not the owner\'s, then go live.', { name: BRAND }); } catch (err) { Logger.log('Ready email failed: ' + err); }
+    }
     return true;
   }
   const last = Number(p.getProperty('MISSING_SENT')) || 0;
@@ -674,6 +691,16 @@ function venueGate() {
   }
   Logger.log('Not live yet. Missing: ' + probs.join('; '));
   return false;
+}
+/* Is the venue's public web app open? Asks its own /exec link (?api=look). true / false, or null when it can't tell. */
+function webAppOpen() {
+  if (!engineId()) return null;
+  try {
+    const r = UrlFetchApp.fetch(String(CLIENT.engine) + '?api=look', { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) return null;
+    const j = JSON.parse(r.getContentText());
+    return j && j.ok ? j.open !== false : null;
+  } catch (err) { Logger.log('Web app check: ' + err); return null; }
 }
 /* Chase the setup form (Nate Herk tip): counted from when Staygent got the venue's private links (their copy is switched on).
    Day 2 and day 4 from 9 AM: a friendly reminder to the owner with the setup link. Day 5: Staygent is told to call. Stops once the setup is sent. */
@@ -956,6 +983,7 @@ function availabilityFacts(lead) {
   if (E.minDays && when < Date.now() + E.minDays * DAY) return { status: 'check', why: 'too soon for online booking; the owner checks short-notice dates personally' };
   if (E.maxMonths && when > Date.now() + E.maxMonths * 30.5 * DAY) return { status: 'check', why: 'the calendar is not open that far ahead yet; the owner will reply personally' };
   if (E.days.indexOf(parse(lead.date).getDay()) < 0) return { status: 'closed', options: openNear(lead.date, booked).map(fmtDate), why: 'the venue does not host events on that day of the week' };
+  if (!VENUE.pricing.rows.some(x => x.days.includes(parse(lead.date).getDay()))) return { status: 'check', why: 'that day of the week has no price yet; the owner will reply personally' };
   const p = priceFor(lead.date), b = budgetMax(lead.budget);
   const lo = Math.min.apply(null, VENUE.pricing.rows.filter(r => r.name === p.name).map(r => r.off));
   if (SETTINGS.PRICE === 'none') return { status: 'open', dayType: p.name, season: p.peak ? 'peak season' : 'off-season', fitsBudget: true, priceShared: false };
@@ -2222,6 +2250,11 @@ function bookedSetRaw() {
 }
 
 /* ======================= 12. SMALL HELPERS ======================= */
+/* Days of the week the venue hosts when the setup page hasn't said: the days its price rows cover (all days if none do). */
+function pricedDays(V) {
+  const d = []; (((V || VENUE).pricing || {}).rows || []).forEach(r => (r.days || []).forEach(x => { x = Number(x); if (x >= 0 && x <= 6 && d.indexOf(x) < 0) d.push(x); }));
+  return d.length ? d.sort() : [0, 1, 2, 3, 4, 5, 6];
+}
 function priceFor(s) {
   const d = parse(s), r = VENUE.pricing.rows.find(x => x.days.includes(d.getDay())), peak = VENUE.pricing.peakMonths.includes(d.getMonth());
   return { name: r.name, amt: peak ? r.peak : r.off, peak };
