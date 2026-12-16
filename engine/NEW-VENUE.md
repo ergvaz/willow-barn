@@ -5,23 +5,28 @@ tours land on their calendar, leads stay in their Drive. Staygent never gets a p
 
 ## On the setup call (owner shares screen, about 5 minutes)
 1. Owner opens the Staygent template link and clicks **Make a copy** (Overview page, top right).
+   Signed in to several Google accounts? The copy can open on a "Page not found": go to script.google.com, the copy is under My Projects.
+   Google Workspace accounts may block files shared from outside: then share the template with a personal Gmail they own, or ask their admin.
 2. In the copy: pick **turnOn** in the function menu, click **Run**, then **Allow**.
    Google shows "Google hasn't verified this app": click **Advanced**, then **Go to ... (unsafe)**. It is their own copy, so this is expected.
-3. **Deploy > New deployment > gear > Web app**. Execute as **Me**, who has access **Anyone**. Click **Deploy**, then **Allow** again if asked.
-4. **Share** (top right): add the Staygent address as **Editor**.
+3. **Project Settings** (gear on the left) > **Time zone**: pick the venue's. Do this BEFORE deploying: the web pages keep the time zone they were deployed with,
+   and only the owner can deploy (a deploy by Staygent would send email from Staygent's account).
+4. **Deploy > New deployment > gear > Web app**. Execute as **Me**, who has access **Anyone**. Click **Deploy**, then **Allow** again if asked.
+5. **Share** (top right): add the Staygent address as **Editor**.
 
 ## After the call (Staygent, no owner needed)
-5. Open the copy > Project Settings > Script Properties. Add **VENUE** = the venue file (see `venue-template.json`),
-   and set **Time zone** (same page) to the venue's. `timeZone` in the file must match, or nothing sends.
+6. Open the copy > Project Settings > Script Properties. Add **VENUE** = the venue file (see `venue-template.json`),
+   Check **Time zone** (same page) is the venue's. `timeZone` in the file must match, or nothing sends. If it had to be changed here,
+   the owner must make a new version (Deploy > Manage deployments > pencil > New version): the copy emails Staygent if so.
    Use `engine` = this copy's web app link (Deploy > Manage deployments) and `agencyEmail` = the Staygent inbox.
    If the venue keeps its weddings on other Google calendars, share them with this account and list their ids in `calendars`.
    On those, any all-day event (or 4+ hours on a weekend or evening) blocks the date even without "wedding" in the title.
    `busyRule`: "keywords" = titles only everywhere; "long" = the same rule on the account's own calendar too.
-6. Within 10 minutes the engine emails Staygent the owner's private setup link and a list of anything still missing.
+7. Within 10 minutes the engine emails Staygent the owner's private setup link and a list of anything still missing.
    Nothing reaches couples until the list is empty.
-7. Owner fills in the setup page (connect, voice, tours, approvals). Staygent finishes the venue file from those answers.
-8. "Ready for test inquiries" email arrives. Send 5 test inquiries from an address that is not the owner's.
-9. Add the Claude key (Script Property ANTHROPIC_API_KEY). Point their website form and listing emails at the inbox. Live.
+8. Owner fills in the setup page (connect, voice, tours, approvals). Staygent finishes the venue file from those answers.
+9. "Ready for test inquiries" email arrives. Send 5 test inquiries from an address that is not the owner's.
+10. Add the Claude key (Script Property ANTHROPIC_API_KEY). Point their website form and listing emails at the inbox. Live.
    Week 1 replies wait as Gmail drafts for the owner's OK (approve = all).
 
 ## Updating a venue later
