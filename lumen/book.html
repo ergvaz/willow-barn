@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Instrument+Sans:wght@400..700&amp;family=Instrument+Serif:ital@1&amp;display=swap">
 <link rel="stylesheet" href="pages.css">
 <style>:root{color-scheme:dark;--pg:#16181d;--card:#1e2128;--ink:#f2f0ec;--mut:#b9b5ad;--m:#c8693a;--on:#16181d;--a:#c8693a;--soft:#2a2e37;--ln:rgba(242,240,236,.16);--link:#e08a5b;--top:#16181d;--topink:#f2f0ec;--topmut:#b9b5ad;--bad:#f0a07c;--badbg:#3a2a24;--hf:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;--bf:"Instrument Sans",system-ui,sans-serif;--hw:700;--r:0px;--rb:0px}</style>
+<script>/* real venue link (e=): hide the sample venue's name, tagline and footer before anything paints */ if (/[?&#]e=[\w-]{20,120}(?:&|$)/.test(location.search + '&' + location.hash)) document.documentElement.classList.add('rv-real');</script>
+<style>.rv-real .pg-foot{display:none}.rv-real:not(.rv-ready) .pg-top>*{visibility:hidden}</style>
 </head>
 <body>
 <header class="pg-top"><a href="lumen/" id="pg-name">The Lumen Loft</a><p>A top-floor loft downtown with skyline windows and a rooftop terrace</p></header>
