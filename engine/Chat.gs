@@ -150,7 +150,7 @@ function chatPrices() {
   if (SETTINGS.PRICE === 'none') return 'Pricing depends on the date and guest count, so ' + (VENUE.human || VENUE.owner) + ' walks you through it on a tour.';
   const P = VENUE.pricing;
   return P.rows.map(r => SETTINGS.PRICE === 'range' ? `${r.name}: ${money(r.off)} to ${money(r.peak)}` : `${r.name}: from ${money(r.off)} (off-season) and ${money(r.peak)} (peak season)`).join('; ') +
-    `. Prices include ${P.includesShort}. A ${P.depositPct}% deposit and a signed agreement hold a date.`;
+    `. Prices include ${P.includesShort}.` + (Number(P.depositPct) > 0 ? ` A ${P.depositPct}% deposit and a signed agreement hold a date.` : '');
 }
 
 /* One sentence about a date, from availabilityFacts (worked out in code, never guessed). */

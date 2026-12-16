@@ -212,7 +212,7 @@ function asContext(D) {
   head.push(`TODAY: ${Utilities.formatDate(now, Session.getScriptTimeZone(), "EEEE, MMMM d, yyyy 'at' h:mm a")} (venue time).`);
   head.push(`VENUE: ${VENUE.name}. Owner: ${VENUE.human || VENUE.owner}. ${VENUE.tagline || ''} Phone ${VENUE.phone}. Address ${VENUE.address}.`);
   head.push('PRICING (venue fee): ' + P.rows.map(r => `${r.name} ${money0(r.peak)} peak / ${money0(r.off)} off-season`).join('; ') +
-    `. Peak months: ${P.peakMonths.map(m => asMonthName(m)).join(', ')}. Deposit ${P.depositPct}%, balance ${P.balanceDays} days before. Includes ${P.includesShort}. Price sharing setting: ${SETTINGS.PRICE}.`);
+    `. Peak months: ${P.peakMonths.map(m => asMonthName(m)).join(', ')}. ${Number(P.depositPct) > 0 ? 'Deposit ' + P.depositPct + '%, b' : 'Deposit not set, b'}alance ${P.balanceDays} days before. Includes ${P.includesShort}. Price sharing setting: ${SETTINGS.PRICE}.`);
   head.push(`TOUR TIMES: ${VENUE.tourTimes.map(t => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t[0]] + ' ' + asHour(t[1])).join(', ')}; ${VENUE.tourLength}.`);
   head.push('VENUE FACTS, FAQ AND KNOWLEDGE BASE:\n' + venueFacts());
   const P2 = SITE === 'willow' ? loadPrefs() : {};

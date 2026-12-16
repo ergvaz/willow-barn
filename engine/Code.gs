@@ -186,7 +186,7 @@ function clientVenue(j) {
   const mins = num(j.tourMinutes) || 45, cap = num(j.capacity);
   return {
     name: s(j.name, 80), owner: s(j.owner, 40), phone: s(j.phone, 30), address: s(j.address, 200), directions: s(j.directions, 300), meetSpot: s(j.meetSpot, 200),
-    tagline: s(j.tagline, 140), heroUrl: s(j.heroUrl, 300),
+    tagline: s(j.tagline, 140), heroUrl: s(j.heroUrl, 300), arrive: s(j.arrive, 300), loadIn: s(j.loadIn, 300), dayOf: s(j.dayOf, 400),
     colors: { main: hex(c.main, '#1f2937'), soft: hex(c.soft, '#f3f4f6'), accent: hex(c.accent, '#b08d57'), ink: hex(c.ink, '#111827'), paper: hex(c.paper, '#ffffff') },
     capacity: cap, mainRoom: s(j.mainRoom, 60) || 'our main space', overflowText: s(j.overflowText, 200),
     pricing: { peakMonths: Array.isArray(pr.peakMonths) ? pr.peakMonths.map(Number) : [4, 5, 6, 7, 8, 9], depositPct: num(pr.depositPct), balanceDays: num(pr.balanceDays) || 60,
@@ -704,7 +704,7 @@ function availabilityFacts(lead) {
 /* ======================= 6. WRITING REPLIES ======================= */
 function venueFacts() {
   return [`Capacity ${VENUE.capacity} seated in ${VENUE.mainRoom}` + (VENUE.overflowText ? `; for more guests ${VENUE.overflowText}.` : '. There is no option for more guests.'),
-    `Prices include ${VENUE.pricing.includesShort}. Deposit ${VENUE.pricing.depositPct}%, balance due ${VENUE.pricing.balanceDays} days before.`,
+    `Prices include ${VENUE.pricing.includesShort}.` + (Number(VENUE.pricing.depositPct) > 0 ? ` Deposit ${VENUE.pricing.depositPct}%, balance due ${VENUE.pricing.balanceDays} days before.` : ` Balance due ${VENUE.pricing.balanceDays} days before.`),
     `Tours take ${VENUE.tourLength}, ${VENUE.tourDays || 'by appointment'}. Address: ${VENUE.address}. ${VENUE.directions}`]
     .concat(VENUE.faq.map(f => f[0] + ': ' + f[2])).concat(SITE === 'willow' && loadPrefs().facts ? ['FACT SHEET FROM THE VENUE:\n' + loadPrefs().facts] : []).concat(kbFacts()).join('\n');
 }
@@ -1938,9 +1938,10 @@ function afterTour(row) {
       `Thank you for coming out to see ${VENUE.name} today! I hope it gave you a good feel for the place.`) +
       `\n\nIf any questions came up on the drive home, just reply here. ${keen ? ns.text : ''}`.trim(), Object.assign({ pre: 'Thank you for visiting', title: 'Thank you for visiting' }, btn));
   } else if (step === 1 && now - t0 >= 14 * H && new Date().getHours() >= 9) {
-    const P = VENUE.pricing, price = f && open && f.price ? ` ${f.dayType} dates in ${f.season} start at ${money(f.price)}.` : '';
-    send(`Here's a quick recap of your visit, so it's all in one place.${l.date ? `\n\nYour date: ${fmtDate(l.date)}${open ? ', still open as of this morning.' : '.'}` : ''}${price} That includes ${P.includesShort}.` +
-      `\n\nA signed agreement and a ${P.depositPct}% deposit hold the date. ${ns.text}`, Object.assign({ pre: 'Your visit, in one place', title: 'Your visit, in one place' }, btn));
+    const P = VENUE.pricing, price = f && open && f.price && SETTINGS.PRICE !== 'none' ? ` ${f.dayType} dates in ${f.season} start at ${money(f.price)}, which includes ${P.includesShort}.` : '';
+    const hold = Number(P.depositPct) > 0 ? `A signed agreement and a ${P.depositPct}% deposit hold the date. ` : '';
+    send(`Here's a quick recap of your visit, so it's all in one place.${l.date ? `\n\nYour date: ${fmtDate(l.date)}${open ? ', still open as of this morning.' : '.'}` : ''}${price}` +
+      `\n\n${hold}${ns.text}`, Object.assign({ pre: 'Your visit, in one place', title: 'Your visit, in one place' }, btn));
   } else if (step === 2 && now - t0 >= 4 * DAY) {
     send(l.outcome === 'assumed' ? `Just checking in: any questions I can help with? I'm happy to help with anything, from guest count to the timeline of the day, or to set up another visit.`
       : `Just checking in: did any questions come up after your tour? I'm happy to help with anything, from guest count to the timeline of the day.`, { pre: 'Any questions?' });

@@ -36,7 +36,8 @@ const BK_VENDORS = [['caterer', 'Caterer'], ['planner', 'Planner or coordinator'
 const BK_GRACE = 2 * DAY; // a step that missed its day by more than this is skipped, never sent late
 const BK_LEAD_PAUSES = ['tap', 'texted', 'called'];
 
-/* Day-of info for the week-out email. Change these lines for each venue. Empty = a general note with the address. */
+/* Day-of info for the week-out email, for the three SAMPLE venues only. A real venue's copy uses its own VENUE facts
+   (arrive, loadIn, dayOf in venue-template.json) and, when those are empty, a neutral line: never these. */
 const BOOKED_DAYOF = {
   willow: {
     arrive: 'The barn is yours from 10 AM. Hannah meets you at the barn doors and walks you through the day.',
@@ -193,8 +194,9 @@ function bkText(step, x) {
   const dUrl = detailsUrl(x.key), bdays = Number((V.pricing || {}).balanceDays) || 60;
   const hc = x.saved && Number(x.saved.headcount) > 0 ? Number(x.saved.headcount) : 0;
   const dayOf = () => {
-    const d = BOOKED_DAYOF[SITE] || {};
-    return [{ title: 'Arrival', text: d.arrive || V.meetSpot || '' }, { title: 'Vendor load-in', text: d.loadIn || 'Your vendors can call us to set a load-in time.' },
+    // A real venue's copy (CLIENT) only ever uses its own facts (VENUE property: arrive, loadIn, dayOf), never the sample venues' lines.
+    const d = CLIENT ? { arrive: V.arrive, loadIn: V.loadIn, day: V.dayOf } : Object.assign({}, BOOKED_DAYOF[SITE] || {}, V.arrive ? { arrive: V.arrive } : {}, V.loadIn ? { loadIn: V.loadIn } : {}, V.dayOf ? { day: V.dayOf } : {});
+    return [{ title: 'Arrival', text: d.arrive || V.meetSpot || 'We will confirm your arrival time with you before the day.' }, { title: 'Vendor load-in', text: d.loadIn || 'Your vendors can call us to set a load-in time.' },
       { title: 'On the day', text: d.day || '' }, { title: 'Getting here', text: [V.address, V.directions].filter(Boolean).join('. ') }].filter(i => i.text);
   };
   const detailsBtn = label => dUrl ? [{ label: label || 'Share your final details', url: dUrl, primary: true }] : [];
