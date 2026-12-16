@@ -275,7 +275,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.1';
+const VERSION = '2026-12-16.2';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -748,11 +748,13 @@ function sendFirst(row, lead, body, facts, into, notes) {
   let res;
   try { res = sendMail(l.email, subj, mail.text, mail.html, into, draft); }
   catch (err) {
-    Logger.log('First reply failed for ' + l.id + ': ' + err);
+    if (isPaused(err)) { update(row, { status: 'Reply failed', lastNote: 'Paused by the hourly email limit, goes out next hour' }); return { failed: true, paused: true }; }
+    logErr('First reply', err, l.id);
     const n = (Number(props().getProperty('RFN_' + l.id)) || 0) + 1; props().setProperty('RFN_' + l.id, String(n));
     update(row, { status: 'Reply failed', lastNote: 'First reply failed (' + n + ' of 3): ' + clean(String(err), 120) });
     if (n >= 3 && !props().getProperty('RFA_' + l.id)) {
       props().setProperty('RFA_' + l.id, String(Date.now()));
+      agencyAlert('first reply failed 3 times', `${l.name} (${l.id}) never got our first reply: Gmail refused it 3 times (${clean(String(err), 160)}). The owner was asked to reply personally.`);
       alertOwner('Reply failed: ' + l.name, `${asked}${extra}\n\nWe tried to email them 3 times and Gmail refused. Please reply to them yourself: ${l.email}${l.phone ? ', phone ' + l.phone : ''}.`, null,
         { badge: 'Needs you', tone: 'hot', title: 'We couldn\'t email ' + fn, body: 'Gmail refused our reply 3 times. Please reach them yourself.', quote, facts: leadFacts(l), buttons: sheetButtons() });
     }
@@ -922,6 +924,7 @@ function answerReply(l, text) {
 function askClaude(system, user) {
   const key = props().getProperty('ANTHROPIC_API_KEY');
   if (!key) return null;
+  if (!useAi()) { Logger.log('AI off for the month (cost limit): template reply'); return null; }
   try {
     const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -929,12 +932,13 @@ function askClaude(system, user) {
       payload: JSON.stringify({ model: SETTINGS.MODEL, max_tokens: 4000, output_config: { effort: 'low' }, fallbacks: 'default',
         system, messages: [{ role: 'user', content: user }] })
     });
-    if (res.getResponseCode() !== 200) { Logger.log('Claude error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300)); return null; }
+    if (res.getResponseCode() !== 200) { logErr('AI reply', 'Claude error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200)); return null; }
     const j = JSON.parse(res.getContentText());
+    try { countAi(j.usage); } catch (e) { Logger.log('Usage count failed: ' + e); }
     if (j.stop_reason === 'refusal' || j.stop_reason === 'max_tokens') return null;
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
     return text.length > 20 ? text : null;
-  } catch (err) { Logger.log('Claude call failed: ' + err); return null; }
+  } catch (err) { logErr('AI reply', err); return null; }
 }
 
 function faqAnswers(text) { return VENUE.faq.filter(f => f[1].test(text || '')).map(f => f[2]); }
@@ -1122,23 +1126,24 @@ function tickRun() {
   if (!venueGate()) return; // a venue copy with missing facts sends nothing
   const now = Date.now();
   if (!props().getProperty('W1_SINCE')) props().setProperty('W1_SINCE', String(now));
-  try { morningSummary(); } catch (err) { Logger.log('Summary failed: ' + err); }
-  try { queuedInquiries(); } catch (err) { Logger.log('Queued inquiries failed: ' + err); }
+  try { errorDigest(); } catch (err) { Logger.log('Error digest failed: ' + err); }
+  try { morningSummary(); } catch (err) { logErr('Summary', err); }
+  try { queuedInquiries(); } catch (err) { logErr('Queued inquiries', err); }
   let all = rows();
   Object.keys(VENUES).forEach(k => { // every venue's inbox and calendar
     useVenue(k);
-    try { readInbox(all); } catch (err) { Logger.log('Inbox failed for ' + k + ': ' + err); }
-    try { spotSchedulerTours(all); } catch (err) { Logger.log('Scheduler check failed for ' + k + ': ' + err); }
-    try { spotBookedOnCalendar(all); } catch (err) { Logger.log('Booked check failed for ' + k + ': ' + err); }
+    try { readInbox(all); } catch (err) { logErr('Inbox (' + k + ')', err); }
+    try { spotSchedulerTours(all); } catch (err) { logErr('Scheduler check (' + k + ')', err); }
+    try { spotBookedOnCalendar(all); } catch (err) { logErr('Booked check (' + k + ')', err); }
   });
   all = rows();
-  try { unfinishedTick(all); } catch (err) { Logger.log('Unfinished bookings failed: ' + err); }
-  try { welcomeBack(all); } catch (err) { Logger.log('Welcome back failed: ' + err); }
-  all.forEach(row => { try { tickLeadLocked(row, now); } catch (err) { Logger.log('Lead ' + row.lead.id + ' failed: ' + err); } }); // one bad lead never stops the rest
-  try { afterWedding(); } catch (err) { Logger.log('After-wedding failed: ' + err); }
-  if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { Logger.log('Booked emails failed: ' + err); }
-  if (typeof textingTick === 'function') try { textingTick(); } catch (err) { Logger.log('Texting failed: ' + err); }
-  if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { Logger.log('Reviews failed: ' + err); }
+  try { unfinishedTick(all); } catch (err) { logErr('Unfinished bookings', err); }
+  try { welcomeBack(all); } catch (err) { logErr('Welcome back', err); }
+  all.forEach(row => { try { tickLeadLocked(row, now); } catch (err) { logErr('Lead', err, row.lead.id); } }); // one bad lead never stops the rest
+  try { afterWedding(); } catch (err) { logErr('After-wedding', err); }
+  if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { logErr('Booked emails', err); }
+  if (typeof textingTick === 'function') try { textingTick(); } catch (err) { logErr('Texting', err); }
+  if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { logErr('Reviews', err); }
 }
 /* A tap on a tour button (bookTour), an owner link or a new inquiry may change this lead while tick works on it: take the script lock
    (short wait; busy = skip this lead until the next run), re-read the row, and work on what the sheet says now. */
@@ -1165,10 +1170,12 @@ function trySend(row, key, what, fn) {
   const l = row.lead, k = 'TRY_' + l.id + '_' + key;
   try { fn(); props().deleteProperty(k); return 'sent'; }
   catch (err) {
+    if (isPaused(err)) return 'retry'; // hourly limit: not a failure, it goes out next hour
     const n = (Number(props().getProperty(k)) || 0) + 1; props().setProperty(k, String(n));
-    Logger.log(what + ' failed for ' + l.id + ' (' + n + ' of 3): ' + err);
+    logErr(what + ' (try ' + n + ' of 3)', err, l.id);
     if (n < 3) return 'retry';
     props().deleteProperty(k);
+    agencyAlert('a ' + what + ' could not be sent', `${l.name} (${l.id}): Gmail refused the ${what} 3 times (${clean(String(err), 160)}). The owner was told and nothing more will be tried.`);
     alertOwner('Couldn\'t send: ' + l.name, `We tried 3 times to send ${l.name} the ${what} and Gmail refused (${clean(String(err), 160)}). Nothing more will be tried for it. Their email: ${l.email}${l.phone ? ', phone ' + l.phone : ''}.`, null,
       { badge: 'Needs you', tone: 'hot', title: 'The ' + what + ' to ' + first(l.name) + ' didn\'t go out', body: 'Gmail refused it 3 times, so we stopped trying. You may want to reach them yourself.', facts: leadFacts(l), buttons: gmailButtons('thread', l.threadId) });
     return 'gave up';
@@ -1182,9 +1189,9 @@ function dayWord(t) {
 function tickLead(row, now) {
     const l = row.lead;
     useVenue(siteOf(l)); // every row is worked on as its own venue
-    if (l.status === 'Reply failed') { try { retryFirst(row); } catch (err) { Logger.log('First reply retry failed for ' + l.id + ': ' + err); } }
-    try { checkReplies(row); } catch (err) { Logger.log('Reply check failed for ' + l.id + ': ' + err); }
-    if (l.status === 'Tour booked' && l.tourAt && Number(l.tourAt) > now) { try { if (tourChanged(row)) return; } catch (err) { Logger.log('Tour check failed for ' + l.id + ': ' + err); } }
+    if (l.status === 'Reply failed') { try { retryFirst(row); } catch (err) { logErr('First reply retry', err, l.id); } }
+    try { checkReplies(row); } catch (err) { logErr('Reply check', err, l.id); }
+    if (l.status === 'Tour booked' && l.tourAt && Number(l.tourAt) > now) { try { if (tourChanged(row)) return; } catch (err) { logErr('Tour check', err, l.id); } }
     const moving = /^Tour (booked|requested)$/.test(l.status) && l.tourAt && props().getProperty('MV_' + l.id) === String(Number(l.tourAt));
     if (moving) { // they asked to move it: no reminders and no "how did it go?" for a time they don't plan to keep
       if (now >= Number(l.tourAt) + VENUE.tourMinutes * 60000) {
@@ -1205,10 +1212,10 @@ function tickLead(row, now) {
           if (r === 'sent' && typeof smsTourReminder === 'function') try { smsTourReminder(row, '2'); } catch (err) { Logger.log('Text reminder failed: ' + err); }
         }
       } else if (now >= t + VENUE.tourMinutes * 60000) {
-        try { tourEnded(row); } catch (err) { Logger.log('Tour end failed for ' + l.id + ': ' + err); }
+        try { tourEnded(row); } catch (err) { logErr('Tour end', err, l.id); }
       }
     }
-    if (l.status === 'Toured' || l.status === 'No-show') { try { afterTour(row); } catch (err) { Logger.log('After-tour failed for ' + l.id + ': ' + err); } }
+    if (l.status === 'Toured' || l.status === 'No-show') { try { afterTour(row); } catch (err) { logErr('After-tour', err, l.id); } }
     if (l.needsAt) { try { nudgeOwner(row); } catch (err) { Logger.log(err); } }
     if (l.status === 'Inquiry') {
       // Follow-ups count from the last email that really went out (an approved draft counts when the owner sent it), at least 20 hours apart, one per run.
@@ -1445,6 +1452,7 @@ function stripQuote(t) {
 function hasGmailApi() { try { return typeof Gmail !== 'undefined' && !!Gmail.Users; } catch (e) { return false; } }
 
 function sendMail(to, subject, text, html, thread, draft) {
+  if (!draft) sendGuard(); // hourly cap: throws a paused error, callers keep the email for later
   if (!hasGmailApi()) { // fallback: still sends, but each email starts its own thread
     if (draft) GmailApp.createDraft(to, subject, text, { htmlBody: html, name: VENUE.name });
     else GmailApp.sendEmail(to, subject, text, { htmlBody: html, name: VENUE.name });
@@ -1514,6 +1522,99 @@ function alertOwner(subject, body, kind, x) {
   } catch (err) { Logger.log('Alert design failed: ' + err); }
   GmailApp.sendEmail(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), '[' + VENUE.name + '] ' + subject, body + '\n\n--\n' + BRAND + ', engine version ' + VERSION, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
 }
+/* ======================= 9b. FAIL-SAFES ======================= */
+/* Staygent pays for every venue's AI and email, and a bug must never mass-email couples. So:
+   - every error is written to an "Errors" tab and Staygent gets one digest a day (logErr, errorDigest);
+   - a send that gave up after 3 tries is also told to Staygent right away (agencyAlert);
+   - more than SEND_CAP couple emails in one hour pauses couple emails until the next hour (sendGuard); Staygent and the owner hear once;
+   - AI calls and emails are counted per month with an estimated cost; over COST_ALERT dollars Staygent hears once a month,
+     and over 4x that the AI stops and the built-in templates write the replies until next month (useAi, countAi).
+   Limits can be changed per venue with Script Properties SEND_CAP and COST_ALERT. */
+const SAFE = { SEND_CAP: 40, COST_ALERT: 25, AI_IN_PER_M: 4, AI_OUT_PER_M: 20 }; // Claude Opus 5.5: $4 in / $20 out per million tokens
+function safeNum(k) { const v = Number(props().getProperty(k)); return v > 0 ? v : SAFE[k]; }
+function safeState() { let o = null; try { o = JSON.parse(props().getProperty('SAFE_STATE') || 'null'); } catch (e) { o = null; } return o && typeof o === 'object' ? o : {}; }
+function saveSafe(o) { props().setProperty('SAFE_STATE', JSON.stringify(o)); }
+function hourKey(t) { return Utilities.formatDate(new Date(t || Date.now()), Session.getScriptTimeZone(), 'yyyy-MM-dd HH'); }
+function monthKey(t) { return Utilities.formatDate(new Date(t || Date.now()), Session.getScriptTimeZone(), 'yyyy-MM'); }
+function newMonth(o, m) { if (o.m !== m) { o.m = m; o.ai = 0; o.inTok = 0; o.outTok = 0; o.mail = 0; o.costAlert = ''; } return o; }
+/* Who hears about problems: Staygent. In a venue's own copy that is CLIENT.agencyEmail; on our own copy, the account running it. */
+function agencyTo() {
+  if (CLIENT) return String(CLIENT.agencyEmail || '').trim();
+  try { return Session.getEffectiveUser().getEmail(); } catch (e) { return ''; }
+}
+function agencyAlert(subject, text) {
+  const to = agencyTo(); if (!to) return false;
+  try { GmailApp.sendEmail(to, '[' + BRAND + '] ' + (VENUE.name || 'Venue') + ': ' + subject, text + '\n\n--\nEngine version ' + VERSION, { name: BRAND }); return true; }
+  catch (err) { Logger.log('Agency alert failed: ' + err); return false; }
+}
+/* Write an error down (Errors tab + log). Never throws: logging must not break the run it reports on. */
+function logErr(where, err, leadId) {
+  const msg = clean(String(err && err.message ? err.message : err), 300);
+  Logger.log(where + ' failed' + (leadId ? ' for ' + leadId : '') + ': ' + msg);
+  try {
+    const id = props().getProperty('SHEET_ID'); if (!id) return;
+    const ss = SpreadsheetApp.openById(id);
+    let sh = ss.getSheetByName('Errors');
+    if (!sh) { sh = ss.insertSheet('Errors'); sh.appendRow(['When', 'Where', 'Lead', 'What went wrong']); }
+    sh.appendRow([new Date(), where, leadId || '', msg]);
+    const n = sh.getLastRow(); if (n > 600) sh.deleteRows(2, n - 500); // keep the newest 500
+  } catch (e) { Logger.log('Error log failed: ' + e); }
+}
+/* Once a day from 7 AM venue time: errors since the last report, grouped by place, to Staygent. Nothing is sent on a clean day. */
+function errorDigest() {
+  const now = new Date(), p = props(), today = iso(now);
+  if (now.getHours() < 7 || p.getProperty('ERR_DIGEST') === today) return;
+  const since = Number(p.getProperty('ERR_DIGEST_AT')) || Date.now() - DAY; // each error is reported once
+  p.setProperty('ERR_DIGEST', today); p.setProperty('ERR_DIGEST_AT', String(Date.now()));
+  const id = p.getProperty('SHEET_ID'); if (!id) return;
+  const sh = SpreadsheetApp.openById(id).getSheetByName('Errors'); if (!sh || sh.getLastRow() < 2) return;
+  const list = sh.getDataRange().getValues().slice(1).filter(r => new Date(r[0]).getTime() >= since);
+  if (!list.length) return;
+  const by = {}; list.forEach(r => { by[r[1]] = (by[r[1]] || 0) + 1; });
+  const lines = Object.keys(by).sort((a, b) => by[b] - by[a]).map(k => '- ' + k + ': ' + by[k]);
+  const last = list.slice(-10).reverse().map(r => Utilities.formatDate(new Date(r[0]), Session.getScriptTimeZone(), 'MMM d h:mm a') + '  ' + r[1] + (r[2] ? ' (' + r[2] + ')' : '') + ': ' + r[3]);
+  agencyAlert(list.length + ' error' + (list.length === 1 ? '' : 's') + ' since the last report',
+    'Errors by place:\n' + lines.join('\n') + '\n\nLatest:\n' + last.join('\n') + '\n\nAll errors: https://docs.google.com/spreadsheets/d/' + id + ' (Errors tab)');
+}
+/* Called by sendMail before every email to a couple. Over the hourly cap it throws a "paused" error, so callers keep the email for later. */
+function sendGuard() {
+  const o = newMonth(safeState(), monthKey()), h = hourKey();
+  if (o.h !== h) { o.h = h; o.n = 0; }
+  const cap = safeNum('SEND_CAP');
+  if (o.n >= cap) {
+    if (o.capAlert !== h) {
+      o.capAlert = h; saveSafe(o);
+      const t = `More than ${cap} emails to couples went out in one hour, which is far more than normal. Emails to couples are paused until the next hour, then they go out as usual. Nothing is lost.`;
+      logErr('Hourly send limit', 'paused after ' + cap + ' emails in hour ' + h);
+      agencyAlert('emails paused (hourly limit)', t + '\n\nIf this keeps happening, check the lead sheet for a loop or a spam flood. Limit: Script Property SEND_CAP.');
+      try { alertOwner('Emails paused for an hour', t + ' Staygent has been told.', null, { badge: 'Paused', tone: 'hot', title: 'Emails to couples paused for an hour', body: t + ' Staygent has been told.' }); } catch (e) { Logger.log(e); }
+    }
+    const err = new Error('Paused: hourly send limit (' + cap + ')'); err.paused = true; throw err;
+  }
+  o.n = (o.n || 0) + 1; o.mail = (o.mail || 0) + 1;
+  saveSafe(o);
+}
+function isPaused(err) { return !!(err && (err.paused || /^(Error: )?Paused: hourly send limit/.test(String(err.message || err)))); }
+function monthCost(o) { return ((o.inTok || 0) * safeNum('AI_IN_PER_M') + (o.outTok || 0) * safeNum('AI_OUT_PER_M')) / 1e6; }
+/* AI budget for the month. False = past 4x the alert amount: templates write the replies until next month. */
+function useAi() { const o = safeState(); return o.m !== monthKey() || monthCost(o) < safeNum('COST_ALERT') * 4; }
+function countAi(usage) {
+  const u = usage || {}, m = monthKey(), o = newMonth(safeState(), m);
+  o.ai = (o.ai || 0) + 1;
+  o.inTok = (o.inTok || 0) + (Number(u.input_tokens) || 0) + (Number(u.cache_read_input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0);
+  o.outTok = (o.outTok || 0) + (Number(u.output_tokens) || 0);
+  const cost = monthCost(o), lim = safeNum('COST_ALERT'), level = cost >= lim * 4 ? 'stop' : cost >= lim ? 'alert' : '';
+  const tell = level && o.costAlert !== m + level && !(level === 'alert' && o.costAlert === m + 'stop');
+  if (tell) o.costAlert = m + level;
+  saveSafe(o);
+  if (tell) agencyAlert(level === 'stop' ? 'AI paused for the month (cost limit)' : 'AI cost over $' + lim + ' this month',
+    `This month so far: about $${cost.toFixed(2)} in AI (${o.ai} AI replies, ${o.mail || 0} emails to couples).\n` +
+    (level === 'stop' ? `That is 4 times the $${lim} alert, so the AI is off until next month. Replies still go out, written by the built-in templates.` : `The alert is set at $${lim}. At $${lim * 4} the AI switches off for the month and templates write the replies.`) +
+    `\n\nIf it looks wrong, check the lead sheet for spam. Limit: Script Property COST_ALERT (dollars).`);
+}
+/* This month's counts (admin page and tests). */
+function usageNow() { const o = safeState(), m = monthKey(); return o.m === m ? { month: m, ai: o.ai || 0, emails: o.mail || 0, cost: Math.round(monthCost(o) * 100) / 100, aiOn: useAi() } : { month: m, ai: 0, emails: 0, cost: 0, aiOn: true }; }
+
 /* Rows for an owner alert about one lead. Empty values are skipped by the email builder. */
 function leadFacts(l) {
   return [['Couple', l.name + (l.partner ? ' and ' + l.partner : '')], ['Event', l.type && l.type !== 'Wedding' ? l.type : ''],
@@ -2506,7 +2607,7 @@ function sentAgain(row, lead, started) {
   }
   const body = `Thanks for writing again! I have everything you sent, so we'll keep it all in this one email.` +
     (tour ? `\n\nYour tour is set for ${fmtTime(Number(l.tourAt))}.` : '') + (lead.message || changed ? ` ${VENUE.human} will look at your new note and reply here.` : ` Any questions, just reply here.`);
-  threadSend(row, body, { pre: 'We have your note', noDraft: true });
+  try { threadSend(row, body, { pre: 'We have your note', noDraft: true }); } catch (err) { logErr('Wrote-again note', err, l.id); } // the inquiry is saved either way: never an error for the couple
   return done;
 }
 function joinCouple(row, lead, started) {
@@ -2516,7 +2617,8 @@ function joinCouple(row, lead, started) {
   const jslots = !tour && l.status === 'Inquiry' && useOurTimes() ? offerSlots(3) : [], noT = !tour && l.status === 'Inquiry' && useOurTimes() && !jslots.length && !schedLink();
   const body = `Looks like you and ${first(l.name)} both reached out, so I've added you to this email and you're both in the loop.` +
     (tour ? `\n\nYour tour is set for ${fmtTime(Number(l.tourAt))}. See you both then!` : l.status === 'Inquiry' && canTour() ? (noT ? `\n\nThe best way to picture your day is to walk it. Reply with a few days that suit you and I'll set up a visit.` : `\n\nThe best way to picture your day is to walk it. Tap a tour time below.`) : `\n\nAny questions, just reply here.`);
-  threadSend(row, body, { hi: first(lead.name) + ' and ' + first(l.name), slots: jslots, links: !tour && l.status === 'Inquiry', pre: 'You\'re both in the loop' });
+  try { threadSend(row, body, { hi: first(lead.name) + ' and ' + first(l.name), slots: jslots, links: !tour && l.status === 'Inquiry', pre: 'You\'re both in the loop' }); }
+  catch (err) { logErr('Partner joined note', err, l.id); } // saved and the owner is told below: never an error for the couple
   update(row, { lastNote: 'Partner joined: ' + lead.email });
   alertOwner('Same couple: ' + lead.name + ' joined ' + l.name, `${lead.name} (${lead.email}) wrote in too. They look like the same couple as ${l.name}, so we added them to the same email thread instead of starting over.`, null,
     { badge: 'Same couple', tone: 'info', title: first(lead.name) + ' joined ' + first(l.name) + '\'s conversation', body: `They wrote in from ${lead.email}. We added them to the same email thread instead of sending a second first reply.`,
@@ -2644,7 +2746,7 @@ function readInbox(all) {
     try {
       handleInboxThread(th, all, known, leadBy, clients, tab);
       th.addLabel(seen); // only once the thread is fully handled: a failure is tried again on the next run
-    } catch (err) { Logger.log('Inbox thread failed: ' + err); }
+    } catch (err) { logErr('Inbox thread', err); }
   });
 }
 function handleInboxThread(th, all, known, leadBy, clients, tab) {
