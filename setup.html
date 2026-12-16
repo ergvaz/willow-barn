@@ -272,7 +272,8 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
 .pk button[data-pk]{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:1px solid var(--line);border-radius:20px;background:#fff;padding:18px;text-align:left;transition:border-color .2s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease)}
 .pk button[data-pk]:hover{border-color:#d0d0d0}
 .pk button[data-pk].on{border-color:var(--fg);background:var(--panel);box-shadow:inset 0 0 0 .5px var(--fg)}
-.pk b{display:block;font-size:15.5px;font-weight:500;letter-spacing:-.01em}.pk .p{display:block;font-weight:600;font-size:22px;letter-spacing:-.03em;margin:8px 0 4px}.pk .p small{font-size:14px;font-weight:400;color:var(--muted);letter-spacing:0}.pk small{display:block;color:var(--muted);font-size:13.5px}.pk .sv2{display:inline-block;font-size:12px;font-weight:500;background:var(--okl);color:var(--okd);border-radius:999px;padding:2px 9px;margin-top:10px}
+.pk b{display:block;font-size:15.5px;font-weight:500;letter-spacing:-.01em}.pk .p{display:block;font-weight:600;font-size:22px;letter-spacing:-.03em;margin:8px 0 4px}.pk .p small{font-size:14px;font-weight:400;color:var(--muted);letter-spacing:0}.pk small{display:block;color:var(--muted);font-size:13.5px}.pk .gl{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}.covers{margin:16px 0 0;border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:#fff;font-size:14.5px}.covers ul{margin:8px 0 6px;padding-left:18px}.covers li{margin:3px 0}.covers small{color:var(--muted);font-size:13px}
+.pk .sv2{display:inline-block;font-size:12px;font-weight:500;background:var(--okl);color:var(--okd);border-radius:999px;padding:2px 9px;margin-top:10px}
 @media(max-width:599px){.sv{display:grid;grid-template-columns:20px minmax(0,1fr);column-gap:13px}.sv .pr{grid-column:2;text-align:left;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:0}.sv .pr small{display:inline}.plan .tot{flex-direction:column;gap:8px}.plan .tot>span:last-child{text-align:left!important}}
 .plan .tot small{display:inline-block;line-height:1.45;margin-top:2px}
 .lrow{border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 10px}
@@ -307,6 +308,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
   <div class="pk" id="pk"></div>
   <div class="svcs" id="svcs"></div>
   <div id="planBox"></div>
+  <div class="covers" id="covers"><b>What your monthly covers</b><ul><li>We watch it every day and fix anything that breaks, same day if it's urgent</li><li>Small changes and updated facts (prices, dates, tour times) within 3 days</li><li>A results email from us every month with your numbers</li><li>Nobody on your team learns anything new. Your inbox and calendar stay the same.</li></ul><small>New services are priced on their own, and you can add them any time.</small></div>
  </div>
 </section>
 
@@ -1154,9 +1156,9 @@ function learnMore(k) {
 }
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-lm]'); if (!b) return; e.preventDefault(); e.stopPropagation(); learnMore(b.dataset.lm); }, true);
 var PKG = [
-  { k: 'core', n: 'Reply', has: [], setup: FOUNDING ? 450 : 1500, mo: 400, d: 'Fast answers built into your current site' },
-  { k: 'launch', n: 'Launch', has: ['web', 'listings', 'quote', 'guide'], setup: 3000, mo: 400, d: 'Plus a new website, listing sites, quote calculator and pricing guide' },
-  { k: 'all', n: 'Full Service', has: ['web', 'listings', 'quote', 'guide', 'calls', 'chat', 'reviews', 'gbp', 'booked', 'deposits'], setup: 4000, mo: 700, d: 'Plus calls, chat, review replies, Google profile care, booked-couple emails and deposits' }
+  { k: 'core', n: 'Reply', g: 'More tours', has: [], setup: FOUNDING ? 450 : 1500, mo: 400, d: 'Fast answers built into your current site' },
+  { k: 'launch', n: 'Launch', g: 'More tours, bigger bookings', has: ['web', 'listings', 'quote', 'guide'], setup: 3000, mo: 400, d: 'Reply, plus a new website, listing sites, quote calculator and pricing guide' },
+  { k: 'all', n: 'Full Service', g: 'More tours, bigger bookings, fewer hours', has: ['web', 'listings', 'quote', 'guide', 'calls', 'chat', 'reviews', 'gbp', 'booked', 'deposits'], setup: 4000, mo: 700, d: 'Launch, plus calls, chat, review replies, Google profile care, booked-couple emails and deposits' }
 ];
 var EXTRA = SVC.filter(function (x) { return !x.lock; }).map(function (x) { return x.k; });
 function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
@@ -1192,9 +1194,9 @@ function renderSvc() {
   var q = quote(), ks = picked();
   if (!SHOWPRICE) $('#svcLead').textContent = 'Pick what you want. We go over prices together on our call. Nothing is charged on this page.';
   else if (FOUNDING) $('#svcLead').textContent = 'Pick what you want. As a founding venue, Reply is $450 setup and $400 a month, with a 1-month minimum. Nothing is charged on this page.';
-  $('#pk').innerHTML = PKG.map(function (p) {
+  $('#pk').innerHTML = PKG.slice().reverse().map(function (p) {
     var lp = listPrice(p.has), on = P.pkg === p.k;
-    return '<div class="pkw"><button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b>' + (SHOWPRICE ? '<span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span>' : '') + (FOUNDING && SHOWPRICE && p.k === 'core' ? '<span class="sv2">Founding venue rate, 1-month minimum</span>' : '') + '<small>' + esc(p.d) + '</small>' + (SHOWPRICE && (lp.setup > p.setup || lp.mo > p.mo) ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button><button type="button" class="lm" data-lm="pkg:' + p.k + '">Learn more</button></div>';
+    return '<div class="pkw"><button type="button" data-pk="' + p.k + '" class="' + (on ? 'on' : '') + '"><b>' + esc(p.n) + '</b><span class="gl">' + esc(p.g) + '</span>' + (SHOWPRICE ? '<span class="p">' + money(p.setup) + ' <small style="display:inline">+ ' + money(p.mo) + '/mo</small></span>' : '') + (FOUNDING && SHOWPRICE && p.k === 'core' ? '<span class="sv2">Founding venue rate, 1-month minimum</span>' : '') + '<small>' + esc(p.d) + '</small>' + (SHOWPRICE && (lp.setup > p.setup || lp.mo > p.mo) ? '<span class="sv2">Saves ' + money(lp.setup - p.setup) + (lp.mo > p.mo ? ' + ' + money(lp.mo - p.mo) + '/mo' : '') + '</span>' : '') + '</button><button type="button" class="lm" data-lm="pkg:' + p.k + '">Learn more</button></div>';
   }).join('') + '<div class="pkw"><button type="button" data-pk="custom" class="' + (P.pkg === 'custom' ? 'on' : '') + '"><b>Build your own</b>' + (SHOWPRICE ? '<span class="p">Pick below</span>' : '') + '<small>The main service plus only the add-ons you want' + (SHOWPRICE ? ', at the prices listed' : '') + '.</small></button><button type="button" class="lm" data-lm="pkg:custom">Learn more</button></div>';
   var vis = SVC.filter(function (x) { return SHOW_SOON || !x.soon; }), now = vis.filter(function (x) { return !x.soon; }), soon = vis.filter(function (x) { return x.soon; });
   var card = function (x) {
