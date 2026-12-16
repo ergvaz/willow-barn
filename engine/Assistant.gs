@@ -1,5 +1,5 @@
 /* =====================================================================
- * Reply Vow: AI assistant (service id "assistant")
+ * Staygent (formerly Reply Vow): AI assistant (service id "assistant")
  * Add this file next to Code.gs in the same Apps Script project.
  *
  * The venue owner's own assistant inside their lead board. The owner opens
@@ -33,7 +33,7 @@ const AS_NOTE = 'Quick answer from your lead board. Full answers turn on once AI
 function asGate(k, site) {
   if (!k || k !== assistKey()) return { ok: false, error: 'Assistant key not valid' };
   useVenue(site);
-  if (!svcOn('assistant')) return { ok: false, off: true, error: 'The AI assistant is not switched on for ' + VENUE.name + ' yet. Ask Reply Vow to add it to your plan.' };
+  if (!svcOn('assistant')) return { ok: false, off: true, error: 'The AI assistant is not switched on for ' + VENUE.name + ' yet. Ask ' + BRAND + ' to add it to your plan.' };
   return null;
 }
 
@@ -102,7 +102,7 @@ function asLead(l) {
     : (st === 'Tour booked' || st === 'Tour requested') ? 'tour' : (l.replyBy && !/^Reply drafted/.test(String(l.lastNote || ''))) ? 'replied' : 'new';
   return x;
 }
-/* Last messages of a lead's email thread (cached 5 minutes). who: couple, assistant (sent by Reply Vow) or owner. */
+/* Last messages of a lead's email thread (cached 5 minutes). who: couple, assistant (sent by Staygent) or owner. */
 function asThread(l) {
   if (!l.threadId) return null;
   const key = 'as-th:' + l.threadId;
@@ -113,7 +113,7 @@ function asThread(l) {
     if (!th) return null;
     const ms = th.getMessages().filter(m => !m.isDraft()), coupleMs = [];
     const items = ms.map(m => {
-      const who = m.getHeader(TAG) ? 'assistant' : byOwner(m.getFrom()) ? 'owner' : 'couple', at = m.getDate ? asMs(m.getDate()) : 0;
+      const who = ours(m) ? 'assistant' : byOwner(m.getFrom()) ? 'owner' : 'couple', at = m.getDate ? asMs(m.getDate()) : 0;
       if (who === 'couple') coupleMs.push(at);
       return { who, at, text: stripQuote(m.getPlainBody()).replace(/\s+/g, ' ').trim() };
     });
@@ -212,14 +212,14 @@ function asContext(D) {
   head.push(`TODAY: ${Utilities.formatDate(now, Session.getScriptTimeZone(), "EEEE, MMMM d, yyyy 'at' h:mm a")} (venue time).`);
   head.push(`VENUE: ${VENUE.name}. Owner: ${VENUE.human || VENUE.owner}. ${VENUE.tagline || ''} Phone ${VENUE.phone}. Address ${VENUE.address}.`);
   head.push('PRICING (venue fee): ' + P.rows.map(r => `${r.name} ${money0(r.peak)} peak / ${money0(r.off)} off-season`).join('; ') +
-    `. Peak months: ${P.peakMonths.map(m => asMonthName(m)).join(', ')}. Deposit ${P.depositPct}%, balance ${P.balanceDays} days before. Includes ${P.includesShort}. Price sharing setting: ${SETTINGS.PRICE}.`);
+    `. Peak months: ${P.peakMonths.map(m => asMonthName(m)).join(', ')}. ${Number(P.depositPct) > 0 ? 'Deposit ' + P.depositPct + '%, b' : 'Deposit not set, b'}alance ${P.balanceDays} days before. Includes ${P.includesShort}. Price sharing setting: ${SETTINGS.PRICE}.`);
   head.push(`TOUR TIMES: ${VENUE.tourTimes.map(t => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t[0]] + ' ' + asHour(t[1])).join(', ')}; ${VENUE.tourLength}.`);
   head.push('VENUE FACTS, FAQ AND KNOWLEDGE BASE:\n' + venueFacts());
   const P2 = SITE === 'willow' ? loadPrefs() : {};
   if (P2 && P2.sentAt) head.push('OWNER PREFERENCES (setup page): ' + JSON.stringify({ ai: P2.ai, ap: P2.ap, tours: P2.tours, ev: P2.ev, fu: P2.fu, never: (P2.info || {}).never, price: (P2.info || {}).price }).slice(0, 2500));
   const cnt = AS_COLS.map(c => `${c[1]} ${D.leads.filter(l => l.col === c[0]).length}`).join(', ');
   head.push(`LEAD BOARD: ${D.leads.length} leads. ${cnt}.`);
-  if (D.results) head.push('RESULTS (Reply Vow numbers): last 7 days ' + JSON.stringify(D.results.week) + '; last 30 days ' + JSON.stringify(D.results.month) + (D.results.base ? '; owner\'s numbers before Reply Vow ' + JSON.stringify(D.results.base) : ''));
+  if (D.results) head.push('RESULTS (Staygent numbers): last 7 days ' + JSON.stringify(D.results.week) + '; last 30 days ' + JSON.stringify(D.results.month) + (D.results.base ? '; owner\'s numbers before Staygent ' + JSON.stringify(D.results.base) : ''));
   head.push('BOOKED DATES (taken, from today on): ' + (D.booked.length ? D.booked.join(', ') : 'none'));
   const open = []; for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() + i, 1), o = asOpenIn(d.getFullYear(), d.getMonth(), D.booked); open.push(`${asMonthName(d.getMonth())} ${d.getFullYear()}: open Saturdays ${o.sat.map(s => s.slice(8)).join(',') || 'none'}; open Fridays ${o.fri.length}; open Sundays ${o.sun.length}; open weekdays ${o.week}`); }
   head.push('OPEN DATES BY MONTH (computed, always correct; day-of-month numbers):\n' + open.join('\n'));
@@ -231,7 +231,7 @@ function asContext(D) {
   return s;
 }
 const AS_SYSTEM = [
-  'You are the private assistant of the owner of a wedding venue, inside their Reply Vow lead board. You talk only with the owner.',
+  'You are the private assistant of the owner of a wedding venue, inside their Staygent lead board. You talk only with the owner.',
   'Answer from the DATA below. Never invent leads, dates, prices, numbers or policies. If the data does not say, say so plainly.',
   'Count carefully; when asked how many, give the number and then the names.',
   'You are read only: you cannot send emails, change leads or book anything. Never say you did. If asked to do something, explain what the owner can do.',

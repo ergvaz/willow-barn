@@ -1,5 +1,5 @@
 /* =====================================================================
- * Reply Vow: booked-couple emails  (paid service id: booked)
+ * Staygent (formerly Reply Vow): booked-couple emails  (paid service id: booked)
  * Add this file next to Code.gs in the same Apps Script project.
  *
  * Once a couple books (a row in the Booked tab, or a lead marked booked), we look after them until the wedding:
@@ -34,9 +34,13 @@ const BK_COLS = ['bookedAt', 'paid', 'paused', 'welcome', 'bal14', 'balDue', 'ba
 const DETAILS_TAB = ['updated', 'site', 'key', 'couple', 'email', 'date', 'headcount', 'caterer', 'planner', 'photographer', 'music', 'otherVendors', 'ceremony', 'timeline', 'requests'];
 const BK_VENDORS = [['caterer', 'Caterer'], ['planner', 'Planner or coordinator'], ['photographer', 'Photographer'], ['music', 'DJ or band']];
 const BK_GRACE = 2 * DAY; // a step that missed its day by more than this is skipped, never sent late
+const BK_UNDO_WAIT = 12 * 3600000; // after a "They booked" tap, the welcome waits this long so a mistaken tap can be undone
+const BK_HOLD = ['bal14', 'balDue', 'balLate', 'details', 'headcount']; // steps held when the couple wrote in since our last email
+const BK_HELD = 'Held: they wrote in', BK_OK = 'OK to send'; // the owner's "Send it anyway" link turns Held into OK to send
 const BK_LEAD_PAUSES = ['tap', 'texted', 'called'];
 
-/* Day-of info for the week-out email. Change these lines for each venue. Empty = a general note with the address. */
+/* Day-of info for the week-out email, for the three SAMPLE venues only. A real venue's copy uses its own VENUE facts
+   (arrive, loadIn, dayOf in venue-template.json) and, when those are empty, a neutral line: never these. */
 const BOOKED_DAYOF = {
   willow: {
     arrive: 'The barn is yours from 10 AM. Hannah meets you at the barn doors and walks you through the day.',
@@ -59,8 +63,9 @@ const BOOKED_DAYOF = {
 function bkOff(x) { return x === false || /^(false|no|off|0)$/i.test(String(x == null ? '' : x).trim()); }
 function bkYes(x) { return !!String(x == null ? '' : x).trim() && !bkOff(x); }
 function bkCol(name) { return BK_FIRST + BK_COLS.indexOf(name); }
-function bkDay(v) { return v instanceof Date ? parse(iso(v)) : parse(String(v)); } // noon on the wedding day
-function bkKey(r) { return String(r[9] || '').trim() || 'b' + sign(addrOf(r[3]) + '|' + (r[0] instanceof Date ? iso(r[0]) : String(r[0]))).slice(0, 12).replace(/[^A-Za-z0-9]/g, 'x'); }
+function bkDay(v) { return parse(dayStr(v)); } // noon on the wedding day (a Date cell or a typed date)
+function bkOkDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(dayStr(v)); }
+function bkKey(r) { return String(r[9] || '').trim() || 'b' + sign(addrOf(r[3]) + '|' + dayStr(r[0])).slice(0, 12).replace(/[^A-Za-z0-9]/g, 'x'); }
 function bkTab() {
   const sh = bookedTab(), head = sh.getDataRange().getValues()[0] || [];
   if (String(head[BK_FIRST] || '') !== BK_COLS[0] || String(head[BK_FIRST + BK_COLS.length - 1] || '') !== BK_COLS[BK_COLS.length - 1]) {
@@ -109,7 +114,7 @@ function bookedTick() {
   const v = sh.getDataRange().getValues();
   for (let i = 1; i < v.length; i++) {
     const r = v[i], email = addrOf(r[3]);
-    if (!email || !r[0]) continue;
+    if (!email || !r[0] || !bkOkDay(r[0])) continue;
     try {
       const site = useVenue(siteOf({ site: r[2] }));
       if (!svcOn('booked')) continue;
@@ -117,15 +122,15 @@ function bookedTick() {
     } catch (err) { Logger.log('Booked emails failed for row ' + (i + 1) + ': ' + err); }
   }
 }
-/* A lead marked Booked by hand in the Leads sheet (status or outcome) joins the Booked tab, like markBooked does. */
+/* A lead marked Booked by hand in the Leads sheet (status or outcome, any case or spacing) joins the Booked tab, like markBooked does,
+   whatever the booked-couple service setting: the Booked tab is also what blocks the date and sends the thank-you after the wedding. */
 function bkAddBookedLeads(sh) {
   const have = new Set(sh.getDataRange().getValues().slice(1).map(r => String(r[9] || '')).filter(Boolean));
   rows().forEach(row => {
     const l = row.lead;
     if (!(l.status === 'Booked' || l.outcome === 'booked') || !l.date || !addrOf(l.email) || have.has(String(l.id))) return;
     useVenue(siteOf(l));
-    if (!svcOn('booked')) return;
-    sh.appendRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]);
+    sh.appendRow(safeRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]));
     have.add(String(l.id));
   });
 }
@@ -134,36 +139,52 @@ function bookedRow(sh, r, n, now, fresh) {
   const set = (c, val) => { sh.getRange(n, bkCol(c) + 1).setValue(val); r[bkCol(c)] = val; };
   const get = c => r[bkCol(c)], day = bkDay(r[0]), K = bkDates(day), key = bkKey(r);
   const lead = r[9] ? findLead(String(r[9])) : null;
-  if (lead && ['Inquiry', 'Tour booked', 'Tour requested', 'Toured', 'No-show', 'Cold'].indexOf(lead.lead.status) >= 0) // in the Booked tab: a booked couple, never sold to or answered by the assistant
-    update(lead, { status: 'Booked', outcome: 'booked', after: 99, followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Booked (Booked tab)' });
   if (!lead) bkCheckReplies(sh, r, n);
 
   // first time we see this couple: note the day, skip every step whose day has passed
   if (!get('bookedAt')) {
+    // added to the Booked tab by hand: a booked couple, never sold to or answered by the assistant. Only this once, so a status the owner changes later stays.
+    if (lead && ['Inquiry', 'Reply failed', 'Tour booked', 'Tour requested', 'Toured', 'No-show', 'Cold'].indexOf(lead.lead.status) >= 0)
+      update(lead, { status: 'Booked', outcome: 'booked', after: 99, followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Booked (Booked tab)' });
     set('bookedAt', new Date(now));
     if (K.D < now) { ['welcome'].concat(BK_STEPS).forEach(s => { if (!get(s)) set(s, 'Skipped: wedding passed'); }); return; }
     if (fresh) set('welcome', 'Skipped: booked before this service started');
     BK_STEPS.forEach(s => { if (!get(s) && K.at[s] < now) set(s, fresh ? 'Skipped: before this service started' : 'Skipped: booked after this date'); });
   }
   if (K.D + DAY < now) return; // after the wedding: afterWedding in Code.gs takes over
+  if (lead && lead.lead.status !== 'Booked') return; // the owner moved them off Booked by hand (or undid the tap): send nothing
   const stopped = lead && (lead.lead.status === 'Lost' || /Asked us to stop/i.test(String(lead.lead.lastNote || '')));
   const paused = stopped || bkYes(get('paused')) || (lead && BK_LEAD_PAUSES.indexOf(String(lead.lead.paused)) >= 0);
   const paid = bkYes(get('paid')), saved = savedDetails(key), info = { r, key, lead, day, K, paid, saved };
 
   if (!get('welcome')) {
     if (paused) { set('welcome', 'Skipped: paused'); return; }
+    const tapped = lead ? Number(props().getProperty('BKT_' + lead.lead.id)) || 0 : 0;
+    if (tapped && now < tapped + BK_UNDO_WAIT) return; // a "They booked" tap: wait so a mistaken tap can be undone before the couple hears anything
     bkSend(sh, r, n, 'welcome', info); set('welcome', new Date(now)); return;
   }
+  const wrote = Number(props().getProperty('BKW_' + key)) || 0; // when the couple last wrote to us (Code.gs checkReplies / bkCheckReplies)
+  let prev = Math.max(get('welcome') instanceof Date ? get('welcome').getTime() : 0, Number(props().getProperty('BKH_' + key)) || 0); // our last email, or the last hold
   for (let j = 0; j < BK_STEPS.length; j++) {
-    const s = BK_STEPS[j], at = K.at[s];
-    if (get(s) || now < at) continue;
-    if (now > at + BK_GRACE) { set(s, 'Skipped: missed its day'); continue; }
+    const s = BK_STEPS[j], at = K.at[s], cur = get(s), ok = cur === BK_OK;
+    if (cur instanceof Date) { prev = Math.max(prev, cur.getTime()); continue; }
+    if ((cur && !ok) || now < at) continue;
+    if (!ok && now > at + BK_GRACE) { set(s, 'Skipped: missed its day'); continue; }
     if (/^bal/.test(s) && paid) { set(s, 'Skipped: paid'); continue; }
     if (s === 'details' && saved) { set(s, 'Skipped: details already in'); continue; }
     if (paused) { set(s, stopped ? 'Skipped: asked us to stop' : 'Skipped: paused'); continue; }
+    if (!ok && BK_HOLD.indexOf(s) >= 0 && wrote > prev) { bkHold(sh, r, n, s, info, set); return; } // they wrote in since our last email: the owner may have answered it already
     bkSend(sh, r, n, s, info); set(s, new Date(now));
     return; // one email per couple per run
   }
+}
+/* The couple wrote in since our last email, so this step might be out of date (they paid, sent details, changed the count): the owner decides. */
+function bkHold(sh, r, n, s, x, set) {
+  set(s, BK_HELD); props().setProperty('BKH_' + x.key, String(Date.now())); // one hold per message from them: the steps after it go out as usual
+  const t = bkText(s, x), couple = String(r[1] || 'Your couple'), go = bkLink('booked', x.key, 'send-' + s);
+  alertOwner('Held for ' + couple + ': ' + t.label, `${couple} wrote to you since our last email, so we held the ${t.label} in case it no longer fits.\n\nWedding: ${fmtDate(iso(x.day))}\nSend it anyway: ${go}\n\nIf you do nothing, it is not sent. The next steps go out as usual.`, null,
+    { badge: 'Held', tone: 'info', title: 'We held ' + first(couple) + '\'s ' + t.label, body: 'They wrote to you since our last email, so this one might no longer fit (for example they already paid or sent their details). If you do nothing, it is not sent.',
+      facts: [['Couple', couple], ['Wedding', fmtDate(iso(x.day))], ['Email', addrOf(r[3])]], buttons: [{ label: 'Send it anyway', url: go, primary: true }, { label: 'Pause emails to them', url: bkLink('booked', x.key, 'pause') }] });
 }
 
 /* Replies to emails we sent outside a lead thread (Booked tab rows with no lead): never answered, the owner is told. */
@@ -173,12 +194,13 @@ function bkCheckReplies(sh, r, n) {
   const th = GmailApp.getThreadById(tid);
   if (!th) return;
   const msgs = th.getMessages(), at = msgs.findIndex(m => m.getId() === String(r[bkCol('bkSeen')]));
-  const fresh = msgs.slice(at + 1).filter(m => !m.getHeader(TAG) && !m.isDraft() && !isAutoReply(m) && !byOwner(m.getFrom()));
+  const fresh = msgs.slice(at + 1).filter(m => !ours(m) && !m.isDraft() && !isAutoReply(m) && !byOwner(m.getFrom()));
   sh.getRange(n, bkCol('bkSeen') + 1).setValue(msgs[msgs.length - 1].getId()); r[bkCol('bkSeen')] = msgs[msgs.length - 1].getId();
   if (!fresh.length) return;
   const text = fresh.map(m => stripQuote(m.getPlainBody())).join('\n\n').trim(), who = String(r[1] || 'Your couple').split('&')[0].trim();
   if (!text) return;
-  const stop = STOP_ME.test(text);
+  props().setProperty('BKW_' + bkKey(r), String(fresh[fresh.length - 1].getDate().getTime())); // bookedRow holds the next step until the owner OKs it
+  const stop = stopMe(text);
   if (stop) { sh.getRange(n, bkCol('paused') + 1).setValue('Asked us to stop'); r[bkCol('paused')] = 'Asked us to stop'; }
   alertOwner((stop ? 'Asked to stop: ' : 'New reply from ') + who, `${who} wrote:\n\n${text}\n\nThey are booked, so this one is yours. Nothing was sent.` + (stop ? ' We stopped the booked-couple emails to them.' : ''), 'reply',
     { badge: stop ? 'Stopped' : 'New reply', tone: stop ? 'info' : undefined, title: first(who) + (stop ? ' asked us to stop' : ' wrote back'),
@@ -192,8 +214,9 @@ function bkText(step, x) {
   const dUrl = detailsUrl(x.key), bdays = Number((V.pricing || {}).balanceDays) || 60;
   const hc = x.saved && Number(x.saved.headcount) > 0 ? Number(x.saved.headcount) : 0;
   const dayOf = () => {
-    const d = BOOKED_DAYOF[SITE] || {};
-    return [{ title: 'Arrival', text: d.arrive || V.meetSpot || '' }, { title: 'Vendor load-in', text: d.loadIn || 'Your vendors can call us to set a load-in time.' },
+    // A real venue's copy (CLIENT) only ever uses its own facts (VENUE property: arrive, loadIn, dayOf), never the sample venues' lines.
+    const d = CLIENT ? { arrive: V.arrive, loadIn: V.loadIn, day: V.dayOf } : Object.assign({}, BOOKED_DAYOF[SITE] || {}, V.arrive ? { arrive: V.arrive } : {}, V.loadIn ? { loadIn: V.loadIn } : {}, V.dayOf ? { day: V.dayOf } : {});
+    return [{ title: 'Arrival', text: d.arrive || V.meetSpot || 'We will confirm your arrival time with you before the day.' }, { title: 'Vendor load-in', text: d.loadIn || 'Your vendors can call us to set a load-in time.' },
       { title: 'On the day', text: d.day || '' }, { title: 'Getting here', text: [V.address, V.directions].filter(Boolean).join('. ') }].filter(i => i.text);
   };
   const detailsBtn = label => dUrl ? [{ label: label || 'Share your final details', url: dUrl, primary: true }] : [];
@@ -251,7 +274,7 @@ function bkSend(sh, r, n, step, x) {
     const l = x.lead.lead, subj = String(l.subject || ('Your date at ' + VENUE.name));
     const res = sendMail(l.email || email, 'Re: ' + subj, text, html, l.threadId ? { threadId: String(l.threadId), msgId: String(l.msgId) } : null);
     if (!l.threadId && res.threadId) update(x.lead, { threadId: res.threadId, msgId: res.msgId, subject: subj });
-    if (res.id) update(x.lead, { seen: res.id, lastNote: 'Booked: ' + t.label + ' sent' });
+    if (res.id) update(x.lead, { lastNote: 'Booked: ' + t.label + ' sent', lastSent: Date.now() });
     threadId = l.threadId || res.threadId || '';
   } else {
     const tid = String(r[bkCol('bkThread')] || ''), subj = 'Your wedding at ' + VENUE.name;
@@ -275,16 +298,23 @@ function bkSend(sh, r, n, step, x) {
 /* ---------- web: owner links (?api=booked) and the details page (?api=details) ---------- */
 function bookedGet(q) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-  if (q.api === 'details') return json(detailsInfo(q.k, q.t));
+  if (q.api === 'details') return json(withMsg(detailsInfo(q.k, q.t)));
   const r = bookedAct(q.k, q.v, q.t);
   return page(r.kind, r.title, r.msg);
 }
 function bookedAct(key, v, token) {
   const bad = { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open the Booked tab of your lead sheet to change this couple.' };
-  if (!key || ['paid', 'pause', 'resume'].indexOf(v) < 0 || token !== sign(key + ':booked:' + v)) return bad;
+  const step = /^send-/.test(String(v)) ? String(v).slice(5) : '';
+  if (!key || (['paid', 'pause', 'resume'].indexOf(v) < 0 && BK_HOLD.indexOf(step) < 0) || token !== sign(key + ':booked:' + v)) return bad;
   const f = bkFind(key);
   if (!f) return { kind: 'oops', title: 'Couple not found', msg: 'They may have been removed from the Booked tab.' };
   const who = first(String(f.r[1] || '').split('&')[0]);
+  if (step) {
+    const c = f.sh.getRange(f.n, bkCol(step) + 1);
+    if (c.getValue() !== BK_HELD) return { kind: 'ok', title: 'Already handled', msg: 'That email is no longer held: it says "' + (c.getValue() instanceof Date ? 'sent' : c.getValue() || 'waiting') + '" in the Booked tab.' };
+    c.setValue(BK_OK);
+    return { kind: 'ok', title: 'Sending it', msg: `The held email goes to ${who} within a few minutes.` };
+  }
   if (v === 'paid') {
     if (!bkYes(f.r[bkCol('paid')])) f.sh.getRange(f.n, bkCol('paid') + 1).setValue('Paid ' + iso(new Date()));
     return { kind: 'ok', title: 'Marked as paid', msg: `${who}'s balance is marked paid. No more balance reminders go to them.` };
@@ -324,7 +354,7 @@ function saveDetails(p) {
     BK_VENDORS.forEach(([k]) => { row[k] = vend(k); });
     if (!row.headcount && !BK_VENDORS.some(([k]) => row[k]) && !row.timeline && !row.requests && !row.ceremony && !row.otherVendors) return { ok: false, error: 'Please fill in at least one thing before you send.' };
     const sh = detailsTab(), old = savedDetails(p.k), vals = DETAILS_TAB.map(c => row[c] === undefined ? '' : row[c]);
-    if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
+    if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([safeRow(vals)]); else sh.appendRow(safeRow(vals));
     f.sh.getRange(f.n, bkCol('detailsIn') + 1).setValue(new Date());
     const who = row.couple || 'Your couple', facts = [['Wedding', fmtDate(row.date)], ['Guests', row.headcount ? String(row.headcount) : ''], ['Ceremony', row.ceremony]]
       .concat(BK_VENDORS.map(([k, label]) => [label, row[k].replace(' | ', ', ')])).concat([['Other vendors', row.otherVendors]]);

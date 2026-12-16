@@ -7,6 +7,9 @@
   "timeZone": "America/New_York",
   "directions": "Turn in at the white fence and park by the barn.",
   "meetSpot": "Dana will meet you on the porch.",
+  "arrive": "The farm is yours from 10 AM. Dana meets you on the porch and walks you through the day.",
+  "loadIn": "Vendors load in from 10 AM through the side gate by the barn.",
+  "dayOf": "Music runs until 10 PM, and everything is out by 11. The rain plan is the covered porch.",
   "website": "https://oakhollowfarm.example.com",
   "review": "https://g.page/r/their-google-review-link/review",
   "tagline": "A working farm with a restored 1900s barn",
@@ -32,5 +35,5 @@
   "colors": { "main": "#2f4a3a", "accent": "#c8963e" },
   "design": "garden",
   "engine": "https://script.google.com/macros/s/PASTE-THIS-VENUE-COPY-ID/exec",
-  "agencyEmail": "the Reply Vow inbox that gets setup links and alerts"
+  "agencyEmail": "the Staygent inbox that gets setup links and alerts"
 }

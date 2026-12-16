@@ -5,6 +5,27 @@
   'use strict';
   var B = window.RV_BOOK || {}, ENGINE = String(window.ENGINE || ''), card = document.getElementById('pg-card');
   if (!card) return;
+  /* A real venue's link carries e=<engine id> (config.js sets RV_ENGINE_ID). Then nothing of the sample venue shows:
+   * no sample name, tagline, phone or demo footer. Name, phone and tagline come from that venue's engine (api=look). */
+  var lastTitle = '', REAL = !!window.RV_ENGINE_ID, top = document.getElementById('pg-name'), tag = document.querySelector('.pg-top p');
+  if (REAL) {
+    B = { site: B.site, name: '', phone: '' };
+    var foot = document.querySelector('.pg-foot'); if (foot) foot.remove();
+    if (top) top.textContent = ''; if (tag) tag.textContent = ''; document.title = 'Your tour';
+    var shown = function () { document.documentElement.classList.add('rv-ready'); };
+    if (/^https:\/\//.test(ENGINE) && typeof fetch === 'function') {
+      var lc = typeof AbortController === 'function' ? new AbortController() : null, lt = lc ? setTimeout(function () { lc.abort(); }, 15000) : 0;
+      fetch(ENGINE + '?api=look', lc ? { signal: lc.signal } : {}).then(function (x) { return x.json(); }).then(function (L) {
+        clearTimeout(lt); if (!L || L.ok !== true) return;
+        if (L.name && !B.name) { B.name = String(L.name); if (top && !top.textContent) top.textContent = B.name; }
+        if (L.tagline && tag) tag.textContent = String(L.tagline);
+        if (L.phone) { B.phone = String(L.phone); note(); }
+        if (lastTitle) document.title = lastTitle + (B.name ? ' | ' + B.name : '');
+      }).catch(function () { clearTimeout(lt); }).then(shown);
+    } else shown();
+  }
+  function noteHTML() { return 'Questions? ' + (B.phone ? 'Call <a href="tel:' + esc(String(B.phone).replace(/[^0-9+]/g, '')) + '">' + esc(B.phone) + '</a> or reply' : 'Reply') + ' to our email.'; }
+  function note() { var n = card.querySelector('.pg-note'); if (n) n.innerHTML = noteHTML(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function web(u) { u = String(u || ''); return /^https:\/\//i.test(u) ? u : ''; }
   var OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -19,17 +40,18 @@
       if (web(t.calendar)) h += '<a class="pg-btn" target="_blank" rel="noopener" href="' + esc(web(t.calendar)) + '">Add to my calendar</a>';
       if (web(t.map)) h += '<a class="pg-btn ghost" target="_blank" rel="noopener" href="' + esc(web(t.map)) + '">Get directions</a>';
     }
-    h += '<p class="pg-note">Questions? ' + (B.phone ? 'Call <a href="tel:' + esc(String(B.phone).replace(/[^0-9+]/g, '')) + '">' + esc(B.phone) + '</a> or reply' : 'Reply') + ' to our email.</p>';
+    h += '<p class="pg-note">' + noteHTML() + '</p>';
     card.innerHTML = h; card.setAttribute('data-state', ok ? (t && t.when ? 'booked' : 'ok') : 'error');
-    var name = String(r.name || B.name || '');
-    if (r.name) { var top = document.getElementById('pg-name'); if (top) top.textContent = r.name; }
-    document.title = title + ' | ' + name;
+    if (r.name) { B.name = String(r.name); if (top) top.textContent = B.name; }
+    lastTitle = title; document.title = title + (B.name ? ' | ' + B.name : '');
     var el = document.getElementById('pg-title'); if (el) { try { el.focus({ preventScroll: true }); } catch (e) { } }
   }
   var q = new URLSearchParams(location.search), lead = q.get('lead') || '', slot = q.get('slot') || '', tok = q.get('t') || '';
   if (!lead || !slot || !tok) { show({ ok: false, title: 'That link doesn\'t look right', msg: 'Reply to our email and we\'ll sort it out.' }); return; }
   if (!/^https:\/\//.test(ENGINE)) { show({ ok: false, title: 'We couldn\'t reach our calendar', msg: 'Please try the button again in a minute, or reply to our email.' }); return; }
   var u = ENGINE + '?api=book&site=' + encodeURIComponent(B.site || 'willow') + '&lead=' + encodeURIComponent(lead) + '&slot=' + encodeURIComponent(slot) + '&t=' + encodeURIComponent(tok);
-  fetch(u).then(function (x) { return x.json(); }).then(function (r) { if (!r || typeof r !== 'object' || !r.title) throw new Error('bad'); show(r); })
-    .catch(function () { show({ ok: false, title: 'We couldn\'t reach our calendar', msg: 'Please try the button again in a minute, or reply to our email.' }); });
+  /* 25 seconds at most, then the same "couldn't reach" message as any other failure */
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : 0;
+  fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (x) { return x.json(); }).then(function (r) { clearTimeout(timer); if (!r || typeof r !== 'object' || !r.title) throw new Error('bad'); show(r); })
+    .catch(function () { clearTimeout(timer); show({ ok: false, title: 'We couldn\'t reach our calendar', msg: 'Please try the button again in a minute, or reply to our email.' }); });
 })();

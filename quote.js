@@ -155,7 +155,8 @@
     if (a.date && (R.booked || []).indexOf(a.date) >= 0) notes.push(['warn', 'That date is already booked. Tap below and we will send the closest open dates.']);
     else if (a.date && (R.blocked || []).indexOf(a.date) >= 0) notes.push(['warn', 'That date is not open for events. Tap below and we will send the closest open dates.']);
     else if (R.eventDays && R.eventDays.indexOf(a.dow) < 0) notes.push(['warn', 'We do not host events on ' + DOW[a.dow] + 's. Tap below and we will suggest the closest open dates.']);
-    if (e.over) notes.push(['warn', 'For ' + e.guests + ' guests, ' + R.overflow + '. ' + owner + ' includes that in your final quote.']);
+    if (e.over) notes.push(['warn', String(R.overflow || '').trim() ? 'For ' + e.guests + ' guests, ' + R.overflow + '. ' + owner + ' includes that in your final quote.'
+      : (R.mainRoom || 'Our main space') + ' seats up to ' + R.capacity + ', so ' + (R.owner || 'we') + ' will talk through options with you.']);
     else if (e.guests > 0 && R.capacity) notes.push(['', e.guests + ' guests fits in ' + R.mainRoom + ', which seats up to ' + R.capacity + '.']);
     h += notes.map(function (n) { return '<p class="note ' + n[0] + '">' + esc(n[1]) + '</p>'; }).join('');
     h += '<p class="fine">Estimate only. Your final quote comes from ' + esc(owner) + '.</p>';

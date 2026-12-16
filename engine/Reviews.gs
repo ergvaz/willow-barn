@@ -1,5 +1,5 @@
 /* =====================================================================
- * Reply Vow: review replies and Google profile care  (paid services `reviews` and `gbp`)
+ * Staygent (formerly Reply Vow): review replies and Google profile care  (paid services `reviews` and `gbp`)
  * Add this file next to Code.gs in the same Apps Script project. Runs from tick() every 5 minutes.
  *
  * REVIEW REPLIES (svcOn('reviews')):
@@ -12,7 +12,7 @@
  *   Every review is logged on the 'Reviews' tab of the lead sheet (one row per notification email, never twice).
  *
  * GOOGLE PROFILE CARE (svcOn('gbp')):
- *   On the 1st of each month the Reply Vow operator (the account running this script) gets a checklist
+ *   On the 1st of each month the Staygent operator (the account running this script) gets a checklist
  *   email per venue: 4 updates, 10 photos, hours and holiday hours, Q&A, categories and attributes,
  *   and the review count and rating change seen on the Reviews tab. The work itself is done by hand:
  *   see docs/gbp-care.md.
@@ -79,7 +79,7 @@ function scanReviews() {
       th.getMessages().forEach(msg => {
         try {
           const id = String(msg.getId());
-          if (done.has(id) || msg.isDraft() || msg.getHeader(TAG)) return;
+          if (done.has(id) || msg.isDraft() || ours(msg)) return;
           if (msg.getDate && msg.getDate().getTime() < since) return;
           const s = reviewSourceOf(msg);
           if (!s) return;
@@ -206,7 +206,7 @@ function handleReview(tab, msg, th, src, key) {
     body: how + (note ? '\n\n' + note : ''), quote: r.text ? { who: who + ' wrote', text: r.text } : null,
     facts: [['Stars', starsTxt], ['Reviewer', r.reviewer], ['Where', src.name]],
     list: [{ title: 'Your reply, ready to copy', text: d.text }], buttons: btns });
-  tab.appendRow([key, new Date(), src.name, r.stars || '', r.reviewer, r.text, r.link, d.text, d.by, String(msg.getId()), th.getId()]);
+  tab.appendRow(safeRow([key, new Date(), src.name, r.stars || '', r.reviewer, r.text, r.link, d.text, d.by, String(msg.getId()), th.getId()]));
   try { th.addLabel(rvLabel('review')); } catch (e) {}
 }
 
@@ -269,5 +269,8 @@ function gbpChecklist(key, now) {
       list: items.map((x, i) => ({ title: (i + 1) + '. ' + x[0], text: x[1] })),
       buttons: [{ label: 'Open Business Profile', url: 'https://business.google.com/', primary: true }].concat(sheetId ? [{ label: 'Open the Reviews tab', url: 'https://docs.google.com/spreadsheets/d/' + sheetId }] : []) });
   } catch (err) { Logger.log('Checklist email design failed: ' + err); }
-  GmailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[Reply Vow] ' + title + ', ' + monthName, text, html ? { name: 'Reply Vow', htmlBody: html } : { name: 'Reply Vow' });
+  // Agency work, never the venue owner's: in a venue's own copy the account running it is the owner's, so it goes to the agency inbox.
+  const to = CLIENT ? String(CLIENT.agencyEmail || '').trim() : Session.getEffectiveUser().getEmail();
+  if (!to) { Logger.log('Profile care checklist: no agencyEmail in VENUE, not sent'); return; }
+  GmailApp.sendEmail(to, '[' + BRAND + '] ' + title + ', ' + monthName, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
 }

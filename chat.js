@@ -77,7 +77,7 @@
     '.form input{font:inherit;font-size:16px;padding:9px 11px;border:1px solid #d6dbd5;border-radius:10px;background:#fff;color:#1d2420;width:100%;min-width:0}' +
     '.form .row{display:flex;gap:8px}.form .row>*{flex:1}' +
     '.form .go{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:10px;padding:10px;background:var(--rvc-m);color:var(--rvc-mon);cursor:pointer}' +
-    '.form .err{font-size:13px;color:#a33a2a;min-height:0}' +
+    '.form .err{font-size:13px;color:#a33a2a;min-height:0}.form .when{margin:0;font-size:13px;color:#56605a}' +
     '.ft{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid #eef0ed;background:#fff}' +
     'textarea{flex:1;font:inherit;font-size:16px;line-height:1.4;resize:none;border:1px solid #d6dbd5;border-radius:20px;padding:10px 14px;max-height:120px;min-height:44px;outline:none;color:#1d2420;background:#fff;min-width:0}' +
     'textarea:focus,.form input:focus{border-color:var(--rvc-m);box-shadow:0 0 0 3px rgba(0,0,0,.05)}' +
@@ -101,8 +101,8 @@
       '<form class="form" novalidate><div class="row"><label>Your name<input name="name" autocomplete="name" maxlength="80"></label></div>' +
         '<div class="row"><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" maxlength="120"></label></div>' +
         '<div class="row"><label>Wedding date (leave empty if flexible)<input name="date" type="date"></label></div>' +
-        '<div class="err" role="alert"></div><button class="go" type="submit">Send me prices and tour times</button></form>' +
-      '<form class="ft"><textarea rows="1" maxlength="600" placeholder="Ask about dates, prices, tours..." aria-label="Your message"></textarea>' +
+        '<div class="err" role="alert"></div><button class="go" type="submit"></button><p class="when"></p></form>' +
+      '<form class="ft"><textarea rows="1" maxlength="600" aria-label="Your message"></textarea>' +
       '<button class="send" type="submit" aria-label="Send">' + ICON_SEND + '</button></form>' +
       '<div class="note">Automated assistant. The owner confirms dates and prices.</div>' +
     '</div>' +
@@ -111,6 +111,15 @@
   var W = $('.w'), log = $('.log'), ta = $('textarea'), sendBtn = $('.send'), chips = $('.chips'), form = $('.form');
   var busy = false;
 
+  /* Newer engines say (api=look) whether prices are shared before a tour (prices: 'show'|'hide') and whether the owner
+   * reads replies first (approve: 'none'|'first'|'all'). Older engines say neither: then prices show and replies are instant. */
+  var noPrices = function () { return V.prices === 'hide'; };
+  var fast = function () { return !V.approve || V.approve === 'none'; };
+  function words() {
+    $('.go').textContent = noPrices() ? 'Send me what\'s included and tour times' : 'Send me prices and tour times';
+    $('.when').textContent = fast() ? 'Your email arrives in about a minute.' : 'The owner reads it and replies personally, usually within a few hours.';
+    ta.placeholder = noPrices() ? 'Ask about dates, what\'s included, tours...' : 'Ask about dates, prices, tours...';
+  }
   function greet() { return 'Hi! I\'m the ' + (V.name || 'venue') + ' assistant. Ask me about dates, prices, tours or anything else.'; }
   function bubble(role, text) {
     var d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'user' : 'bot'); d.textContent = text; log.appendChild(d);
@@ -121,10 +130,11 @@
     S.msgs.forEach(function (m) { bubble(m.role, m.text); });
     if (busy) { var t = document.createElement('div'); t.className = 'typing'; t.setAttribute('aria-label', 'Typing'); t.innerHTML = '<i></i><i></i><i></i>'; log.appendChild(t); }
     chips.innerHTML = '';
-    var opts = S.lead ? [] : (S.msgs.length ? [['form', 'Get prices by email']] : [['Is my date open?', 'Is my date open?'], ['What does it cost?', 'Prices'], ['Can we tour?', 'Book a tour'], ['form', 'Get prices by email']]);
+    var byMail = noPrices() ? 'Get the details by email' : 'Get prices by email';
+    var opts = S.lead ? [] : (S.msgs.length ? [['form', byMail]] : [['Is my date open?', 'Is my date open?'], noPrices() ? ['What\'s included, and how does pricing work?', 'What\'s included'] : ['What does it cost?', 'Prices'], ['Can we tour?', 'Book a tour'], ['form', byMail]]);
     opts.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = o[1]; b.setAttribute('data-q', o[0]); chips.appendChild(b); });
     chips.style.display = opts.length && !form.classList.contains('on') ? '' : 'none';
-    sendBtn.disabled = busy;
+    sendBtn.disabled = busy; words();
     log.scrollTop = log.scrollHeight;
   }
   function setOpen(o) {
@@ -178,19 +188,20 @@
     form.querySelector('.err').textContent = err;
     if (err) return;
     form.classList.remove('on'); form.reset();
-    ask('Please send me prices and tour times' + (f.date ? ' for ' + new Date(f.date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ' (we are flexible on the date)') + '. I\'m ' + f.name + ', ' + f.email + '.', f);
+    ask('Please send me ' + (noPrices() ? 'what\'s included, how pricing works' : 'prices') + ' and tour times' + (f.date ? ' for ' + new Date(f.date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ' (we are flexible on the date)') + '. I\'m ' + f.name + ', ' + f.email + '.', f);
   });
 
   /* ---------- start ---------- */
   function start() {
     document.body.appendChild(host);
-    paint();
+    paint(); words();
     if (S.open) setOpen(true);
     engine().then(function (url) {
       if (!url || typeof fetch !== 'function') return;
       fetch(url + '?api=look&site=' + encodeURIComponent(SITE)).then(function (r) { return r.json(); }).then(function (L) {
         if (!L || !L.ok) return;
-        V = { name: L.name || V.name, main: hex(L.main) || V.main, accent: hex(L.accent) || '' }; ss.set(LOOK, V); paint(); if (S.open) render();
+        V = { name: L.name || V.name, main: hex(L.main) || V.main, accent: hex(L.accent) || '', prices: L.prices === 'hide' ? 'hide' : 'show', approve: ['none', 'first', 'all'].indexOf(L.approve) >= 0 ? L.approve : '' };
+        ss.set(LOOK, V); paint(); words(); if (S.open) render();
       }).catch(function () {});
     });
   }

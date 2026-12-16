@@ -13,8 +13,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=Hanken+Grotesk:wght@400;500;600;700;800&amp;display=swap">
 <link rel="stylesheet" href="pages.css">
 <style>:root{color-scheme:light;--pg:#faf8f3;--card:#ffffff;--ink:#18231d;--mut:#55645b;--m:#2f5d46;--on:#ffffff;--a:#d9a441;--soft:#eef4f0;--ln:#e4e0d4;--link:#2f5d46;--top:#2f5d46;--topink:#ffffff;--topmut:#d7e7dd;--bad:#b5532a;--badbg:#fbeee6;--hf:"Cormorant Garamond",Georgia,serif;--bf:"Hanken Grotesk",system-ui,sans-serif;--hw:600;--r:18px;--rb:999px}</style>
-</head>
 <style>.pg-card.terms{max-width:720px;text-align:left}.terms h1{margin-bottom:6px}.terms h2{font-family:var(--hf);font-weight:var(--hw);font-size:24px;margin:26px 0 6px}.terms p,.terms li{line-height:1.6}.terms ul{padding-left:20px}.terms .upd{color:var(--mut);font-size:14px}</style>
+<script>/* real venue link (e=): hide the sample venue's name and footer before anything paints */ if (/[?&#]e=[\w-]{20,120}(?:&|$)/.test(location.search + '&' + location.hash)) document.documentElement.classList.add('rv-real');</script>
+<style>.rv-real .pg-foot{display:none}.rv-real:not(.rv-ready) .pg-top>*,.rv-real:not(.rv-ready) .vn{visibility:hidden}</style>
 </head>
 <body>
 <header class="pg-top"><a href="./" id="pg-name">Willow Barn</a><p id="pg-tag"></p></header>
@@ -26,7 +27,7 @@
 <h2>How often</h2>
 <p>About 2 texts per tour you book. Message frequency varies. Message and data rates may apply.</p>
 <h2>How to stop</h2>
-<p>Reply <b>STOP</b> to any text and we stop right away. You get one text confirming it, then nothing more. Reply <b>START</b> to get reminders again. Reply <b>HELP</b> for help, or call <a class="vp" href="tel:5550104477">(555) 010-4477</a>.</p>
+<p>Reply <b>STOP</b> to any text and we stop right away. You get one text confirming it, then nothing more. Reply <b>START</b> to get reminders again. Reply <b>HELP</b> for help<span class="vpw">, or call <a class="vp" href="tel:5550104477">(555) 010-4477</a></span>.</p>
 <p>Ticking the box is never needed to tour or book. Carriers are not liable for delayed or undelivered messages.</p>
 <h2>Privacy</h2>
 <ul>
@@ -36,17 +37,36 @@
 <li>Texts are sent through Twilio, our texting provider, only on our behalf.</li>
 </ul>
 <h2>Questions</h2>
-<p>Call <a class="vp" href="tel:5550104477">(555) 010-4477</a> or reply to any of our emails.</p>
+<p><span class="vpw">Call <a class="vp" href="tel:5550104477">(555) 010-4477</a> or reply</span><span class="vpn" hidden>Reply</span> to any of our emails.</p>
 </main>
-<footer class="pg-foot"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></footer>
+<footer class="pg-foot"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Staygent</span></footer>
+<script src="config.js"></script>
 <script>
 (function () {
+  var all = function (s, f) { Array.prototype.forEach.call(document.querySelectorAll(s), f); };
+  var n = document.getElementById('pg-name');
+  function fill(name, phone, home) {
+    document.title = 'Texting terms' + (name ? ' | ' + name : '');
+    n.textContent = name; if (home != null) n.setAttribute('href', home);
+    all('.vn', function (e) { e.textContent = name || 'Our'; });
+    all('.vp', function (e) { e.textContent = phone; e.setAttribute('href', 'tel:' + String(phone).replace(/[^0-9+]/g, '')); });
+    all('.vpw', function (e) { e.hidden = !phone; }); all('.vpn', function (e) { e.hidden = !!phone; });
+  }
+  /* a real venue (e= in the link): its own name and phone from its engine, never the sample's */
+  if (window.RV_ENGINE_ID) {
+    var foot = document.querySelector('.pg-foot'); if (foot) foot.remove();
+    fill('', '', null); n.removeAttribute('href');
+    var ready = function () { document.documentElement.classList.add('rv-ready'); };
+    if (/^https:\/\//.test(String(window.ENGINE || '')) && typeof fetch === 'function') {
+      fetch(window.ENGINE + '?api=look').then(function (r) { return r.json(); })
+        .then(function (L) { if (L && L.ok === true) fill(String(L.name || ''), String(L.phone || ''), null); })
+        .catch(function () { }).then(ready);
+    } else ready();
+    return;
+  }
   var V = { willow: ['Willow Barn', '(555) 010-4477', ''], lumen: ['The Lumen Loft', '(555) 010-2180', 'lumen/'], larkspur: ['Larkspur Gardens', '(555) 010-7714', 'larkspur/'] };
   var k = (location.search.match(/[?&]site=([a-z]+)/) || [])[1], v = V[k] || V.willow;
-  document.title = 'Texting terms | ' + v[0];
-  var n = document.getElementById('pg-name'); n.textContent = v[0]; n.setAttribute('href', './' + v[2]);
-  Array.prototype.forEach.call(document.querySelectorAll('.vn'), function (e) { e.textContent = v[0]; });
-  Array.prototype.forEach.call(document.querySelectorAll('.vp'), function (e) { e.textContent = v[1]; e.setAttribute('href', 'tel:' + v[1].replace(/\D/g, '')); });
+  fill(v[0], v[1], './' + v[2]);
 })();
 </script>
 </body>

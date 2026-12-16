@@ -53,8 +53,16 @@
   /* ---------- live data: booked dates and tour times from the reply engine ---------- */
   var LS = 'rv-live:' + KEY + ':', AKEY = LS + 'avail', FKEY = LS + 'flow';
   var booked = new Set(), liveSlots = null, liveStyle = null, dataAt = 0;
+  /* What the engine says about how it works now (newer engines only; older ones leave these unset and the venue file decides):
+   * tourOwner: the owner confirms each tour. pricesHidden: no prices before a tour or call. */
+  var tourOwner = false, pricesHidden = false, availState = 'loading';
+  if (window.RV_ENGINE_ID) V.phone = ''; // a real venue's link: never the sample venue's phone
   function applyAvail(r) {
     if (!r || r.ok !== true || r.site !== KEY) return false;
+    if (['none', 'first', 'all'].indexOf(r.approve) >= 0) V.approve = r.approve;
+    if (r.tourApproval === 'owner' || r.tourApproval === 'auto') tourOwner = r.tourApproval === 'owner';
+    if (typeof r.phone === 'string' && r.phone.trim()) V.phone = r.phone.trim();
+    pricesHidden = r.priceMode === 'hide' || (r.prices && r.prices.mode === 'hide') || r.prices === 'hide' || (r.prices !== 'show' && !!r.prices && typeof r.prices === 'object' && Array.isArray(r.prices.rows) && !r.prices.rows.length);
     booked = new Set((Array.isArray(r.booked) ? r.booked : []).filter(isIso));
     liveSlots = (Array.isArray(r.tourSlots) ? r.tourSlots : []).map(Number).filter(function (x) { return x > 0; });
     var pr = r.prices || {};
@@ -68,14 +76,15 @@
     liveStyle = st.indexOf('online') >= 0 ? 'online' : st.indexOf('request') >= 0 && st.indexOf('slots') < 0 ? 'request' : st.length ? 'slots' : null;
     return true;
   }
-  (function () { var c = store.get(AKEY); if (c && c.r && Date.now() - c.t < 7 * DAY && applyAvail(c.r)) dataAt = c.t; })();
+  (function () { var c = store.get(AKEY); if (c && c.r && Date.now() - c.t < 7 * DAY && applyAvail(c.r)) { dataAt = c.t; availState = 'ok'; } })();
+  function availFailed() { if (availState === 'loading') { availState = 'failed'; repaintQ(); } }
   function loadAvail() {
-    if (!/^https:\/\//.test(ENGINE) || typeof fetch !== 'function') return;
+    if (!/^https:\/\//.test(ENGINE) || typeof fetch !== 'function') { availFailed(); return; }
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
     fetch(ENGINE + '?api=avail&site=' + encodeURIComponent(KEY), ctl ? { signal: ctl.signal } : {})
       .then(function (x) { return x.json(); })
-      .then(function (r) { clearTimeout(timer); if (!applyAvail(r)) return; dataAt = Date.now(); store.set(AKEY, { t: dataAt, r: r }); redrawCals(); emit('rv-data'); })
-      .catch(function () { clearTimeout(timer); });
+      .then(function (r) { clearTimeout(timer); if (!applyAvail(r)) { availFailed(); return; } dataAt = Date.now(); availState = 'ok'; store.set(AKEY, { t: dataAt, r: r }); redrawCals(); emit('rv-data'); })
+      .catch(function () { clearTimeout(timer); availFailed(); });
   }
 
   /* ---------- prices and open dates ---------- */
@@ -112,29 +121,33 @@
   function redrawCals() { cals = cals.filter(function (c) { return c.el.isConnected; }); cals.forEach(function (c) { c.draw(); }); }
   function makeCal(el, o) {
     o = o || {}; if (!el) return { set: function () { }, draw: function () { } };
+    var showP = function () { return !!o.prices && !pricesHidden; };
     var val = isIso(o.value) ? o.value : '', t = today(), prime = P.rows[0].days[0];
     var min = new Date(t.getFullYear(), t.getMonth(), 1), max = new Date(t.getFullYear() + 2, t.getMonth(), 1);
     var m0 = val ? parse(val) : defMonth(), m = new Date(m0.getFullYear(), m0.getMonth(), 1); if (m < min) m = min;
     function draw() {
       var y = m.getFullYear(), mo = m.getMonth(), start = new Date(y, mo, 1).getDay(), dim = new Date(y, mo + 1, 0).getDate(), g = '';
-      if (val && booked.has(val)) val = '';
+      if (val && booked.has(val) && !o.takenOk) val = '';
       for (var i = 0; i < start; i++) g += '<span></span>';
       for (var d = 1; d <= dim; d++) {
         var dt = new Date(y, mo, d), k = iso(dt), past = dt <= t, b = !past && booked.has(k), sel = val === k;
-        g += '<button type="button" class="' + (dt.getDay() === prime ? 'sat' : '') + (b ? ' bk' : '') + (sel ? ' on' : '') + '" data-day="' + k + '"' + (past ? ' disabled' : '') + (b ? ' aria-disabled="true"' : '') +
-          ' aria-label="' + esc(longDate(dt)) + (b ? ', already booked' : past ? '' : o.prices ? ', open, from ' + money(priceFor(k).amt) : ', open') + '"' + (sel ? ' aria-pressed="true"' : '') + '><b>' + d + '</b>' +
-          (o.prices ? '<small>' + (past ? '&nbsp;' : b ? 'taken' : kPrice(priceFor(k).amt)) + '</small>' : '') + '</button>';
+        g += '<button type="button" class="' + (dt.getDay() === prime ? 'sat' : '') + (b ? ' bk' : '') + (sel ? ' on' : '') + '" data-day="' + k + '"' + (past ? ' disabled' : '') + (b && !o.takenOk ? ' aria-disabled="true"' : '') +
+          ' aria-label="' + esc(longDate(dt)) + (b ? ', already booked' : past ? '' : showP() ? ', open, from ' + money(priceFor(k).amt) : ', open') + '"' + (sel ? ' aria-pressed="true"' : '') + '><b>' + d + '</b>' +
+          (showP() ? '<small>' + (past ? '&nbsp;' : b ? 'taken' : kPrice(priceFor(k).amt)) + '</small>' : '') + '</button>';
       }
-      el.innerHTML = '<div class="rvcal' + (o.prices ? ' wp' : '') + '"><div class="mh"><button type="button" data-cm="-1" aria-label="Previous month"' + (m <= min ? ' disabled' : '') + '>&lsaquo;</button><b aria-live="polite">' +
+      el.innerHTML = '<div class="rvcal' + (showP() ? ' wp' : '') + '"><div class="mh"><button type="button" data-cm="-1" aria-label="Previous month"' + (m <= min ? ' disabled' : '') + '>&lsaquo;</button><b aria-live="polite">' +
         m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</b><button type="button" data-cm="1" aria-label="Next month"' + (m >= max ? ' disabled' : '') + '>&rsaquo;</button></div><div class="wd" aria-hidden="true">' +
         ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="gr">' + g + '</div><div class="cl"><span><i></i>' + esc(P.rows[0].name) + 's</span><span><s>18</s> Already booked</span>' +
-        (o.prices ? '<span>Prices are the starting price</span>' : '') + '</div></div>';
+        (showP() ? '<span>Prices are the starting price</span>' : '') + '</div></div>';
     }
     el.onclick = function (e) {
       var c = e.target.closest('[data-cm]'), d = e.target.closest('[data-day]');
       if (c && !c.disabled) { m = new Date(m.getFullYear(), m.getMonth() + (+c.dataset.cm), 1); draw(); var nb = el.querySelector('[data-cm="' + c.dataset.cm + '"]'); if (nb && !nb.disabled) nb.focus({ preventScroll: true }); return; }
       if (!d || d.disabled) return;
-      if (booked.has(d.dataset.day)) { if (o.onTaken) o.onTaken(d.dataset.day); return; }
+      if (booked.has(d.dataset.day)) {
+        if (o.takenOk) { val = d.dataset.day; draw(); var tb = el.querySelector('[data-day="' + val + '"]'); if (tb) tb.focus({ preventScroll: true }); }
+        if (o.onTaken) o.onTaken(d.dataset.day); return;
+      }
       val = d.dataset.day; draw(); var sb = el.querySelector('[data-day="' + val + '"]'); if (sb) sb.focus({ preventScroll: true });
       if (o.onPick) o.onPick(val);
     };
@@ -199,7 +212,7 @@
     '.rvcal .gr button b{font-weight:600}.rvcal .gr button small{font-size:11px;font-weight:700;color:var(--mut);line-height:1.2}.rvcal.wp .gr button{height:52px}' +
     '.rvcal .gr button.sat{background:var(--gl)}@media(hover:hover){.rvcal .gr button:hover:not(:disabled):not(.on):not(.bk){box-shadow:inset 0 0 0 2px var(--g)}}' +
     '.rvcal .gr button.bk{background:transparent;cursor:default}.rvcal .gr button.bk b{color:var(--mut);text-decoration:line-through;opacity:.75}.rvcal .gr button.bk small{opacity:.75;font-weight:600}' +
-    '.rvcal .gr button.on{background:var(--g);color:var(--on)}.rvcal .gr button.on small{color:inherit;opacity:.9}.rvcal .gr button:disabled{opacity:.32;cursor:default}' +
+    '.rvcal .gr button.on{background:var(--g);color:var(--on)}.rvcal .gr button.bk.on{background:var(--g);cursor:pointer}.rvcal .gr button.bk.on b,.rvcal .gr button.bk.on small{color:var(--on);opacity:.9}.rvcal .gr button.on small{color:inherit;opacity:.9}.rvcal .gr button:disabled{opacity:.32;cursor:default}' +
     '.rvcal :focus-visible{outline:3px solid var(--au);outline-offset:1px}' +
     '.rvcal .cl{font-size:13px;color:var(--mut);margin-top:8px;padding-left:4px;display:flex;gap:4px 18px;flex-wrap:wrap}.rvcal .cl span{white-space:nowrap}' +
     '.rvcal .cl i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--gl);border:1px solid var(--ln);vertical-align:-1px;margin-right:6px}' +
@@ -262,6 +275,11 @@
   function saveDraft() { F = { state: 'draft', A: A, qi: qi, savedAt: Date.now() }; store.set(FKEY, F); flowEvt(); }
   function clearFlow() { F = null; store.del(FKEY); A = Object.assign({}, DEF); qi = 0; flowEvt(); }
 
+  /* ---------- wording that depends on how the venue works ---------- */
+  var fast = function () { return V.approve === 'none'; };
+  var artLine = function () { return fast() ? 'Every couple gets a real answer in about a minute, day or night.' : 'Every couple gets a real, personal answer.'; };
+  var slowLine = function () { return V.owner + ' reads it and replies personally, usually within a few hours.'; };
+
   /* ---------- the overlay shell ---------- */
   var flow = null, stage, fnav, fbar, fback, fnext, fx, opener = null, mode = '';
   var ICON = {
@@ -275,7 +293,7 @@
     if (flow) return;
     flow = document.createElement('div'); flow.className = 'rvl'; flow.id = 'rv-flow'; flow.setAttribute('role', 'dialog'); flow.setAttribute('aria-modal', 'true'); flow.setAttribute('aria-label', 'Check your date at ' + V.name); flow.tabIndex = -1;
     var art = V.photos.flow || V.photos.hero || '';
-    flow.innerHTML = '<div class="art">' + (art ? '<img src="' + esc(art) + '" alt="">' : '') + '<p>' + esc(V.approve === 'none' ? 'Every couple gets a real answer in about a minute, day or night.' : 'Every couple gets a real, personal answer.') + '</p></div>' +
+    flow.innerHTML = '<div class="art">' + (art ? '<img src="' + esc(art) + '" alt="">' : '') + '<p id="rvl-art">' + esc(artLine()) + '</p></div>' +
       '<div class="pane"><div><div class="ftop"><span class="logo">' + esc(V.name) + '</span><button type="button" class="x" id="rvl-x" aria-label="Close">&times;</button></div><div class="bar"><i id="rvl-bar"></i></div></div>' +
       '<div class="stage" id="rvl-stage"></div>' +
       '<div class="fnav" id="rvl-nav"><button type="button" class="back" id="rvl-back">&larr; Back</button><button type="button" class="btn next" id="rvl-next">Next</button></div></div>';
@@ -296,7 +314,7 @@
   }
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
   function openShell() {
-    build();
+    build(); var al = flow.querySelector('#rvl-art'); if (al) al.textContent = artLine();
     if (!flow.classList.contains('on')) { opener = document.activeElement; flow.classList.add('on'); document.body.classList.add('rv-lock'); if (root) root.inert = true; fit(); try { flow.focus({ preventScroll: true }); } catch (e) { } }
   }
   function closeFlow() {
@@ -329,12 +347,16 @@
     { k: 'date', t: 'Do you have a date in mind?', h: 'We check it live as you pick.', date: true },
     { k: 'guests', t: 'About how many guests?', h: 'A rough guess is perfect.', ch: V.guestOptions.map(function (g) { return g[0]; }), sub: (function () { var o = {}; if (V.overflowShort) o[V.guestOptions[V.guestOptions.length - 1][0]] = V.overflowShort; return o; })() },
     { k: 'names', t: "Who's getting married?", h: 'So we know who we are writing to.', fields: [['name', 'Your name', 'text', 'name'], ['partner', "Partner's name (optional)", 'text', 'off']] },
-    { k: 'contact', t: 'Where should we send your reply?', h: V.approve === 'none' ? 'Your reply arrives in about a minute.' : 'Your reply comes by email.', fields: [['email', 'Email', 'email', 'email'], ['phone', 'Phone (optional)', 'tel', 'tel']] },
+    { k: 'contact', t: 'Where should we send your reply?', h: '', fields: [['email', 'Email', 'email', 'email'], ['phone', 'Phone (optional)', 'tel', 'tel']] },
     { k: 'budget', t: "What's your venue budget?", h: 'This stays between us and helps us suggest the right dates.', ch: V.budgets.map(function (b) { return b[0]; }) },
     { k: 'msg', t: 'Anything you want to ask or tell us?', h: 'Optional. Anything goes.', area: true }];
   function availLine(v) {
-    if (!v) return ['', A.flex ? 'No date yet is fine. We will send our best open dates.' : 'Tap a day to see if it is open.', []];
-    if (booked.has(v)) { var near = openNear(v); return ['no', fmt(parse(v), { weekday: 'long', month: 'long', day: 'numeric' }) + ' is already booked.' + (near.length ? ' Closest open dates:' : ''), near]; }
+    if (!v && A.flex) return ['', 'No date yet is fine. We will send our best open dates.', []];
+    /* never "open" without real calendar data */
+    if (availState === 'loading') return ['', 'Checking our calendar…', []];
+    if (availState === 'failed') return ['', v ? 'We\'ll confirm your date by email.' : 'Pick a day. We\'ll confirm your date by email.', []];
+    if (!v) return ['', 'Tap a day to see if it is open.', []];
+    if (booked.has(v)) { var near = openNear(v); return ['no', 'That date is taken. Send anyway and we\'ll suggest the closest open dates.' + (near.length ? ' Or pick an open one:' : ''), near]; }
     return ['ok', '✓ ' + fmt(parse(v), { weekday: 'long', month: 'long', day: 'numeric' }) + ' is open'];
   }
   function paintAvail(el, v) {
@@ -345,7 +367,8 @@
   function qHTML(i) {
     var q = Q[i], wed = !A.type || /wedding|elope/i.test(A.type), qt = q.k === 'names' && !wed ? 'Who should we write to?' : q.t; // a birthday or company event never gets "Who's getting married?"
     if (q.k === 'names') q.fields[1][1] = wed ? "Partner's name (optional)" : 'Anyone else planning with you? (optional)';
-    var b = '<div class="n">' + (i + 1) + ' of ' + Q.length + '</div><h2>' + esc(qt) + '</h2><p class="hint">' + esc(q.h) + '</p>';
+    var hint = q.k === 'contact' ? (fast() ? 'Your reply arrives in about a minute.' : slowLine()) : q.h;
+    var b = '<div class="n">' + (i + 1) + ' of ' + Q.length + '</div><h2>' + esc(qt) + '</h2><p class="hint">' + esc(hint) + '</p>';
     if (q.ch) b += '<div class="choices">' + q.ch.map(function (c, j) { return '<button type="button" class="ch' + (A[q.k] === c ? ' on' : '') + '" data-ch="' + esc(c) + '"><kbd aria-hidden="true">' + 'ABCDEF'[j] + '</kbd><span>' + esc(c) + (q.sub && q.sub[c] ? '<small>' + esc(q.sub[c]) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
     if (q.date) b += '<div id="rvl-cal"></div><div class="avail" id="rvl-avail" aria-live="polite"></div><div class="alts" id="rvl-alts"></div><button type="button" class="ch' + (A.flex ? ' on' : '') + '" data-flex>We\'re flexible on the date</button>';
     if (q.fields) b += q.fields.map(function (f) { return '<label class="flab" for="rvl-' + f[0] + '">' + esc(f[1]) + '</label><input class="fi" id="rvl-' + f[0] + '" data-k="' + f[0] + '" type="' + f[2] + '" autocomplete="' + f[3] + '"' + (f[2] === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : f[2] === 'tel' ? ' inputmode="tel"' : ' autocapitalize="words"') + ' value="' + esc(A[f[0]]) + '">'; }).join('');
@@ -360,10 +383,10 @@
     var f = el.querySelector('input,textarea'); if (f && matchMedia('(pointer:fine)').matches) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, reduced() ? 0 : 430);
     qCal = null;
     if (Q[i].date) {
-      if (A.date && booked.has(A.date)) A.date = '';
-      qCal = makeCal(el.querySelector('#rvl-cal'), { value: A.flex ? '' : A.date,
+      qCal = makeCal(el.querySelector('#rvl-cal'), { value: A.flex ? '' : A.date, takenOk: true,
         onPick: function (k) { A.date = k; A.flex = false; el.querySelector('[data-flex]').classList.remove('on'); paintAvail(el, k); el.querySelector('#rvl-err').textContent = ''; saveDraft(); },
-        onTaken: function (k) { paintAvail(el, k); } });
+        /* a booked date can still be sent: the reply suggests the closest open dates */
+        onTaken: function (k) { A.date = k; A.flex = false; el.querySelector('[data-flex]').classList.remove('on'); paintAvail(el, k); el.querySelector('#rvl-err').textContent = ''; saveDraft(); } });
       paintAvail(el, A.flex ? '' : A.date);
     }
     Array.prototype.forEach.call(el.querySelectorAll('.fi'), function (x) { x.addEventListener('input', function () { A[x.dataset.k] = x.value; el.querySelector('#rvl-err').textContent = ''; saveDraft(); }); });
@@ -377,7 +400,6 @@
     if (q.k === 'names' && A.name.length < 2) return err('Please add your name.');
     if (q.k === 'contact' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(A.email)) return err('Please check your email address.');
     if (q.k === 'contact' && SMS && A.smsOk && String(A.phone).replace(/\D/g, '').length < 10) return err('Add your mobile number for text reminders, or untick the box.');
-    if (q.k === 'date' && A.date && booked.has(A.date)) { A.date = ''; return err('That date is booked. Pick another, or tap "We\'re flexible".'); }
     if (q.k === 'date' && !A.date && !A.flex) return err('Pick a date, or tap "We\'re flexible".');
     if (q.ch && !A[q.k]) return err('Pick one to continue.');
     return true;
@@ -443,7 +465,14 @@
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 75000) : 0;
     return fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
       .then(function (x) { return x.json(); })
-      .then(function (r) { clearTimeout(timer); if (!r || r.ok !== true) { var e = new Error('refused'); e.server = r && typeof r.error === 'string' ? r.error : ''; throw e; } return r; }, function (e) { clearTimeout(timer); throw e; });
+      .then(function (r) {
+        clearTimeout(timer);
+        if (!r || r.ok !== true) {
+          /* newer engines send a plain-English msg; older ones only an error, shown when it is written for couples */
+          var e = new Error('refused'); e.server = r && typeof r.msg === 'string' && r.msg.trim() ? r.msg.trim() : r && typeof r.error === 'string' && /^Please\b/.test(r.error) ? r.error : ''; throw e;
+        }
+        return r;
+      }, function (e) { clearTimeout(timer); throw e; });
   }
   function send(a, src, cb) {
     if (sending) return;
@@ -467,7 +496,7 @@
       });
     }, function (e) {
       done(function () {
-        failed(e && e.server && /^Please\b/.test(e.server) ? e.server : e && e.name === 'AbortError' ? 'That took too long, so we stopped waiting. Please try again in a moment.' : 'We could not reach ' + V.name + ' just now. Please check your connection and try again.');
+        failed(e && e.server ? e.server : e && e.name === 'AbortError' ? 'That took too long, so we stopped waiting. Please try again in a moment.' : 'We could not reach ' + V.name + ' just now. Please check your connection and try again.');
       });
     });
   }
@@ -482,28 +511,30 @@
     if (!F || F.state !== 'replied') return;
     var style = F.style || bookStyle(), tw = esc(V.tourWord), own = esc(V.owner), em = esc(F.email || 'your email'), fn = esc(F.first || '');
     var d = isIso(F.date) ? parse(F.date) : null;
-    var lead = V.approve === 'none'
+    var lead = fast()
       ? 'Your reply from ' + esc(who()) + ' is on its way to <b>' + em + '</b>. It usually lands within a minute.'
-      : own + ' looks over every first reply before it goes out, so yours will reach <b>' + em + '</b> as soon as it has the OK.';
+      : esc(slowLine()) + ' Watch for it at <b>' + em + '</b>.';
     var rows = [
       [ICON.cal, d ? 'Your date' : 'Open dates', d ? 'Whether ' + esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + ' is open, and the closest open dates if it is not.' : 'Our best open dates for your celebration.'],
-      [ICON.tag, 'Your price', 'The starting price for your day and what it includes.'],
+      pricesHidden ? [ICON.tag, 'What\'s included and how pricing works', 'What your day includes, and what shapes the price for your date.']
+        : [ICON.tag, 'Your price', 'The starting price for your day and what it includes.'],
       style === 'request' ? [ICON.pin, 'A ' + tw, 'Ask for a time that suits you and ' + own + ' confirms it by email.']
         : style === 'online' ? [ICON.pin, 'Your next step', 'Book your date online from the email, or pick a ' + tw + ' time first.']
-          : [ICON.pin, 'A ' + tw, 'Tap a time in the email and your ' + tw + ' is booked.']
+          : tourOwner ? [ICON.pin, 'A ' + tw, 'Pick a time and we\'ll confirm by email.']
+            : [ICON.pin, 'A ' + tw, 'Tap a time in the email and your ' + tw + ' is booked.']
     ];
     openShell(); fbar.style.width = '100%';
     panel('<div class="badge">' + ICON.mail + '</div><h2>Check your inbox' + (fn && !again ? ', ' + fn : '') + '</h2><p class="hint">' + lead + '</p>' +
       '<p class="lbl">What is in your reply</p><ul class="got">' + rows.map(function (r) { return '<li>' + r[0] + '<div><b>' + r[1] + '</b><span>' + r[2] + '</span></div></li>'; }).join('') + '</ul>' +
       '<div class="acts"><button type="button" class="btn" data-done>Back to ' + esc(V.name) + '</button><button type="button" class="btn ghost" data-newinq>Send another inquiry</button></div>' +
-      '<p class="small">' + (V.approve === 'none' ? 'Nothing after a few minutes?' : 'Nothing by tomorrow?') + ' Check your spam folder' + (V.phone ? ', or call us at <a href="tel:' + esc(String(V.phone).replace(/[^0-9+]/g, '')) + '">' + esc(V.phone) + '</a>' : '') + '.</p>', 'inboxp', 'inbox');
+      '<p class="small">' + (fast() ? 'Nothing after a few minutes?' : 'Nothing by tomorrow?') + ' Check your spam folder' + (V.phone ? ', or call us at <a href="tel:' + esc(String(V.phone).replace(/[^0-9+]/g, '')) + '">' + esc(V.phone) + '</a>' : '') + '.</p>', 'inboxp', 'inbox');
   }
   function openReply() { if (flowState() === 'replied') inbox(true); }
   /* Open the guided questions with answers given elsewhere (the quote calculator, quote.js): { date, guests (number or label), type, msg }. */
   function prefill(a) {
     a = a || {}; if (flowState() === 'replied') { openReply(); return; }
     var n = Number(a.guests), g = n > 0 ? (V.guestOptions.find(function (o) { var m = String(o[0]).match(/\d+/g) || [], lo = m.length > 1 ? +m[0] : /under|less/i.test(o[0]) ? 0 : m.length ? +m[0] + 1 : 0, hi = m.length > 1 ? +m[1] : /under|less/i.test(o[0]) ? +m[0] - 1 : 1e9; return n >= lo && n <= hi; }) || [''])[0] : String(a.guests || '');
-    A = Object.assign({}, DEF, { date: isIso(a.date) && !booked.has(a.date) ? a.date : '', guests: V.guestOptions.some(function (o) { return o[0] === g; }) ? g : '', type: V.eventTypes.indexOf(a.type) >= 0 ? a.type : '', msg: String(a.msg || '').slice(0, 1500) });
+    A = Object.assign({}, DEF, { date: isIso(a.date) ? a.date : '', guests: V.guestOptions.some(function (o) { return o[0] === g; }) ? g : '', type: V.eventTypes.indexOf(a.type) >= 0 ? a.type : '', msg: String(a.msg || '').slice(0, 1500) });
     openShell(); stage.innerHTML = ''; qi = A.type ? 1 : 0; show(qi, 1);
   }
   function submit(a) { if (flowState() === 'replied') { openReply(); return; } send(a, 'form'); }
@@ -541,9 +572,8 @@
   });
   /* another tab on this device finished or cleared an inquiry */
   window.addEventListener('storage', function (e) { if (e.key === FKEY) { F = store.get(FKEY); flowEvt(); } });
-  document.addEventListener('rv-data', function () {
-    if (flow && flow.classList.contains('on') && mode === 'q' && Q[qi].date && cur()) { if (A.date && booked.has(A.date)) { A.date = ''; saveDraft(); } paintAvail(cur(), A.flex ? '' : A.date); }
-  });
+  function repaintQ() { if (flow && flow.classList.contains('on') && mode === 'q' && Q[qi].date && cur()) paintAvail(cur(), A.flex ? '' : A.date); }
+  document.addEventListener('rv-data', repaintQ);
   /* the quote calculator or pricing guide on another page sends couples here as ?rv_from=quote (or guide)&rv_date=..&rv_guests=..&rv_msg=.. */
   (function () { try { var u = new URL(location.href), g = function (k) { return u.searchParams.get(k) || ''; }; if (!/^(quote|guide)$/.test(g('rv_from')) || BARE) return;
     var a = { date: g('rv_date'), guests: g('rv_guests'), msg: g('rv_msg') }; ['rv_from', 'rv_date', 'rv_guests', 'rv_msg'].forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(null, '', u.pathname + u.search + u.hash); setTimeout(function () { prefill(a); }, 0); } catch (e) { } })();

@@ -1,5 +1,5 @@
 /**
- * Reply Vow: instant quote calculator (service id 'quote') and pricing guide (service id 'guide').
+ * Staygent (formerly Reply Vow): instant quote calculator (service id 'quote') and pricing guide (service id 'guide').
  *
  *  - publicPrices(site): the public price rules for quote.js and guide.html (GET ?api=prices&site=<key>).
  *    Only what a couple may see on the venue's website: no emails, keys, review links, fact sheet or lead data.

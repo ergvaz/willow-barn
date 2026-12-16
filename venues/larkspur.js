@@ -495,7 +495,7 @@ window.RV_VENUES = window.RV_VENUES || {};
       '<div class="lk-foot-grid"><div class="lk-rowl"><h3>Find us</h3><span>' + esc(V.address) + '</span><span>' + esc(V.directions) + '</span></div>' +
       '<div class="lk-rowl"><h3>Say hello</h3><a href="tel:' + esc(String(V.phone).replace(/[^0-9+]/g, '')) + '">' + esc(V.phone) + '</a><a href="mailto:' + esc(V.email) + '">' + esc(V.email) + '</a><span>' + esc(V.instagram) + '</span></div>' +
       '<div class="lk-rowl"><h3>Visit</h3><span>' + V.tourHours + '</span></div></div>' + cta('lk-cream') +
-      '<div class="lk-legal"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Reply Vow</span></div></div></footer>';
+      '<div class="lk-legal"><span>Sample venue made up for this demo.</span><span>Website and instant replies by Staygent</span></div></div></footer>';
 
     /* ---------- form wiring ---------- */
     var q = function (s) { return root.querySelector(s); }, qa = function (s) { return Array.prototype.slice.call(root.querySelectorAll(s)); };

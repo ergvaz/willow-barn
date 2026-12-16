@@ -1,5 +1,5 @@
 /**
- * Reply Vow: website chat (paid service id 'chat'). Add this file next to Code.gs in the same Apps Script project.
+ * Staygent (formerly Reply Vow): website chat (paid service id 'chat'). Add this file next to Code.gs in the same Apps Script project.
  *
  * The venue puts one script tag on its own website:  <script src=".../chat.js" data-site="willow"></script>
  * chat.js posts { api: 'chat', site, sid, msgs: [{ role: 'user' | 'bot', text }], email?, name?, date? } to doPost, which calls chatIn().
@@ -48,7 +48,7 @@ function chatIn(d) {
       if (r && r.ok) {
         leadId = r.id; leadName = who.name; made = true;
         cache.put(leadKey, leadId, 21600); cache.put(leadKey + ':name', leadName, 21600);
-        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email in about a minute with ' +
+        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email ' + (SETTINGS.APPROVE !== 'none' && !tester(who.email) ? 'soon, once ' + human + ' has checked it, ' : 'in about a minute ') + 'with ' +
           (who.date ? 'availability for ' + fmtDate(who.date) + ', ' : 'open dates, ') + (SETTINGS.PRICE === 'none' ? '' : 'pricing ') + 'and tour times. ' + human + ' confirms the date and the final price personally.';
       } else reply = 'Hmm, that email did not go through. Could you check it and send it again?';
     }
@@ -74,7 +74,7 @@ function chatOffText() { return 'Chat is not switched on here yet. You can send 
 
 /* Cleans the conversation the page sent: last few messages, short, plain text. */
 function chatMsgs(a) {
-  return (Array.isArray(a) ? a : []).slice(-CHAT.KEEP).map(m => ({ role: m && m.role === 'user' ? 'user' : 'bot', text: clean(m && m.text, CHAT.MAX_LEN) }))
+  return (Array.isArray(a) ? a : []).slice(-CHAT.KEEP).map(m => ({ role: m && m.role === 'user' ? 'user' : 'bot', text: clean(m && m.role === 'user' && typeof plainQuotes === 'function' ? plainQuotes(m.text) : m && m.text, CHAT.MAX_LEN) })) // curly quotes from phones read like straight ones
     .filter(m => m.text);
 }
 
@@ -150,7 +150,7 @@ function chatPrices() {
   if (SETTINGS.PRICE === 'none') return 'Pricing depends on the date and guest count, so ' + (VENUE.human || VENUE.owner) + ' walks you through it on a tour.';
   const P = VENUE.pricing;
   return P.rows.map(r => SETTINGS.PRICE === 'range' ? `${r.name}: ${money(r.off)} to ${money(r.peak)}` : `${r.name}: from ${money(r.off)} (off-season) and ${money(r.peak)} (peak season)`).join('; ') +
-    `. Prices include ${P.includesShort}. A ${P.depositPct}% deposit and a signed agreement hold a date.`;
+    `. Prices include ${P.includesShort}.` + (Number(P.depositPct) > 0 ? ` A ${P.depositPct}% deposit and a signed agreement hold a date.` : '');
 }
 
 /* One sentence about a date, from availabilityFacts (worked out in code, never guessed). */
@@ -238,6 +238,6 @@ function chatTab() {
   return t;
 }
 function chatLog(sid, lines, leadId) {
-  try { const t = chatTab(), at = new Date(); lines.forEach(l => t.appendRow([at, SITE, sid, l[0], clean(l[1], 1000), l[2], leadId || ''])); }
+  try { const t = chatTab(), at = new Date(); lines.forEach(l => t.appendRow(safeRow([at, SITE, sid, l[0], clean(l[1], 1000), l[2], leadId || '']))); }
   catch (err) { Logger.log('Chat log failed: ' + err); }
 }
