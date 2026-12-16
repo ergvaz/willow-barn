@@ -783,6 +783,10 @@ function submitInquiry(d, o) {
 
   // Spam guard: a hidden "website" field only bots fill in, and at most 3 forms per email in 10 minutes (protects the daily email limit).
   if (clean(d.hp || d.website_url, 200)) return { ok: true, id: 'x' };
+  // The public form and the website chat (no key) also have overall caps per hour and per day (formCap). Over them, or sent faster than
+  // a person can type (optional field ms: how long the form was open), the lead is still saved but its first reply waits for the owner's OK.
+  const pub = !o.thread && (!o.source || o.source === 'Website chat' || o.source === 'Website form'), quick = d.ms !== undefined && d.ms !== '' && Number(d.ms) >= 0 && Number(d.ms) < 2500;
+  const capFull = pub && formCap(false);
   const rc = CacheService.getScriptCache(), rk = 'rl:' + SITE + ':' + lead.email, rn = Number(rc.get(rk)) || 0;
   if (rn >= 3 && !o.thread) return { ok: true, id: 'x', limited: true };
   rc.put(rk, String(rn + 1), 600);
@@ -807,7 +811,7 @@ function submitInquiry(d, o) {
 
   // Write the reply WITHOUT holding the lock (Claude can take a while), then take the lock, check again and save.
   const facts = availabilityFacts(lead);
-  let body = claudeFirst(lead, facts), by = 'Claude';
+  let body = capFull || quick ? '' : claudeFirst(lead, facts), by = 'Claude'; // a flood never spends AI money
   if (!body) { body = templateFirst(lead, facts); by = 'Template'; }
   const ownerQ = /\[\[OWNER\]\]/.test(body); // the AI found a question the facts don't cover: the owner answers it
   if (ownerQ) body = body.replace(/\s*\[\[OWNER\]\]\s*/g, '\n').trim();
@@ -822,8 +826,13 @@ function submitInquiry(d, o) {
     if (lead.message) updateRecap(row, lead.message);
     props().setProperty('FS_' + lead.id, JSON.stringify({ p: formPrint(lead), at: started }));
     const into = o.thread && o.thread.threadId ? { threadId: o.thread.threadId, msgId: o.thread.msgId } : null;
-    props().setProperty('RF_' + lead.id, JSON.stringify({ body: body.slice(0, 6000), into, notes, facts: { status: facts.status, fitsBudget: !!facts.fitsBudget } }));
-    const r = sendFirst(row, Object.assign({}, row.lead, lead, { r: row.r }), body, facts, into, notes);
+    const held = pub && (formCap(true) || quick) ? (quick ? 'sent faster than a person types' : 'over the hourly or daily limit for new website inquiries') : '';
+    props().setProperty('RF_' + lead.id, JSON.stringify({ body: body.slice(0, 6000), into, notes, held, facts: { status: facts.status, fitsBudget: !!facts.fitsBudget } }));
+    const r = sendFirst(row, Object.assign({}, row.lead, lead, { r: row.r }), body, facts, into, notes, held);
+    if (held) { // saved, reply waiting in Drafts; the owner hears once per hour (never one alert per spam message)
+      heldAlert(held);
+      return { ok: true, id: lead.id, site: SITE, replyBy: by, seconds: Math.round((Date.now() - started) / 1000), held: true };
+    }
     const secs = Math.round((Date.now() - started) / 1000);
     update(row, { replyBy: by, replySecs: r.sent ? secs : '' });
     if (r.failed) return { ok: true, id: lead.id, site: SITE, replyBy: by, seconds: secs, retry: true };
@@ -840,11 +849,33 @@ function submitInquiry(d, o) {
     return { ok: true, id: lead.id, site: SITE, replyBy: by, seconds: secs };
   } finally { lock.releaseLock(); }
 }
+/* Overall caps for new leads from the public form and the website chat: FORM_CAP_HOUR (20) and FORM_CAP_DAY (60), Script Properties.
+   count=false: only asks whether the caps are already full. count=true: counts this lead, true = it is over a cap. */
+function formCap(count) {
+  let o = null; try { o = JSON.parse(props().getProperty('FORM_CAP') || 'null'); } catch (e) { o = null; }
+  o = o && typeof o === 'object' ? o : {};
+  const h = hourKey(), d = iso(new Date());
+  if (o.h !== h) { o.h = h; o.nh = 0; }
+  if (o.d !== d) { o.d = d; o.nd = 0; }
+  const over = o.nh >= safeNum('FORM_CAP_HOUR') || o.nd >= safeNum('FORM_CAP_DAY');
+  if (!count) return over;
+  o.nh++; o.nd++; props().setProperty('FORM_CAP', JSON.stringify(o));
+  return over;
+}
+/* One owner alert (and one to Staygent) per hour while first replies are being held, never one per message. */
+function heldAlert(why) {
+  const P = props(), h = hourKey();
+  if (P.getProperty('HELD_ALERT') === h) return;
+  P.setProperty('HELD_ALERT', h);
+  const t = `More new inquiries than usual came in through your website (${why}). They are all saved in your lead sheet, and their first replies are waiting in your Gmail Drafts for your OK, so a spam flood can't email strangers or use up your daily email limit. Real couples: open the draft and tap Send.`;
+  try { alertOwner('New inquiries waiting for your OK', t, null, { badge: 'Needs your OK', tone: 'hot', title: 'Replies waiting for your OK', body: t, buttons: sheetButtons().concat(gmailButtons('drafts')) }); } catch (err) { logErr('Held alert', err); }
+  agencyAlert('first replies held (website flood?)', t + '\n\nLimits: Script Properties FORM_CAP_HOUR and FORM_CAP_DAY.');
+}
 /* What makes two form sends "the same": the message as typed and the date. */
 function formPrint(x) { return String(x.message || '').split('\n\n[')[0].replace(/\s+/g, ' ').trim().toLowerCase() + '|' + String(x.date || ''); }
 /* The first reply: sent (or drafted for the owner's OK). The lead row exists first; the reply is only marked done once it really went out.
    If Gmail fails, the lead is 'Reply failed' and tick tries again (3 tries, then one alert to the owner). Returns { sent, drafted, failed }. */
-function sendFirst(row, lead, body, facts, into, notes) {
+function sendFirst(row, lead, body, facts, into, notes, held) {
   const l = lead, subj = into ? 'Re: ' + l.subject : l.subject;
   const fn = first(l.name), src = l.source && l.source !== 'Website form' ? ' (via ' + l.source + ')' : '', asked = `${l.name}${src} asked about ${l.date ? fmtDate(l.date) : 'a flexible date'} for ${gl(l.guests)}.`;
   const extra = notes ? '\n' + notes + '.' : '', quote = l.message ? { who: fn + ' wrote', text: String(l.message).split('\n\n[')[0] } : null;
@@ -852,7 +883,7 @@ function sendFirst(row, lead, body, facts, into, notes) {
     pre: facts.status === 'open' ? 'Good news: your date is open.' : 'Thanks for reaching out to ' + VENUE.name + '.',
     body, name: l.name, slots: offerSlots(3, l.tourPref), leadId: l.id, links: true, buttons: typeof guideButtons === 'function' ? guideButtons() : [], slotIntro: SETTINGS.TOUR_APPROVAL ? 'Pick a tour time and we\'ll confirm it with you:' : 'Pick a tour time and it goes straight on our calendar:'
   });
-  const draft = SETTINGS.APPROVE !== 'none' && !tester(l.email);
+  const draft = !!held || (SETTINGS.APPROVE !== 'none' && !tester(l.email));
   let res;
   try { res = sendMail(l.email, subj, mail.text, mail.html, into, draft); }
   catch (err) {
@@ -873,6 +904,7 @@ function sendFirst(row, lead, body, facts, into, notes) {
   if (l.status === 'Reply failed') patch.status = 'Inquiry';
   update(row, patch);
   markRead(row); // the couple's own message (and our reply) are read: never answered twice, whatever happens to the draft later
+  if (draft && held) { robotDraft(l, res.draftId, res.threadId, body); update(row, { lastNote: 'Reply drafted, waiting for OK (held: ' + held + ')' }); return { drafted: true }; }
   if (draft) {
     robotDraft(l, res.draftId, res.threadId, body);
     update(row, { lastNote: 'Reply drafted, waiting for OK' });
@@ -890,7 +922,7 @@ function retryFirst(row) {
   try { q = JSON.parse(props().getProperty('RF_' + l.id) || 'null'); } catch (e) { q = null; }
   if ((Number(props().getProperty('RFN_' + l.id)) || 0) >= 3) return false;
   const facts = availabilityFacts(l), body = q && q.body ? q.body : templateFirst(l, facts);
-  const r = sendFirst(row, l, body, facts, q ? q.into : null, q ? q.notes : '');
+  const r = sendFirst(row, l, body, facts, q ? q.into : null, q ? q.notes : '', q ? q.held || '' : '');
   return !!(r.sent || r.drafted);
 }
 /* A couple who already booked used the form again: their note goes to the owner, never a sales reply. */

@@ -11,7 +11,10 @@
  *   through submitInquiry(), so the usual first reply email, owner alerts and follow-ups all happen.
  * - Never says a date is held or a price is final: the owner confirms both. Says it is an assistant when asked.
  * - Only answers when svcOn('chat') is true (the sample venues always are).
- * - Rate limit: 30 messages an hour per chat session, and a per-venue cap, kept in CacheService.
+ * - Rate limit: 30 messages an hour per chat session, and a per-venue cap, kept in CacheService. AI answers have their own, lower
+ *   per-venue cap (Script Property CHAT_AI_HOUR, default 40 an hour); over it the built-in answers reply.
+ * - One email makes one lead a day from the chat (a bot pasting the same address in new sessions makes nothing new).
+ *   New chat leads also count toward the website caps in submitInquiry (FORM_CAP_HOUR / FORM_CAP_DAY).
  * - Every message is logged to the 'Chats' tab of the lead sheet.
  */
 const CHAT = { PER_HOUR: 30, SITE_PER_HOUR: 600, KEEP: 12, MAX_LEN: 600, TAB: ['when', 'venue', 'session', 'who', 'text', 'by', 'lead'] };
@@ -40,15 +43,19 @@ function chatIn(d) {
   if (!leadId && who.email) {
     if (!who.date && !who.flex) reply = 'Thank you! ' + CHAT_ASK_DATE;
     else if (!who.name) reply = 'Thank you! ' + CHAT_ASK_NAME;
-    else {
+    else if (chatEmailSeen(who.email)) { // this email already made a lead today (maybe from another chat window)
+      leadName = who.name; cache.put(leadKey, 'known', 21600); cache.put(leadKey + ':name', leadName, 21600); leadId = 'known';
+      reply = 'Thank you, ' + first(who.name) + '! We already have your details, and ' + human + ' will email you at that address.';
+    } else {
       const said = msgs.filter(m => m.role === 'user').map(m => m.text).join('\n');
       const r = submitInquiry({ site: SITE, name: who.name, email: who.email, date: who.date, flex: who.flex && !who.date, guests: who.guests || '',
         message: ('From the website chat:\n' + said).slice(0, 1500) }, { source: 'Website chat' });
       useVenue(SITE); // submitInquiry may switch venue; stay on this one
       if (r && r.ok) {
+        chatEmailSeen(who.email, true);
         leadId = r.id; leadName = who.name; made = true;
         cache.put(leadKey, leadId, 21600); cache.put(leadKey + ':name', leadName, 21600);
-        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email ' + (SETTINGS.APPROVE !== 'none' && !tester(who.email) ? 'soon, once ' + human + ' has checked it, ' : 'in about a minute ') + 'with ' +
+        reply = 'Thank you, ' + first(who.name) + '! I sent your details to ' + human + '. You will get an email ' + (r.held || (SETTINGS.APPROVE !== 'none' && !tester(who.email)) ? 'soon, once ' + human + ' has checked it, ' : 'in about a minute ') + 'with ' +
           (who.date ? 'availability for ' + fmtDate(who.date) + ', ' : 'open dates, ') + (SETTINGS.PRICE === 'none' ? '' : 'pricing ') + 'and tour times. ' + human + ' confirms the date and the final price personally.';
       } else reply = 'Hmm, that email did not go through. Could you check it and send it again?';
     }
@@ -56,7 +63,7 @@ function chatIn(d) {
 
   // 2. Answer the question.
   if (!reply) {
-    const ai = chatClaude(msgs, who, leadId);
+    const ai = chatCount('chatai:' + SITE, safeNum('CHAT_AI_HOUR')) ? chatClaude(msgs, who, leadId) : null; // over the hourly AI cap: built-in answers
     if (ai) { reply = ai.text; needsOwner = ai.needsOwner; by = 'Claude'; }
     else { const f = chatFallback(last, who, msgs, leadId); reply = f.text; needsOwner = f.needsOwner; by = 'Template'; }
   }
@@ -70,6 +77,15 @@ function chatIn(d) {
   return { ok: true, reply, by, lead: !!leadId, newLead: made };
 }
 
+/* One lead per email per day from the chat. add=true records it. Kept in Script Property CHAT_EMAILS (today's list only, at most 300). */
+function chatEmailSeen(email, add) {
+  const P = props(), d = iso(new Date()), e = String(email || '').toLowerCase();
+  let o = null; try { o = JSON.parse(P.getProperty('CHAT_EMAILS') || 'null'); } catch (x) { o = null; }
+  if (!o || o.d !== d) o = { d, e: [] };
+  const seen = o.e.indexOf(e) >= 0;
+  if (add && !seen) { o.e.push(e); o.e = o.e.slice(-300); P.setProperty('CHAT_EMAILS', JSON.stringify(o)); }
+  return seen;
+}
 function chatOffText() { return 'Chat is not switched on here yet. You can send ' + VENUE.name + ' a note with the inquiry form on this page, or call ' + VENUE.phone + '.'; }
 
 /* Cleans the conversation the page sent: last few messages, short, plain text. */
