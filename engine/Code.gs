@@ -268,14 +268,14 @@ const DEFAULTS = { OWNER_EMAIL: SETTINGS.OWNER_EMAIL, FOLLOWUP_DAYS: SETTINGS.FO
 const COLS = ['id', 'created', 'name', 'partner', 'email', 'phone', 'type', 'date', 'guests', 'budget',
   'message', 'status', 'replyBy', 'replySecs', 'tourAt', 'remind24', 'remind2', 'followups', 'lastNote',
   'threadId', 'msgId', 'subject', 'eventId', 'seen', 'site', 'source', 'paused', 'outcome', 'after', 'afterAt', 'needsAt', 'smsOk',
-  'threads', 'lastSent']; // threads: the couple's older email threads (JSON, id -> read marker). lastSent: when our last email to them really went out (ms)
+  'threads', 'lastSent', 'recap']; // recap: a 2-line running summary of the couple (what they asked about, what they said last). threads: the couple's older email threads (JSON, id -> read marker). lastSent: when our last email to them really went out (ms)
 const H = 3600 * 1000, DAY = 24 * H, TAG = 'X-Reply-Vow'; // TAG marks every email we send (kept as is: existing threads carry it)
 const TAGS = [TAG, 'X-Staygent']; // headers we recognise as ours
 function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catch (e) { return false; } }); }
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.4';
+const VERSION = '2026-12-16.5';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -793,6 +793,7 @@ function submitInquiry(d, o) {
     const stored = Object.assign({}, lead, { message: (lead.message + (notes ? (lead.message ? '\n\n' : '') + '[' + notes + ']' : '')).slice(0, 1800) });
     sheet().appendRow(safeRow(COLS.map(c => stored[c] === undefined ? '' : stored[c])));
     const row = findLead(lead.id);
+    if (lead.message) updateRecap(row, lead.message);
     props().setProperty('FS_' + lead.id, JSON.stringify({ p: formPrint(lead), at: started }));
     const into = o.thread && o.thread.threadId ? { threadId: o.thread.threadId, msgId: o.thread.msgId } : null;
     props().setProperty('RF_' + lead.id, JSON.stringify({ body: body.slice(0, 6000), into, notes, facts: { status: facts.status, fitsBudget: !!facts.fitsBudget } }));
@@ -1002,6 +1003,23 @@ function answerReply(l, text) {
   if (by === 'Template' && /get back to you personally (today|then)/.test(body)) needsOwner = true;
   return { body, action, offer, by, needsOwner, slots };
 }
+
+/* Running summary on each couple's card (Nate Herk tip): what they've asked about so far, and their latest words.
+   Plain code, no AI cost. Updated on the first inquiry and every time they write back. */
+const RECAP_TOPICS = [['price', /\b(price|pricing|cost|how much|rates?|fees?|budget|quote)\b/], ['catering', /\b(cater\w*|food|menu|dinner|vendors?)\b/], ['bar/alcohol', /\b(bar|alcohol|wine|beer|liquor|drinks?)\b/],
+  ['guest count', /\b(\d{2,3} (guests|people)|guest count|capacity|how many (guests|people))\b/], ['date', /\b(date|dates|available|availability|open)\b/], ['tour', /\b(tour|visit|see the (venue|space|place))\b/],
+  ['ceremony', /\bceremon\w*/], ['rain plan', /\b(rain|weather|indoor|backup)\b/], ['dogs', /\b(dogs?|pets?)\b/], ['lodging', /\b(lodging|stay|overnight|cabins?|rooms?|hotel)\b/],
+  ['music', /\b(dj|band|music|noise)\b/], ['parking', /\bparking\b/], ['decor', /\b(decor\w*|flowers?|candles?)\b/], ['deposit/contract', /\b(deposit|contract|payment plan)\b/]];
+function recapFor(l, text, when) {
+  const t = plainQuotes(String(text || '')).replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\s+/g, ' ').trim(), low = t.toLowerCase();
+  const old = String(l.recap || ''), had = (old.match(/^Asked about: ([^.]*)\./) || [])[1];
+  const topics = (had ? had.split(', ') : []).filter(Boolean);
+  RECAP_TOPICS.forEach(x => { if (x[1].test(low) && topics.indexOf(x[0]) < 0) topics.push(x[0]); });
+  const said = t ? (t.match(/^.{1,140}?[.!?](\s|$)/) || [t.slice(0, 140)])[0].trim() : '';
+  const day = Utilities.formatDate(new Date(when || Date.now()), Session.getScriptTimeZone(), 'MMM d');
+  return ((topics.length ? 'Asked about: ' + topics.slice(-6).join(', ') + '.' : '') + (said ? (topics.length ? ' ' : '') + 'Latest (' + day + '): "' + said + '"' : '')).slice(0, 300);
+}
+function updateRecap(row, text) { try { update(row, { recap: recapFor(row.lead, text) }); row.lead.recap = recapFor(row.lead, text); } catch (err) { Logger.log('Recap failed: ' + err); } }
 
 /* Last check on every AI text that goes to a couple (email or chat). The AI is told the rules; this makes sure.
    Returns why it is unsafe ('' = fine). Unsafe text is never sent: the built-in template answers instead, and the error log says why.
@@ -1495,6 +1513,7 @@ function checkReplies(row) {
   fresh = fresh.filter(x => !isOwner(x));
   const text = fresh.map(x => stripQuote(x.m.getPlainBody())).join('\n\n').trim();
   if (!fresh.length || !text) { commit(); return; }
+  updateRecap(row, text);
   if (stopMe(text)) { // they asked us to stop: nothing more from the assistant, the owner is told
     update(row, { status: 'Lost', followups: SETTINGS.FOLLOWUP_DAYS.length, after: 99, lastNote: 'Asked us to stop emailing' }); commit();
     alertOwner('Asked to stop: ' + l.name, `${l.name} wrote:\n\n${text}\n\nWe stopped all emails to them.`, 'reply',

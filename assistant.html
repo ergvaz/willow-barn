@@ -181,6 +181,7 @@ function demoAnswer(q) {
   }
   if (l) {
     var out = [line(l) + '.', 'Inquired ' + ftime(new Date(l.created).getTime()).replace(/ at .*/, '') + ' via ' + l.source + (l.budget ? ', budget ' + l.budget : '') + '.'];
+    if (l.recap) out.push('Summary: ' + l.recap);
     if (l.msg) out.push('They asked: "' + l.msg + '"');
     if (l.last) out.push('Latest from them: "' + l.last + '"');
     if (l.tourAt) out.push('Tour: ' + ftime(new Date(l.tourAt).getTime()) + (new Date(l.tourAt).getTime() < now ? ' (done)' : '') + '.');
@@ -224,7 +225,7 @@ function card(l) {
   if (l.paused) tags.push('<span class="tag g">You have this one</span>');
   if (l.source && l.source !== 'Website form') tags.push('<span class="tag g">' + esc(l.source) + '</span>');
   return '<button class="card" type="button" data-name="' + esc(l.name) + '"><b>' + esc(l.name + (l.partner ? ' & ' + l.partner : '')) + '</b><span class="m">' + esc((l.date ? fdate(l.date) : 'Flexible date') + ' · ' + (l.guests || '?') + ' guests' + (l.budget ? ' · ' + l.budget : '')) + '</span>' +
-    (l.msg ? '<span class="q">' + esc(l.msg) + '</span>' : '') + (tags.length ? '<span class="tags">' + tags.join('') + '</span>' : '') + '</button>';
+    (l.recap ? '<span class="q">' + esc(l.recap) + '</span>' : l.msg ? '<span class="q">' + esc(l.msg) + '</span>' : '') + (tags.length ? '<span class="tags">' + tags.join('') + '</span>' : '') + '</button>';
 }
 function renderBoard() {
   var B = BOARD, L = B.leads || [];
