@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Instagram and Facebook | Staygent</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{color-scheme:light;--ink:#14181b;--mut:#5b6670;--ln:#e3e6e9;--acc:#1f7a5a;--bad:#b5432a;--bg:#f6f7f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:40px 20px 60px}
+.mark{font-weight:800;letter-spacing:-.02em;font-size:18px;margin-bottom:28px}.mark span{color:var(--acc)}
+.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:26px}
+h1{font-size:24px;line-height:1.25;margin:0 0 10px}p{margin:0 0 14px}.mut{color:var(--mut);font-size:14px}
+ul{padding-left:20px;margin:0 0 18px}li{margin:4px 0}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 18px;width:100%;min-height:48px;cursor:pointer;background:var(--ink);color:#fff}
+button.fb{background:#1877f2}button[disabled]{opacity:.55;cursor:default}
+.pages{display:grid;gap:10px;margin:10px 0 0}.pages button{background:#fff;color:var(--ink);border:1px solid var(--ln);text-align:left;font-weight:600}
+.pages button small{display:block;color:var(--mut);font-weight:400}
+.msg{border-radius:12px;padding:12px 14px;margin:14px 0 0;font-size:15px}.msg.bad{background:#fbece7;color:var(--bad)}.msg.ok{background:#e8f4ee;color:var(--acc)}
+.big{font-size:40px;line-height:1;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+<div class="mark"><span>●</span> Staygent</div>
+<div class="card" id="card">
+  <h1>Connect your Instagram and Facebook</h1>
+  <p>So your assistant can answer wedding questions that come in by DM, the same way it answers emails.</p>
+  <ul>
+    <li>You sign in with Facebook and pick your venue's Page.</li>
+    <li>Its linked Instagram account comes with it.</li>
+    <li>We never see your password, and never post anything.</li>
+    <li>The moment you answer a DM yourself, the assistant stays out of that chat.</li>
+  </ul>
+  <button class="fb" id="go" type="button" disabled>Connect with Facebook</button>
+  <p class="mut" id="note" style="margin:12px 0 0">Loading…</p>
+  <div id="out"></div>
+</div>
+<p class="mut" style="margin-top:18px">To disconnect later: Facebook Settings &gt; Business integrations &gt; Staygent &gt; Remove. See <a href="https://staygent.ai/data-deletion">how we delete data</a>.</p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), site = q.get('site') || '', x = q.get('x') || '', k = q.get('k') || '';
+  var APP = window.RV_META_APP_ID || '', RELAY = (window.RV_RELAY || '').replace(/\/+$/, '');
+  var $ = function (id) { return document.getElementById(id); }, go = $('go'), note = $('note'), out = $('out');
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function show(kind, text) { out.innerHTML = '<div class="msg ' + kind + '">' + esc(text) + '</div>'; }
+  function done(html) { $('card').innerHTML = html; }
+  // Off until Staygent's Meta app is approved (config.js sets RV_META_APP_ID and RV_RELAY then).
+  if (!APP || !RELAY) { note.textContent = 'This isn\'t open yet. Staygent will send you a new link when it is.'; window.RV_CONNECT_STATE = 'off'; return; }
+  if (!/^[a-z0-9-]{2,30}$/.test(site) || !/^\d{12,14}$/.test(x) || !k) { note.textContent = 'This link is not complete. Ask Staygent for a new one.'; window.RV_CONNECT_STATE = 'badlink'; return; }
+  if (Number(x) < Date.now()) { note.textContent = 'This link has expired. Ask Staygent for a new one.'; window.RV_CONNECT_STATE = 'expired'; return; }
+  var token = '';
+  function call(body) {
+    return fetch(RELAY + '/meta/connect', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ site: site, x: x, k: k, userToken: token }, body || {})) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Something went wrong. Try again.' }; }); })
+      .catch(function () { return { ok: false, error: 'No connection. Check your internet and try again.' }; });
+  }
+  function pick(pageId) {
+    go.disabled = true; out.innerHTML = '<p class="mut" style="margin:14px 0 0">Connecting…</p>';
+    call({ pageId: pageId }).then(function (r) {
+      if (!r.ok) { go.disabled = false; return show('bad', r.error || 'That did not work. Try again.'); }
+      done('<div class="big">✓</div><h1>Connected</h1><p>Facebook Page <b>' + esc(r.page) + '</b>' + (r.ig ? ' and Instagram <b>@' + esc(r.ig) + '</b> are' : ' is') + ' connected. You can close this page.</p>' +
+        (r.ig ? '' : '<p class="mut">No Instagram is linked to that Page. To add it: Instagram app &gt; Settings &gt; Account type and tools &gt; Connect a Facebook Page. Then open this link again.</p>'));
+      window.RV_CONNECT_STATE = 'connected';
+    });
+  }
+  function list() {
+    out.innerHTML = '<p class="mut" style="margin:14px 0 0">Finding your Pages…</p>';
+    call().then(function (r) {
+      if (!r.ok) { go.disabled = false; return show('bad', r.error || 'That did not work. Try again.'); }
+      if (!r.pages || !r.pages.length) { go.disabled = false; return show('bad', 'No Pages came back. When Facebook asks, tick your venue\'s Page, then try again.'); }
+      if (r.pages.length === 1) return pick(r.pages[0].id);
+      out.innerHTML = '<p style="margin:16px 0 0"><b>Which Page is your venue?</b></p><div class="pages">' + r.pages.map(function (p) {
+        return '<button type="button" data-id="' + esc(p.id) + '">' + esc(p.name) + '<small>' + (p.ig ? 'Instagram @' + esc(p.ig) : 'No Instagram linked') + '</small></button>'; }).join('') + '</div>';
+      Array.prototype.forEach.call(out.querySelectorAll('[data-id]'), function (b) { b.onclick = function () { pick(b.getAttribute('data-id')); }; });
+      window.RV_CONNECT_STATE = 'pick';
+    });
+  }
+  window.fbAsyncInit = function () {
+    FB.init({ appId: APP, version: 'v23.0', cookie: false, xfbml: false });
+    go.disabled = false; note.textContent = 'Takes about a minute.'; window.RV_CONNECT_STATE = 'ready';
+  };
+  go.onclick = function () {
+    go.disabled = true;
+    FB.login(function (res) {
+      if (!res || !res.authResponse) { go.disabled = false; return show('bad', 'Facebook sign-in was cancelled. Try again when ready.'); }
+      token = res.authResponse.accessToken; list();
+    }, { scope: 'pages_show_list,pages_manage_metadata,pages_messaging,instagram_basic,instagram_manage_messages,business_management', return_scopes: true });
+  };
+  var s = document.createElement('script'); s.src = 'https://connect.facebook.net/en_US/sdk.js'; s.async = true; s.crossOrigin = 'anonymous';
+  s.onerror = function () { note.textContent = 'Facebook would not load. Turn off any blocker for this page and reload.'; };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

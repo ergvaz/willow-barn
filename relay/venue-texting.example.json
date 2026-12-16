@@ -1,0 +1,17 @@
+{
+  "site": "willow",
+  "name": "Willow Barn",
+  "legalName": "Willow Barn Events LLC",
+  "ein": "12-3456789",
+  "businessType": "Limited Liability Corporation",
+  "website": "https://willowbarn.example",
+  "social": "https://instagram.com/willowbarn.example",
+  "email": "hannah@willowbarn.example",
+  "address": { "street": "4120 Old Mill Road", "city": "Cedar Hollow", "region": "TN", "postal": "37000" },
+  "rep": { "first": "Hannah", "last": "Example", "email": "hannah@willowbarn.example", "phone": "+15550102231", "title": "Owner", "position": "CEO" },
+  "areaCode": "615",
+  "engine": "https://script.google.com/macros/s/<venue engine id>/exec",
+  "bookUrl": "https://ergvaz.github.io/willow-barn/",
+  "termsUrl": "https://ergvaz.github.io/willow-barn/texts.html",
+  "privacyUrl": "https://staygent.ai/privacy"
+}

@@ -7,3 +7,6 @@ window.VENUE = { name: 'Willow Barn', tagline: 'A restored 1890s barn on 40 acre
   var m = (location.search + '&' + location.hash).match(/[?&#]e=([\w-]{20,120})(?:&|$)/);
   if (m) { window.ENGINE = 'https://script.google.com/macros/s/' + m[1] + '/exec'; window.VENUE = { name: '', tagline: '', phone: '' }; window.RV_ENGINE_ID = m[1]; }
 })();
+// Instagram/Facebook DMs (connect.html): both empty = OFF. Fill in once Staygent's Meta app is approved and the relay is live.
+window.RV_META_APP_ID = '';
+window.RV_RELAY = '';

@@ -33,7 +33,8 @@
  *   TWILIO_SID, TWILIO_TOKEN      the venue's Twilio subaccount
  *   TWILIO_MSG_SERVICE_<site>     the Messaging Service that holds the approved campaign (MG...)
  *   TWILIO_FROM_<site>            the venue's texting number, +1XXXXXXXXXX (used if no service)
- *   META_PAGE_TOKEN_<site>        the venue's Facebook Page token (also answers its Instagram)
+ *   META_PAGE_TOKEN_<site>        the venue's Facebook Page token (also answers its Instagram). Set by itself when the
+ *                                 owner uses the "Connect Instagram and Facebook" page: run metaConnectLink() for their link.
  *   <site> is willow, lumen or larkspur (one script per venue later: just willow).
  * ===================================================================== */
 
@@ -60,7 +61,7 @@ function textingStatus() {
   out.push((has('TWILIO_SID') && has('TWILIO_TOKEN') ? 'OK   ' : 'MISS ') + 'Twilio account keys');
   if (textingMode() === 'test') out.push((has('TEST_PHONE') ? 'OK   ' : 'MISS ') + 'Test phone');
   Object.keys(VENUES).forEach(k => {
-    out.push(k + ': ' + (has('TWILIO_MSG_SERVICE_' + k) || has('TWILIO_FROM_' + k) ? 'texting number set' : 'no texting number') + ', ' + (has('META_PAGE_TOKEN_' + k) ? 'DMs connected' : 'DMs not connected'));
+    out.push(k + ': ' + (has('TWILIO_MSG_SERVICE_' + k) || has('TWILIO_FROM_' + k) ? 'texting number set' : 'no texting number') + ', ' + (has('META_PAGE_TOKEN_' + k) ? 'DMs connected' + (has('META_IG_ID_' + k) ? ' (Facebook + Instagram)' : ' (Facebook only)') : 'DMs not connected (send metaConnectLink())'));
   });
   Logger.log(out.join('\n'));
   return out;
@@ -198,6 +199,7 @@ function relayIn(d) {
   if (d.kind === 'voicemail') return voicemail(x);
   if (d.kind === 'sms') return incomingText(x);
   if (d.kind === 'dm') return incomingDm(x);
+  if (d.kind === 'metaconnect') return metaConnected(x);
   return { ok: false, error: 'unknown kind' };
 }
 
@@ -317,4 +319,32 @@ function textingTick() {
     sendText(m.to, m.body, { leadId: m.leadId });
   });
   props().setProperty('SMS_QUEUE', JSON.stringify(keep));
+}
+
+/* ---------- 6. the owner connects Instagram + Facebook themselves (built Dec 16; works once Staygent's Meta app is approved) ----------
+ * metaConnectLink() makes a private link to connect.html (signed, 14 days). The owner signs in with Facebook and picks their Page;
+ * the relay checks the link, gets a Page key that does not expire, subscribes the Page to our webhook, and hands it here. */
+const CONNECT_PAGE = 'connect.html';
+function connectSig(site, exp) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('connect.' + site + '.' + exp, String(props().getProperty('RELAY_SECRET') || '')));
+}
+function metaConnectLink() {
+  if (!props().getProperty('RELAY_SECRET')) { Logger.log('Set the RELAY_SECRET script property first (same value as the relay).'); return ''; }
+  const root = siteRoot(); if (!root) { Logger.log('No site address (SETTINGS.SITE_URL): the connect page lives there.'); return ''; }
+  const exp = Date.now() + 14 * 24 * H;
+  const u = withE(root + CONNECT_PAGE + '?site=' + encodeURIComponent(SITE) + '&x=' + exp + '&k=' + encodeURIComponent(connectSig(SITE, exp)));
+  Logger.log('Send this to ' + (VENUE.owner || 'the owner') + ' (private, works for 14 days): ' + u);
+  return u;
+}
+function metaConnected(x) {
+  const id = v => /^\d{5,25}$/.test(String(v || '')) ? String(v) : '';
+  const page = id(x.pageId), ig = id(x.igId), tok = String(x.token || '');
+  if (!page || !/^[\w-]{20,600}$/.test(tok)) return { ok: false, error: 'bad connect data' };
+  const p = props();
+  p.setProperty('META_PAGE_TOKEN_' + SITE, tok); p.setProperty('META_PAGE_ID_' + SITE, page);
+  if (ig) p.setProperty('META_IG_ID_' + SITE, ig); else p.deleteProperty('META_IG_ID_' + SITE);
+  const what = [x.pageName ? 'Facebook Page "' + clean(x.pageName, 80) + '"' : 'Facebook Page ' + page, ig ? 'Instagram @' + clean(x.igName || ig, 60) : 'no Instagram linked to that Page'];
+  logText('in', 'meta', page, 'Connected: ' + what.join(', '), 'connected');
+  agencyAlert('Instagram and Facebook connected', 'The owner connected ' + what.join(' and ') + '.\n\nDMs are answered only when TEXTING is test or on (now: ' + textingMode() + ').' + (ig ? '' : '\nTo answer Instagram too, they link their Instagram to that Page in Instagram settings, then connect again.'));
+  return { ok: true, page, ig };
 }
