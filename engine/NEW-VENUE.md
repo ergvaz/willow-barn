@@ -14,7 +14,10 @@ tours land on their calendar, leads stay in their Drive. Staygent never gets a p
 5. Open the copy > Project Settings > Script Properties. Add **VENUE** = the venue file (see `venue-template.json`),
    and set **Time zone** (same page) to the venue's. `timeZone` in the file must match, or nothing sends.
    Use `engine` = this copy's web app link (Deploy > Manage deployments) and `agencyEmail` = the Staygent inbox.
-6. Within 5 minutes the engine emails Staygent the owner's private setup link and a list of anything still missing.
+   If the venue keeps its weddings on other Google calendars, share them with this account and list their ids in `calendars`.
+   On those, any all-day event (or 4+ hours on a weekend or evening) blocks the date even without "wedding" in the title.
+   `busyRule`: "keywords" = titles only everywhere; "long" = the same rule on the account's own calendar too.
+6. Within 10 minutes the engine emails Staygent the owner's private setup link and a list of anything still missing.
    Nothing reaches couples until the list is empty.
 7. Owner fills in the setup page (connect, voice, tours, approvals). Staygent finishes the venue file from those answers.
 8. "Ready for test inquiries" email arrives. Send 5 test inquiries from an address that is not the owner's.
@@ -35,3 +38,6 @@ tours land on their calendar, leads stay in their Drive. Staygent never gets a p
 - **Dry run**: after the setup page, run **testPast** (or open `?api=dryrun&k=<admin key>`). It writes a reply for each past inquiry the owner pasted (or each row of a **Past inquiries** tab) into a **Dry run** tab and emails Staygent what to check. Nothing is sent to couples.
 - **Results emails**: day 30, 60, 90, then monthly, to the owner (and their coordinator if given), replies to Staygent, Staygent in Bcc. Asks for a quote at day 30, a referral at day 60. Things the owner asks for outside their plan go in the **Later** tab and show up in the next email.
 - **Change it with a note**: draft alerts have a button where the owner types what to change; the AI rewrites the draft (needs the Claude key).
+- **Daily limits** (Dec 16, phase 3): runs every 10 minutes and opens only the email threads that changed. Under 15 emails left today (`QUOTA_LOW`), follow-ups, after-tour, booked-couple, after-wedding and results emails wait; first replies, answers, reminders and owner alerts still go. Staygent hears once a day.
+- **Website floods**: over 20 new form/chat leads an hour or 60 a day (`FORM_CAP_HOUR`, `FORM_CAP_DAY`), leads are still saved but first replies wait in Drafts; one alert an hour. Chat AI answers: `CHAT_AI_HOUR` (40).
+- **Nightly cleanup** (after 2 AM): stored notes of leads closed 30+ days are removed; unfinished online bookings live in a **Started** tab.

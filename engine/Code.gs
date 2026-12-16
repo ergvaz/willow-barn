@@ -201,6 +201,8 @@ function clientVenue(j) {
       'Quick one: are you still looking for a venue? Even a "not yet" helps me plan.',
       'Should I keep your date in mind? Just reply and I will set up a tour. Otherwise this is my last note.'],
     bookedDates: [], tourDays: s(j.tourDays, 80) || 'by appointment',
+    calendars: (Array.isArray(j.calendars) ? j.calendars : []).map(x => s(x, 200)).filter(Boolean).slice(0, 10), // extra Google Calendar ids with the venue's events
+    busyRule: /^(keywords|long)$/.test(String(j.busyRule || '')) ? String(j.busyRule) : '',
     guestOptions: cap ? [['Under 75', 60], ['75 to 125', 100], ['125 to ' + cap, Math.min(150, cap)], ['More than ' + cap, cap + 40]] : [['Under 75', 60], ['75 to 150', 110], ['More than 150', 180]],
     budgets: [['Not sure yet']], eventTypes: ['Wedding', 'Elopement or micro wedding', 'Rehearsal dinner', 'Party or corporate event'],
     mail: { design: { barn: 1, loft: 1, garden: 1 }[j.design] ? j.design : 'garden' },
@@ -2980,7 +2982,7 @@ function looksBooked(row, why) {
 function spotBookedOnCalendar(all) {
   const open = all.filter(r => siteOf(r.lead) === SITE && STILL_SELLING.indexOf(r.lead.status) >= 0 && !isPaused(r.lead) && r.lead.date);
   if (!open.length) return;
-  const evs = CalendarApp.getDefaultCalendar().getEvents(new Date(), new Date(Date.now() + 760 * DAY))
+  const evs = [].concat.apply([], venueCalendars().map(C => { try { return C.cal.getEvents(new Date(), new Date(Date.now() + 760 * DAY)); } catch (err) { Logger.log(err); return []; } }))
     .filter(ev => (ev.isAllDayEvent() || (ev.getEndTime() - ev.getStartTime()) >= 4 * H) && !/^(Tour|REQUESTED tour)/.test(String(ev.getTitle())));
   open.forEach(row => {
     const l = row.lead, em = String(l.email || '').toLowerCase(), names = [lastName(l.name), lastName(l.partner)].filter(x => x.length >= 3);
@@ -3101,23 +3103,48 @@ function tourChanged(row) {
   return true;
 }
 
-/* ---------- Booked dates from the venue's calendar ---------- */
+/* ---------- Booked dates from the venue's calendars ----------
+ * The account's own calendar, plus any extra calendar ids in the VENUE facts ("calendars": [...], shared with this account).
+ * An event 4 hours or longer (or all day) whose title says wedding, reception, ceremony, booked, event or hold blocks its date.
+ * Without those words: on an extra calendar (the venue's own event calendar), any all-day event, or one of 4+ hours on a weekend
+ * or in the evening, blocks its date too. "busyRule" in the facts changes that: "keywords" = titles only everywhere,
+ * "long" = the no-keyword rule on the account's own calendar too (it often holds the owner's private plans, so not by default). */
+function venueCalendars() {
+  const out = [{ cal: CalendarApp.getDefaultCalendar(), extra: false }];
+  (VENUE.calendars || []).forEach(id => {
+    try { const c = CalendarApp.getCalendarById(String(id)); if (c) out.push({ cal: c, extra: true }); else logErr('Calendar', 'calendar ' + id + ' was not found or is not shared with this account'); }
+    catch (err) { logErr('Calendar ' + id, err); }
+  });
+  return out;
+}
+function eventBooks(ev, extra) {
+  const t = String(ev.getTitle() || ''), allDay = ev.isAllDayEvent(), st = ev.getStartTime(), len = ev.getEndTime() - st;
+  if (/^(Tour|REQUESTED tour)/.test(t) || !(allDay || len >= 4 * H)) return false;
+  const re = SETTINGS.BOOKED_MATCH || /wedding|reception|ceremony|booked|event|hold/i;
+  if (re.test(t)) return true;
+  const rule = VENUE.busyRule || '';
+  if (rule === 'keywords' || (!extra && rule !== 'long')) return false;
+  const day = st.getDay(), hr = Number(Utilities.formatDate(st, Session.getScriptTimeZone(), 'H'));
+  return allDay || day === 0 || day === 6 || hr >= 16; // weekend or evening, 4 hours or more
+}
 function calendarBooked() {
   const c = CacheService.getScriptCache(), key = 'cal-booked:' + SITE, hit = c.get(key);
   if (hit) return JSON.parse(hit);
-  const out = [];
-  try {
-    const re = SETTINGS.BOOKED_MATCH || /wedding|reception|ceremony|booked|event|hold/i, mine = SITE === 'willow' ? null : VENUE.name;
-    CalendarApp.getDefaultCalendar().getEvents(new Date(), new Date(Date.now() + 760 * DAY)).forEach(ev => {
-      const t = String(ev.getTitle() || ''), long = ev.isAllDayEvent() || (ev.getEndTime() - ev.getStartTime()) >= 4 * H;
-      if (/^(Tour|REQUESTED tour)/.test(t) || !long || !re.test(t)) return;
-      const other = Object.keys(VENUES).filter(k => k !== 'willow').map(k => (BUILT[k] ? BUILT[k].venue : VENUES[k]).name).find(n => t.indexOf(n) >= 0);
-      if (mine ? other !== mine : !!other) return; // test calendar is shared: another venue's name in the title = theirs
-      out.push(iso(ev.getStartTime()));
-    });
-  } catch (err) { Logger.log('Calendar read failed: ' + err); }
-  try { c.put(key, JSON.stringify(out), 1800); } catch (e) {}
-  return out;
+  const out = [], mine = SITE === 'willow' ? null : VENUE.name, from = new Date(), to = new Date(Date.now() + 760 * DAY);
+  venueCalendars().forEach(C => {
+    try {
+      C.cal.getEvents(from, to).forEach(ev => {
+        if (!eventBooks(ev, C.extra)) return;
+        const t = String(ev.getTitle() || '');
+        const other = Object.keys(VENUES).filter(k => k !== 'willow').map(k => (BUILT[k] ? BUILT[k].venue : VENUES[k]).name).find(n => t.indexOf(n) >= 0);
+        if (mine ? other !== mine : !!other) return; // test calendar is shared: another venue's name in the title = theirs
+        const s0 = ev.getStartTime(); out.push(iso(s0));
+        if (ev.isAllDayEvent()) for (let d = 1; d < 7 && s0.getTime() + d * DAY < ev.getEndTime().getTime(); d++) out.push(iso(new Date(s0.getTime() + d * DAY))); // a weekend-long event blocks each day
+      });
+    } catch (err) { Logger.log('Calendar read failed: ' + err); }
+  });
+  try { c.put(key, JSON.stringify(Array.from(new Set(out))), 1800); } catch (e) {}
+  return Array.from(new Set(out));
 }
 
 /* ---------- Reading the venue's inbox ---------- */
