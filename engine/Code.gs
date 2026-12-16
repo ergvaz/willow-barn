@@ -376,7 +376,7 @@ function savePrefs(d) {
   } catch (err) { Logger.log('Setup email design failed: ' + err); }
   // The private admin link only ever goes to the agency: in a venue's own copy the account running it is the owner's.
   const to = CLIENT ? String(CLIENT.agencyEmail || '').trim() : Session.getEffectiveUser().getEmail();
-  if (to) GmailApp.sendEmail(to, '[' + BRAND + '] Setup submitted: ' + vname, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  if (to) gmailSend(to, '[' + BRAND + '] Setup submitted: ' + vname, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
   return { ok: true, savedAt: at.getTime() };
 }
 function prefsSavedAt() { const t = new Date(loadPrefs().sentAt || 0).getTime(); return isNaN(t) ? 0 : t; }
@@ -543,7 +543,7 @@ function sendReport(n) {
   const o = { name: BRAND, htmlBody: html || undefined };
   if (ag) o.replyTo = ag; if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(cc) && cc !== String(to).toLowerCase()) o.cc = cc;
   if (ag && ag.toLowerCase() !== String(to).toLowerCase()) o.bcc = ag;
-  try { GmailApp.sendEmail(to, '[' + VENUE.name + '] ' + c.title, text, o); } catch (err) { logErr('Results email', err); }
+  try { gmailSend(to, '[' + VENUE.name + '] ' + c.title, text, o); } catch (err) { logErr('Results email', err); }
 }
 function publicAvail(site) {
   useVenue(site);
@@ -659,17 +659,17 @@ function venueGate() {
   const p = props(), probs = venueProblems(), to = String(CLIENT.agencyEmail || '').trim();
   if (engineId() && to && !p.getProperty('LINKS_SENT')) {
     p.setProperty('LINKS_SENT', String(Date.now()));
-    try { GmailApp.sendEmail(to, '[' + BRAND + '] ' + (VENUE.name || 'New venue') + ': private links', 'Setup page for the owner: ' + withE(siteRoot() + 'setup.html#k=' + setupKey()) + '\n\nTheir answers (keep private): ' + withE(siteRoot() + 'admin.html#k=' + adminKey()), { name: BRAND }); }
+    try { gmailSend(to, '[' + BRAND + '] ' + (VENUE.name || 'New venue') + ': private links', 'Setup page for the owner: ' + withE(siteRoot() + 'setup.html#k=' + setupKey()) + '\n\nTheir answers (keep private): ' + withE(siteRoot() + 'admin.html#k=' + adminKey()), { name: BRAND }); }
     catch (err) { Logger.log('Links email failed: ' + err); }
   }
   if (!probs.length) {
-    if (to && !p.getProperty('READY_SENT')) { p.setProperty('READY_SENT', String(Date.now())); try { GmailApp.sendEmail(to, '[' + BRAND + '] ' + VENUE.name + ' is ready for test inquiries', 'Every must-have fact is in. Send 5 test inquiries from an address that is not the owner\'s, then go live.', { name: BRAND }); } catch (err) { Logger.log('Ready email failed: ' + err); } }
+    if (to && !p.getProperty('READY_SENT')) { p.setProperty('READY_SENT', String(Date.now())); try { gmailSend(to, '[' + BRAND + '] ' + VENUE.name + ' is ready for test inquiries', 'Every must-have fact is in. Send 5 test inquiries from an address that is not the owner\'s, then go live.', { name: BRAND }); } catch (err) { Logger.log('Ready email failed: ' + err); } }
     return true;
   }
   const last = Number(p.getProperty('MISSING_SENT')) || 0;
   if (to && Date.now() - last > 20 * 3600 * 1000) {
     p.setProperty('MISSING_SENT', String(Date.now()));
-    try { GmailApp.sendEmail(to, '[' + BRAND + '] ' + (VENUE.name || 'New venue') + ' is not live yet', 'Nothing is sent to couples until these are filled in (Script Property VENUE):\n\n- ' + probs.join('\n- '), { name: BRAND }); }
+    try { gmailSend(to, '[' + BRAND + '] ' + (VENUE.name || 'New venue') + ' is not live yet', 'Nothing is sent to couples until these are filled in (Script Property VENUE):\n\n- ' + probs.join('\n- '), { name: BRAND }); }
     catch (err) { Logger.log('Missing email failed: ' + err); }
   }
   Logger.log('Not live yet. Missing: ' + probs.join('; '));
@@ -692,7 +692,7 @@ function setupChase() {
   let html = '';
   try { html = rvMail({ design: 'replyvow', venue: mailVenue(), kind: 'owner', pre: 'About 20 minutes, and it saves as you go.', badge: 'Setup', title: subj, body: body.replace(/\n\nOpen your setup page: .*\n\n/, '\n\n'), buttons: siteRoot() ? [{ label: 'Open my setup page', url: link, primary: true }] : [], footerNote: BRAND }); } catch (err) { Logger.log(err); }
   const o = { name: BRAND }; if (html) o.htmlBody = html; const ag = agencyTo(); if (ag) o.replyTo = ag;
-  GmailApp.sendEmail(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), subj, body, o);
+  gmailSend(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), subj, body, o);
 }
 function setup() {
   const p = props(); LEAD_HDR = null;
@@ -1346,7 +1346,7 @@ function morningSummary() {
 
 /* ======================= 8. EVERY 10 MINUTES ======================= */
 /* Each venue runs in its own free Gmail account, so Google's daily limits are the venue's limits (roughly: 100 email recipients a day
-   through MailApp/GmailApp, about 20,000 Gmail reads, 90 minutes of trigger time). So a run:
+   sent with GmailApp, about 20,000 Gmail reads, 90 minutes of trigger time). So a run:
    - finds new mail with ONE search (mail of the last 2 days) and opens only the lead threads that changed since we last read them;
    - reads every thread of a lead still being worked on (not Booked, Lost or Cold) once a day anyway, and every lead's after a gap
      (first run, or the engine was off), in case the search missed something;
@@ -1802,7 +1802,7 @@ function sendMail(to, subject, text, html, thread, draft) {
   if (!draft) sendGuard(); // hourly cap: throws a paused error, callers keep the email for later
   if (!hasGmailApi()) { // fallback: still sends, but each email starts its own thread
     if (draft) GmailApp.createDraft(to, subject, text, { htmlBody: html, name: VENUE.name });
-    else GmailApp.sendEmail(to, subject, text, { htmlBody: html, name: VENUE.name });
+    else gmailSend(to, subject, text, { htmlBody: html, name: VENUE.name });
     return {};
   }
   const me = fromAddr(), b = 'rv' + Utilities.getUuid().replace(/-/g, '');
@@ -1910,7 +1910,7 @@ function alertOwner(subject, body, kind, x) {
       badge: x.badge || String(subject).split(':')[0], tone: x.tone, title: x.title || subject, body: x.body === undefined ? body : x.body,
       quote: x.quote, facts: x.facts, tour: x.tour, stats: x.stats, list: x.list, buttons: x.buttons, footerNote: 'Engine version ' + VERSION });
   } catch (err) { Logger.log('Alert design failed: ' + err); }
-  GmailApp.sendEmail(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), '[' + VENUE.name + '] ' + subject, body + '\n\n--\n' + BRAND + ', engine version ' + VERSION, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  gmailSend(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), '[' + VENUE.name + '] ' + subject, body + '\n\n--\n' + BRAND + ', engine version ' + VERSION, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
 }
 /* ======================= 9b. FAIL-SAFES ======================= */
 /* Staygent pays for every venue's AI and email, and a bug must never mass-email couples. So:
@@ -1921,7 +1921,8 @@ function alertOwner(subject, body, kind, x) {
      and over 4x that the AI stops and the built-in templates write the replies until next month (useAi, countAi).
    Limits can be changed per venue with Script Properties SEND_CAP and COST_ALERT. */
 const SAFE = { SEND_CAP: 40, COST_ALERT: 25, AI_IN_PER_M: 4, AI_OUT_PER_M: 20, // Claude Opus 5.5: $4 in / $20 out per million tokens
-  QUOTA_LOW: 15,                      // under this many emails left today (MailApp quota): emails that can wait are held until tomorrow
+  QUOTA_LOW: 15,                      // under this many emails left today (Google's daily limit): emails that can wait are held until tomorrow
+  DAILY_MAIL: 100,                    // Google's daily email-recipient limit for this account, when Google can't be asked (100 on a free Gmail account)
   FORM_CAP_HOUR: 20, FORM_CAP_DAY: 60, // new leads from the public form + website chat: over this, first replies wait for the owner's OK
   CHAT_AI_HOUR: 40 };                 // AI chat answers per venue per hour (over: the built-in answers)
 function safeNum(k) { const v = Number(props().getProperty(k)); return v > 0 ? v : SAFE[k]; }
@@ -1937,7 +1938,7 @@ function agencyTo() {
 }
 function agencyAlert(subject, text) {
   const to = agencyTo(); if (!to) return false;
-  try { GmailApp.sendEmail(to, '[' + BRAND + '] ' + (VENUE.name || 'Venue') + ': ' + subject, text + '\n\n--\nEngine version ' + VERSION, { name: BRAND }); return true; }
+  try { gmailSend(to, '[' + BRAND + '] ' + (VENUE.name || 'Venue') + ': ' + subject, text + '\n\n--\nEngine version ' + VERSION, { name: BRAND }); return true; }
   catch (err) { Logger.log('Agency alert failed: ' + err); return false; }
 }
 /* Write an error down (Errors tab + log). Never throws: logging must not break the run it reports on. */
@@ -1989,9 +1990,24 @@ function sendGuard() {
 }
 /* (Named apart from isPaused(lead): two functions with one name, the later one silently replaced this one.) */
 function sendPaused(err) { return !!(err && (err.paused || /^(Error: )?Paused: hourly send limit|Service invoked too many times for one day: email|too many (emails|recipients)/i.test(String(err.message || err)))); } // the daily limit is a pause too: tried again later, never "gave up"
-/* Emails left today under Google's daily limit for this account (MailApp/GmailApp: about 100 recipients a day on a free Gmail account).
-   Emails sent through the Gmail API (most couple emails) may not count here but Gmail's own daily sending limit still applies, so the same rule holds them. */
-function mailLeft() { try { return typeof MailApp !== 'undefined' && MailApp.getRemainingDailyQuota ? Number(MailApp.getRemainingDailyQuota()) : 1e9; } catch (e) { return 1e9; } }
+/* Emails left today under Google's daily limit for this account (about 100 recipients a day on a free Gmail account, for every
+   GmailApp email: owner alerts, Staygent alerts, results emails). Google's own count is used when this copy has the "send email as you"
+   permission (script.send_mail). The service is looked up by name on purpose: naming it in the code would make Google ask every venue
+   owner to approve that new permission before the engine could run again. Without it, our own count of today's GmailApp emails is used.
+   Couple emails go through the Gmail API, which Gmail limits separately (and the hourly SEND_CAP guards). */
+function mailLeft() {
+  try { const M = globalThis['Mail' + 'App']; if (M && M.getRemainingDailyQuota) { const q = Number(M.getRemainingDailyQuota()); if (isFinite(q)) return q; } } catch (e) { /* no permission: our own count below */ }
+  const o = safeState(), d = iso(new Date());
+  return Math.max(0, safeNum('DAILY_MAIL') - (o.qd === d ? Number(o.qn) || 0 : 0));
+}
+/* Every GmailApp email goes through here, so today's count is known even without Google's own number. */
+function gmailSend(to, subject, body, o) {
+  GmailApp.sendEmail(to, subject, body, o || {});
+  try {
+    const n = [to, o && o.cc, o && o.bcc].map(x => String(x || '').split(',').filter(a => a.trim()).length).reduce((a, b) => a + b, 0) || 1;
+    const S = safeState(), d = iso(new Date()); if (S.qd !== d) { S.qd = d; S.qn = 0; } S.qn = (Number(S.qn) || 0) + n; saveSafe(S);
+  } catch (err) { Logger.log('Mail count: ' + err); }
+}
 /* True when today's email allowance is nearly used up. Then follow-ups, after-tour notes, booked-couple and after-wedding emails,
    results emails and unfinished-booking nudges wait (nothing is lost: they go out when the allowance resets). First replies, answers,
    tour reminders and owner alerts still go. Staygent hears once a day. Threshold: Script Property QUOTA_LOW. */

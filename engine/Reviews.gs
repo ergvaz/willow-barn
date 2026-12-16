@@ -274,5 +274,5 @@ function gbpChecklist(key, now) {
   // Agency work, never the venue owner's: in a venue's own copy the account running it is the owner's, so it goes to the agency inbox.
   const to = CLIENT ? String(CLIENT.agencyEmail || '').trim() : Session.getEffectiveUser().getEmail();
   if (!to) { Logger.log('Profile care checklist: no agencyEmail in VENUE, not sent'); return; }
-  GmailApp.sendEmail(to, '[' + BRAND + '] ' + title + ', ' + monthName, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  gmailSend(to, '[' + BRAND + '] ' + title + ', ' + monthName, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
 }
