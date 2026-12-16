@@ -1,5 +1,5 @@
 /* =====================================================================
- * Reply Vow: booked-couple emails  (paid service id: booked)
+ * Staygent (formerly Reply Vow): booked-couple emails  (paid service id: booked)
  * Add this file next to Code.gs in the same Apps Script project.
  *
  * Once a couple books (a row in the Booked tab, or a lead marked booked), we look after them until the wedding:
@@ -175,7 +175,7 @@ function bkCheckReplies(sh, r, n) {
   const th = GmailApp.getThreadById(tid);
   if (!th) return;
   const msgs = th.getMessages(), at = msgs.findIndex(m => m.getId() === String(r[bkCol('bkSeen')]));
-  const fresh = msgs.slice(at + 1).filter(m => !m.getHeader(TAG) && !m.isDraft() && !isAutoReply(m) && !byOwner(m.getFrom()));
+  const fresh = msgs.slice(at + 1).filter(m => !ours(m) && !m.isDraft() && !isAutoReply(m) && !byOwner(m.getFrom()));
   sh.getRange(n, bkCol('bkSeen') + 1).setValue(msgs[msgs.length - 1].getId()); r[bkCol('bkSeen')] = msgs[msgs.length - 1].getId();
   if (!fresh.length) return;
   const text = fresh.map(m => stripQuote(m.getPlainBody())).join('\n\n').trim(), who = String(r[1] || 'Your couple').split('&')[0].trim();
@@ -278,7 +278,7 @@ function bkSend(sh, r, n, step, x) {
 /* ---------- web: owner links (?api=booked) and the details page (?api=details) ---------- */
 function bookedGet(q) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-  if (q.api === 'details') return json(detailsInfo(q.k, q.t));
+  if (q.api === 'details') return json(withMsg(detailsInfo(q.k, q.t)));
   const r = bookedAct(q.k, q.v, q.t);
   return page(r.kind, r.title, r.msg);
 }

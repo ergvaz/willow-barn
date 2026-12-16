@@ -1,5 +1,5 @@
 /**
- * Reply Vow: website chat (paid service id 'chat'). Add this file next to Code.gs in the same Apps Script project.
+ * Staygent (formerly Reply Vow): website chat (paid service id 'chat'). Add this file next to Code.gs in the same Apps Script project.
  *
  * The venue puts one script tag on its own website:  <script src=".../chat.js" data-site="willow"></script>
  * chat.js posts { api: 'chat', site, sid, msgs: [{ role: 'user' | 'bot', text }], email?, name?, date? } to doPost, which calls chatIn().

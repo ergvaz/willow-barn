@@ -1,13 +1,14 @@
-/* ===== rvMail: Reply Vow email builder (shared by the demo and the reply engine). Keep identical everywhere. =====
+/* ===== rvMail: Staygent (formerly Reply Vow) email builder (shared by the demo and the reply engine). Keep identical everywhere. =====
  * rvMail(o) returns one complete HTML email (nested tables, inline styles only, max width 600, no scripts, no <style>).
- * o = { design:'barn'|'loft'|'garden'|'replyvow', venue:{name,tagline,address,phone,colors:{main,accent,paper,soft,ink},heroUrl?},
+ * o = { design:'barn'|'loft'|'garden'|'replyvow' (the agency design; 'staygent' works too), venue:{name,tagline,address,phone,colors:{main,accent,paper,soft,ink},heroUrl?},
  *       kind:'couple'|'owner', pre, badge, title, greeting, body, quote:{who,text}, facts:[[label,value]], tour:{when,length,where,note,mapUrl,calUrl},
  *       slotIntro, slots:[{label,url}], slotNote, buttons:[{label,url,primary}], stats:[[big,small]], list:[{title,text}], stars, signoff, signName, footerNote }
  * Optional extras: o.tone ('hot'|'wait'|'good'|'info', replyvow badge color; guessed from the badge when missing), o.tour.label, o.venue.heroAlt.
  */
 function rvMail(o) {
   o = o || {};
-  var D = { barn: 1, loft: 1, garden: 1, replyvow: 1 }[o.design] ? o.design : 'barn';
+  var BRAND = 'Staygent', isBrand = function (n) { return !n || n === BRAND || n === 'Reply Vow'; };
+  var D = o.design === 'staygent' ? 'replyvow' : { barn: 1, loft: 1, garden: 1, replyvow: 1 }[o.design] ? o.design : 'barn';
   var v = o.venue || {}, vc = v.colors || {};
   var e = rvMail_esc, mix = rvMail_mix, col = rvMail_hex;
   var DEF = {
@@ -33,7 +34,7 @@ function rvMail(o) {
   var accentInk = rvMail_readable(accent, card);            // accent dark enough to read as text on the card
   var mainInk = rvMail_readable(main, card);
   var P = T.pad;
-  var name = v.name || 'Reply Vow';
+  var name = v.name || BRAND;
 
   /* ---- tiny builders ---- */
   function st(x) { var s = ''; for (var k in x) if (x[k] !== undefined && x[k] !== '') s += k + ':' + x[k] + ';'; return s; }
@@ -298,9 +299,9 @@ function rvMail(o) {
       '<div style="margin-top:4px;' + font(SANS, 14, 22, mix(ink, paper, 0.3)) + '">' + contact.join(' &middot; ') + (reach ? (contact.length ? '<br>' : '') + reach : '') + '</div>' +
       (noteF ? '<div style="margin-top:10px;' + font(SANS, 12, 18, mix(ink, paper, 0.3)) + '">' + noteF + '</div>' : '') + '</td></tr>';
   } else {
-    var ctx = name && name !== 'Reply Vow';
+    var ctx = !isBrand(name);
     after = '<tr><td bgcolor="' + paper + '" style="background-color:' + paper + ';padding:18px 6px 6px 6px;' + font(ARIAL, 13, 20, '#55556a') + '">' +
-      (ctx ? 'Sent by Reply Vow for <b style="color:#16161d">' + e(name) + '</b>' : '<b style="color:#16161d">Reply Vow</b>') +
+      (ctx ? 'Sent by ' + BRAND + ' for <b style="color:#16161d">' + e(name) + '</b>' : '<b style="color:#16161d">' + BRAND + '</b>') +
       (ctx ? '' : (contact.length ? '<br>' + contact.join(' &middot; ') : '')) + (reach ? '<br>' + reach : '') +
       (noteF ? '<div style="margin-top:8px;' + font(ARIAL, 12, 18, '#55556a') + '">' + noteF + '</div>' : '') + '</td></tr>';
   }
@@ -315,8 +316,8 @@ function rvMail(o) {
     var vmain = col(vc.main, '');
     before = '<tr><td bgcolor="' + paper + '" style="background-color:' + paper + ';padding:4px 6px 14px 6px">' + tbl('<tr>' +
       '<td valign="middle" style="' + font(ARIAL, 19, 24, '#16161d', 'font-weight:bold;letter-spacing:-0.3px;') + '">' +
-      '<span style="color:#0b8a87">&#9632;</span>&nbsp;Reply Vow</td>' +
-      (name && name !== 'Reply Vow' ? '<td valign="middle" align="right" style="text-align:right;' + font(ARIAL, 14, 24, '#55556a') + '">' +
+      '<span style="color:#0b8a87">&#9632;</span>&nbsp;' + BRAND + '</td>' +
+      (!isBrand(name) ? '<td valign="middle" align="right" style="text-align:right;' + font(ARIAL, 14, 24, '#55556a') + '">' +
         (vmain ? '<span style="color:' + vmain + '">&#9679;</span>&nbsp;' : '') + e(name) + '</td>' : '') + '</tr>', 'width="100%"') + '</td></tr>';
   }
   var pre = o.pre ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:' + paper + '">' + e(o.pre) +

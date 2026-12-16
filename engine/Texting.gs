@@ -1,5 +1,5 @@
 /* =====================================================================
- * Reply Vow: texts, missed calls and Instagram / Facebook DMs  (Wave 2)
+ * Staygent (formerly Reply Vow): texts, missed calls and Instagram / Facebook DMs  (Wave 2)
  * Add this file next to Code.gs in the same Apps Script project.
  *
  * NOTHING HERE SENDS ANYTHING UNTIL YOU SWITCH IT ON.

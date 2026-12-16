@@ -35,5 +35,5 @@
   "colors": { "main": "#2f4a3a", "accent": "#c8963e" },
   "design": "garden",
   "engine": "https://script.google.com/macros/s/PASTE-THIS-VENUE-COPY-ID/exec",
-  "agencyEmail": "the Reply Vow inbox that gets setup links and alerts"
+  "agencyEmail": "the Staygent inbox that gets setup links and alerts"
 }
