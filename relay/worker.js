@@ -9,6 +9,7 @@
  *   POST /twilio/recorded?site=willow   (set by the voice answer itself)
  *   POST /twilio/sms?site=willow        Twilio number / Messaging Service "A message comes in"
  *   GET+POST /meta                      Meta app webhook (Page "messages" and Instagram "messages")
+ *   POST /meta/connect                  the venue's "Connect Instagram and Facebook" page (connect.html) hands us their sign-in
  *
  * Settings (Cloudflare > Worker > Settings > Variables):
  *   SITES              JSON, e.g. {"willow":{"engine":"https://script.google.com/macros/s/.../exec","name":"Willow Barn","meta":["<page id>","<instagram account id>"]}}
@@ -17,6 +18,10 @@
  *   META_APP_SECRET    secret, checks Meta's signature
  *   META_VERIFY_TOKEN  any words, typed into Meta when you add the webhook
  *   META_APP_ID        our app id, so our own DM replies are not mistaken for the owner's
+ *   PAGES              optional KV namespace binding: pages connected through connect.html are remembered here
+ *                      (page or Instagram id -> venue), so nobody has to edit SITES by hand
+ *
+ * Off until Staygent's Meta app is approved: without META_APP_ID and META_APP_SECRET, /meta/connect answers "not open yet".
  */
 
 const enc = new TextEncoder();
@@ -81,6 +86,43 @@ async function twilio(req, env, ctx, url) {
   return new Response('not found', { status: 404 });
 }
 
+/* ---------- connect.html: a venue owner signs in with Facebook and picks their Page ---------- */
+const GRAPH = 'https://graph.facebook.com/v23.0';
+const json = (x, status) => new Response(JSON.stringify(x), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+// The link to connect.html is made by the venue's engine (metaConnectLink) and signed with RELAY_SECRET, so a stranger can't attach their Page to a venue.
+async function connectOk(env, site, x, k) {
+  if (!env.RELAY_SECRET || !/^\d{12,14}$/.test(String(x || '')) || Number(x) < Date.now()) return false;
+  const want = b64(await hmac('SHA-256', env.RELAY_SECRET, 'connect.' + site + '.' + x)).replace(/\+/g, '-').replace(/\//g, '_');
+  return same(want, k);
+}
+async function graph(path, o) { const r = await fetch(GRAPH + path, o); try { return await r.json(); } catch (e) { return { error: { message: 'Facebook said ' + r.status } }; } }
+async function metaConnect(req, env) {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } });
+  if (!env.META_APP_ID || !env.META_APP_SECRET) return json({ ok: false, error: 'not open yet' }, 503);
+  let d = null; try { d = JSON.parse(await req.text()); } catch (e) {}
+  if (!d || typeof d.site !== 'string' || typeof d.userToken !== 'string' || !d.userToken) return json({ ok: false, error: 'bad request' }, 400);
+  if (!sites(env)[d.site]) return json({ ok: false, error: 'unknown venue' }, 404);
+  if (!(await connectOk(env, d.site, d.x, d.k))) return json({ ok: false, error: 'This link has expired. Ask Staygent for a new one.' }, 403);
+  const e = encodeURIComponent;
+  // a long-lived sign-in, so the Page key we get from it never expires
+  const lt = await graph('/oauth/access_token?grant_type=fb_exchange_token&client_id=' + e(env.META_APP_ID) + '&client_secret=' + e(env.META_APP_SECRET) + '&fb_exchange_token=' + e(d.userToken));
+  if (!lt.access_token) return json({ ok: false, error: 'Facebook did not accept the sign-in. Try again.' }, 400);
+  const pg = await graph('/me/accounts?limit=100&fields=id,name,access_token,instagram_business_account{id,username}&access_token=' + e(lt.access_token));
+  const list = (pg.data || []).filter(p => p && p.id && p.access_token);
+  const igOf = p => (p.instagram_business_account || {});
+  if (!d.pageId) return json({ ok: true, pages: list.map(p => ({ id: String(p.id), name: p.name || '', ig: igOf(p).username || '' })) });
+  const p = list.find(x => String(x.id) === String(d.pageId));
+  if (!p) return json({ ok: false, error: 'That Page is not one you manage.' }, 404);
+  // ask Meta to send this Page's (and its Instagram's) messages to our webhook
+  const sub = await graph('/' + e(p.id) + '/subscribed_apps?subscribed_fields=messages,message_echoes&access_token=' + e(p.access_token), { method: 'POST' });
+  if (!sub.success) return json({ ok: false, error: 'Facebook would not connect the Page: ' + ((sub.error || {}).message || 'no reason given') }, 502);
+  const ig = igOf(p);
+  if (env.PAGES) { await env.PAGES.put('meta:' + p.id, d.site); if (ig.id) await env.PAGES.put('meta:' + ig.id, d.site); }
+  const r = await forward(env, d.site, 'metaconnect', { pageId: String(p.id), igId: ig.id ? String(ig.id) : '', pageName: p.name || '', igName: ig.username || '', token: p.access_token });
+  if (!r || !r.ok) return json({ ok: false, error: 'Connected on Facebook, but the venue robot did not save it. Staygent will fix it.' }, 502);
+  return json({ ok: true, page: p.name || '', ig: ig.username || '', routed: !!env.PAGES });
+}
+
 async function meta(req, env, ctx, url) {
   if (req.method === 'GET') { // Meta's one-time check when the webhook is added
     const ok = url.searchParams.get('hub.mode') === 'subscribe' && env.META_VERIFY_TOKEN && same(url.searchParams.get('hub.verify_token'), env.META_VERIFY_TOKEN);
@@ -89,10 +131,12 @@ async function meta(req, env, ctx, url) {
   const raw = await req.text();
   if (!(await metaOk(env, raw, req.headers.get('X-Hub-Signature-256')))) return new Response('bad signature', { status: 403 });
   let body = {}; try { body = JSON.parse(raw); } catch (e) { return new Response('ok'); }
-  const S = sites(env), siteOf = id => Object.keys(S).find(k => (S[k].meta || []).map(String).indexOf(String(id)) >= 0);
+  const S = sites(env), fixed = id => Object.keys(S).find(k => (S[k].meta || []).map(String).indexOf(String(id)) >= 0);
   const platform = body.object === 'instagram' ? 'instagram' : 'facebook', jobs = [];
-  (body.entry || []).forEach(e => {
-    const site = siteOf(e.id); if (!site) return;
+  for (const e of (body.entry || [])) {
+    let site = fixed(e.id);
+    if (!site && env.PAGES) { const k = await env.PAGES.get('meta:' + e.id); if (k && S[k]) site = k; } // connected through connect.html
+    if (!site) continue;
     (e.messaging || []).forEach(m => {
       const msg = m.message; if (!msg || msg.is_deleted) return;
       const echo = !!msg.is_echo;
@@ -102,7 +146,7 @@ async function meta(req, env, ctx, url) {
         text: msg.text || (msg.attachments ? '[sent a photo or file]' : '')
       }));
     });
-  });
+  }
   ctx.waitUntil(Promise.all(jobs));
   return new Response('ok'); // Meta wants a fast 200
 }
@@ -112,10 +156,12 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/twilio/') && req.method === 'POST') return await twilio(req, env, ctx, url);
+      if (url.pathname === '/meta/connect') return await metaConnect(req, env);
       if (url.pathname === '/meta') return await meta(req, env, ctx, url);
       if (url.pathname === '/') return new Response('Staygent relay is running.');
       return new Response('not found', { status: 404 });
     } catch (err) {
+      if (url.pathname === '/meta/connect') return json({ ok: false, error: 'Something went wrong. Try again.' }, 500);
       return url.pathname.startsWith('/twilio/') ? twiml('') : new Response('ok');
     }
   }
