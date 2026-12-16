@@ -10,18 +10,21 @@
  *   Run textingStatus() to see what is still missing before you switch it on.
  *
  * Eli's rules, built in:
- *   - Texts are reminders only: tour tomorrow, tour in 2 hours, and one missed-call text with a link.
+ *   - Texts are reminders only: tour tomorrow, tour in 2 hours, and one missed-call text. The missed-call text is a plain
+ *     "sorry we missed you, we'll call back, or reply with your email": no link or sales line unless the caller already
+ *     gave consent (ticked "text me" on our form). A text back with an email makes them a normal lead (answered by email).
  *     Anything that can get a reply goes by email. A couple who texts back gets one pointer to email
  *     and the owner gets their text by email.
  *   - Tour reminders by text only to couples who ticked "text me reminders" on the form.
  *   - No texts before 8 AM or after 9 PM (venue time). Missed-call texts wait until 8 AM.
  *   - STOP works at once and forever (START undoes it).
- *   - A DM that looks like an inquiry gets one reply with the venue's "check your date" link.
+ *   - A DM that looks like an inquiry gets one reply asking for their email (no sales link).
  *     If the DM holds an email address, the couple becomes a normal lead and gets the full email reply.
  *     The moment the owner answers a DM themselves, we never write to that person again.
  *
  * How messages get here: Twilio and Meta call a small relay (relay/worker.js, Cloudflare, free).
  * The relay checks their signatures and posts { api:'relay', kind, site, data, ts, sig } to doPost.
+ * Each message is handled once: a copy replayed within 10 minutes (same nonce, or same signature) is ignored.
  *
  * Script properties (Project Settings > Script properties):
  *   TEXTING            off | test | on
@@ -164,9 +167,11 @@ const STOP_LINE = 'Reply STOP to opt out.';
 const SMS_WORDS = {
   remind24: (l, t) => fitText([VENUE.name + ': your tour is ' + (typeof dayWord === 'function' ? dayWord(t) : 'tomorrow') + ' at ' + fmtClock(t) + '.', '?' + VENUE.address + '.', '?To move it, use the link in our email.', STOP_LINE]),
   remind2: (l, t) => fitText([VENUE.name + ': see you at ' + fmtClock(t) + ' today!', '?' + (VENUE.directions || ''), STOP_LINE]),
-  missed: () => fitText([VENUE.name + ' here, sorry we missed your call!', 'Check your date and book a tour: ' + dateLink(), '?We will call you back too.', STOP_LINE]),
+  missed: () => fitText([VENUE.name + ' here, sorry we missed your call! We\'ll call you back, or reply here with your email.', STOP_LINE]), // no link or sales line: they haven't opted in
+  missedOk: () => fitText([VENUE.name + ' here, sorry we missed your call!', 'Check your date and book a tour: ' + dateLink(), '?We will call you back too.', STOP_LINE]), // only for a caller who ticked "text me" on our form
+  emailed: email => fitText(['Thanks! ' + VENUE.name + ' just emailed ' + email + '.', VENUE.owner + ' answers by email, or call ' + VENUE.phone + '.', STOP_LINE]),
   pointer: () => fitText(['Thanks! This number only sends reminders.', VENUE.owner + ' answers by email, or call ' + VENUE.phone + '.', STOP_LINE]),
-  dm: () => `Hi, thanks for reaching out to ${VENUE.name}! You can check your date, see pricing and pick a tour time here: ${dateLink()}\n\nOr send us your email and ${VENUE.owner} will send you everything.`
+  dm: () => `Hi, thanks for reaching out to ${VENUE.name}! Send us your email here and ${VENUE.owner} will email you dates, pricing and tour times.`
 };
 
 /* ---------- 1. tour reminders (called from tick in Code.gs, right after the email reminder) ---------- */
@@ -185,8 +190,10 @@ function relayIn(d) {
   const want = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(d.ts) + '.' + d.kind + '.' + d.site + '.' + body, secret));
   if (!d.sig || d.sig !== want) return { ok: false, error: 'bad signature' };
   if (Math.abs(Date.now() - Number(d.ts)) > 10 * 60000) return { ok: false, error: 'too old' };
+  const x = d.data || {}, cache = CacheService.getScriptCache(), once = 'relay:' + String(x.nonce || d.sig).slice(0, 120);
+  if (cache.get(once)) return { ok: true, duplicate: true }; // a replayed copy (or the relay sending twice): handled once
+  cache.put(once, '1', 600);
   useVenue(d.site);
-  const x = d.data || {};
   if (d.kind === 'missed') return missedCall(x);
   if (d.kind === 'voicemail') return voicemail(x);
   if (d.kind === 'sms') return incomingText(x);
@@ -212,8 +219,11 @@ function missedCall(x) {
   if (num) {
     if (recently('missed', num, TXT.MISSED_EVERY_HOURS)) note = 'We already texted them today, so no second text.';
     else if (isStopped(num)) note = 'They opted out of texts, so we did not text them.';
-    else if (quietNow(Date.now())) { queueText(num, SMS_WORDS.missed(), nextTextWindow(Date.now()), l && l.id); markSeen('missed', num); note = 'It was after hours, so the text with your link goes out at ' + TXT.QUIET_START + ' AM.'; }
-    else { const r = sendText(num, SMS_WORDS.missed(), { leadId: l && l.id }); markSeen('missed', num); note = r.ok ? 'We texted them your link to check a date and book a tour.' : 'The text was not sent (' + r.why + ').'; }
+    else {
+      const ok = !!(l && smsAllowed(l)), words = ok ? SMS_WORDS.missedOk() : SMS_WORDS.missed(), what = ok ? 'your link to check a date and book a tour' : 'a short "sorry we missed you, we\'ll call back" (they can reply with their email)';
+      if (quietNow(Date.now())) { queueText(num, words, nextTextWindow(Date.now()), l && l.id); markSeen('missed', num); note = 'It was after hours, so the text (' + what + ') goes out at ' + TXT.QUIET_START + ' AM.'; }
+      else { const r = sendText(num, words, { leadId: l && l.id }); markSeen('missed', num); note = r.ok ? 'We texted them ' + what + '.' : 'The text was not sent (' + r.why + ').'; }
+    }
   }
   alertOwner('Missed call: ' + who, `${who} called and nobody picked up. ${note} Call them back when you can.`, null,
     { badge: 'Missed call', title: 'Missed call from ' + who, body: `Nobody picked up. ${note} Call them back when you can.`,
@@ -239,6 +249,12 @@ function incomingText(x) {
   if (kw === 'START') { setStopped(num, false); return { ok: true, start: true }; }
   if (kw === 'HELP') return { ok: true };
   const who = l ? l.name : prettyPhone(num);
+  const email = (text.match(/[^\s<>"',;:]+@[^\s<>"',;:]+\.[a-z]{2,}/i) || [])[0];
+  if (email && !l) { // they answered our missed-call text with their email: a normal lead, answered by email (texts stay reminders only)
+    const r = submitInquiry({ site: SITE, name: nameFromEmail(email), email, phone: num, message: text }, { source: 'Text' });
+    if (r && r.ok && !recently('pointer', num, TXT.POINTER_EVERY_DAYS * 24)) { sendText(num, SMS_WORDS.emailed(String(email).toLowerCase()), { leadId: r.id }); markSeen('pointer', num); }
+    return { ok: true, lead: (r && r.id) || '' };
+  }
   if (!recently('pointer', num, TXT.POINTER_EVERY_DAYS * 24)) { sendText(num, SMS_WORDS.pointer(), { leadId: l && l.id }); markSeen('pointer', num); }
   alertOwner('Text from ' + who, `${who} texted: "${text}"\n\nTexts are reminders only, so we pointed them to email. Answer them yourself if it needs you.`, null,
     { badge: 'Text', title: who + ' texted your reminder number', body: 'Texts are reminders only, so we told them you answer by email. Reply yourself if it needs you.',
@@ -247,6 +263,11 @@ function incomingText(x) {
   return { ok: true };
 }
 
+/* A name from an email address (jess.smith@... -> Jess Smith), for a lead that only gave us their email. */
+function nameFromEmail(e) {
+  const w = String(e || '').split('@')[0].replace(/\d+/g, ' ').split(/[._+-]+/).map(x => x.trim()).filter(x => /^[a-z]{2,}$/i.test(x)).slice(0, 2);
+  return w.length ? w.map(x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(' ') : 'there';
+}
 /* A DM on the venue's Instagram or Facebook Page.
  * x = { platform:'instagram'|'facebook', sender, name?, handle?, text, echo?, recipient? } */
 function incomingDm(x) {
@@ -269,7 +290,7 @@ function incomingDm(x) {
   }
   const isNew = !recently('dm', sender, TXT.DM_FORGET_DAYS * 24), inquiry = LOOKS_LIKE_INQUIRY.test(text) || /price|pricing|cost|date|book|how much|info/i.test(text);
   let note;
-  if (isNew && inquiry) { const r = sendDm(plat, sender, SMS_WORDS.dm()); note = r.ok ? 'We replied with your link to check a date and book a tour.' : 'We did not reply (' + r.why + ').'; }
+  if (isNew && inquiry) { const r = sendDm(plat, sender, SMS_WORDS.dm()); note = r.ok ? 'We thanked them and asked for their email, so the full reply can go by email.' : 'We did not reply (' + r.why + ').'; }
   else if (!isNew) note = 'We already answered them once, so this one is yours.';
   else note = 'It did not look like an event inquiry, so we left it for you.';
   markSeen('dm', sender);

@@ -1,6 +1,6 @@
 /* =====================================================================
  * Staygent (formerly Reply Vow): review replies and Google profile care  (paid services `reviews` and `gbp`)
- * Add this file next to Code.gs in the same Apps Script project. Runs from tick() every 5 minutes.
+ * Add this file next to Code.gs in the same Apps Script project. Runs from tick() every 10 minutes (the review scan at most once an hour).
  *
  * REVIEW REPLIES (svcOn('reviews')):
  *   Google (Business Profile), The Knot and WeddingWire email the venue when a new review arrives.
@@ -54,7 +54,9 @@ function isReviewMail(msg) { try { return !!reviewSourceOf(msg); } catch (e) { r
 
 /* ---------- Every tick ---------- */
 function reviewsTick() {
-  try { scanReviews(); } catch (err) { Logger.log('Review scan failed: ' + err); }
+  // Review emails can wait an hour: searching and opening them on every run would spend the account's daily Gmail reads
+  const P = props(), last = Number(P.getProperty('REVIEWS_AT')) || 0;
+  if (Date.now() - last >= 55 * 60000) { P.setProperty('REVIEWS_AT', String(Date.now())); try { scanReviews(); } catch (err) { Logger.log('Review scan failed: ' + err); } }
   try { gbpMonthly(); } catch (err) { Logger.log('Profile care checklist failed: ' + err); }
 }
 
@@ -272,5 +274,5 @@ function gbpChecklist(key, now) {
   // Agency work, never the venue owner's: in a venue's own copy the account running it is the owner's, so it goes to the agency inbox.
   const to = CLIENT ? String(CLIENT.agencyEmail || '').trim() : Session.getEffectiveUser().getEmail();
   if (!to) { Logger.log('Profile care checklist: no agencyEmail in VENUE, not sent'); return; }
-  GmailApp.sendEmail(to, '[' + BRAND + '] ' + title + ', ' + monthName, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  gmailSend(to, '[' + BRAND + '] ' + title + ', ' + monthName, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
 }

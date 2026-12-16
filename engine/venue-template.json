@@ -29,6 +29,8 @@
   "tourTimes": [[3, 16], [6, 11]],
   "tourMinutes": 45,
   "tourDays": "Wednesday afternoons and Saturday mornings",
+  "calendars": [],
+  "busyRule": "",
   "faq": [
     { "topic": "Dogs", "words": "dog, pet", "answer": "Dogs are welcome outdoors." }
   ],

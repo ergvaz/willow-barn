@@ -86,7 +86,7 @@ function bkDates(day) {
   return { D, due, at: { bal14: due - 14 * DAY, balDue: due, balLate: due + 3 * DAY, details: D - 45 * DAY, headcount: D - 30 * DAY, week: D - 7 * DAY } };
 }
 const BK_STEPS = ['bal14', 'balDue', 'balLate', 'details', 'headcount', 'week'];
-function bkLink(api, key, v) { return ScriptApp.getService().getUrl() + '?api=' + api + '&site=' + SITE + '&k=' + encodeURIComponent(key) + '&v=' + v + '&t=' + sign(key + ':booked:' + v); }
+function bkLink(api, key, v) { return execUrl() + '?api=' + api + '&site=' + SITE + '&k=' + encodeURIComponent(key) + '&v=' + v + '&t=' + sign(key + ':booked:' + v); }
 function detailsUrl(key) {
   const r = siteRoot();
   return r ? withE(r + 'details.html?site=' + SITE + '&k=' + encodeURIComponent(key) + '&t=' + sign(key + ':details')) : '';
@@ -103,7 +103,7 @@ function bkFind(key) {
   return null;
 }
 
-/* ---------- every 5 minutes (called from tick in Code.gs) ---------- */
+/* ---------- every 10 minutes (called from tick in Code.gs) ---------- */
 function bookedTick() {
   const sh = bkTab(), now = Date.now(), P = props(), fresh = {};
   Object.keys(VENUES).forEach(k => { // the first run with the service on: couples already in the Booked tab skip the welcome
@@ -119,7 +119,7 @@ function bookedTick() {
       const site = useVenue(siteOf({ site: r[2] }));
       if (!svcOn('booked')) continue;
       bookedRow(sh, r, i + 1, now, !!fresh[site]);
-    } catch (err) { Logger.log('Booked emails failed for row ' + (i + 1) + ': ' + err); }
+    } catch (err) { logErr('Booked emails (row ' + (i + 1) + ')', err, String(r[9] || '')); } // one bad row never stops the others
   }
 }
 /* A lead marked Booked by hand in the Leads sheet (status or outcome, any case or spacing) joins the Booked tab, like markBooked does,
@@ -136,10 +136,12 @@ function bkAddBookedLeads(sh) {
 }
 
 function bookedRow(sh, r, n, now, fresh) {
-  const set = (c, val) => { sh.getRange(n, bkCol(c) + 1).setValue(val); r[bkCol(c)] = val; };
+  // n is where the row was when this run read the tab: before the first write it is checked (found again by the couple's key if rows moved)
+  let at = 0; const pos = () => { if (!at) { at = bookedRowNow(sh, n, r); if (!at) throw new Error('Booked tab row for ' + bkKey(r) + ' moved or was deleted'); } return at; };
+  const set = (c, val) => { sh.getRange(pos(), bkCol(c) + 1).setValue(val); r[bkCol(c)] = val; };
   const get = c => r[bkCol(c)], day = bkDay(r[0]), K = bkDates(day), key = bkKey(r);
   const lead = r[9] ? findLead(String(r[9])) : null;
-  if (!lead) bkCheckReplies(sh, r, n);
+  if (!lead && (!RECENT || RECENT.sweep || RECENT.ids[String(r[bkCol('bkThread')] || '')])) bkCheckReplies(sh, r, pos()); // only threads that changed lately are opened
 
   // first time we see this couple: note the day, skip every step whose day has passed
   if (!get('bookedAt')) {
@@ -161,7 +163,7 @@ function bookedRow(sh, r, n, now, fresh) {
     if (paused) { set('welcome', 'Skipped: paused'); return; }
     const tapped = lead ? Number(props().getProperty('BKT_' + lead.lead.id)) || 0 : 0;
     if (tapped && now < tapped + BK_UNDO_WAIT) return; // a "They booked" tap: wait so a mistaken tap can be undone before the couple hears anything
-    bkSend(sh, r, n, 'welcome', info); set('welcome', new Date(now)); return;
+    bkSend(sh, r, pos(), 'welcome', info); set('welcome', new Date(now)); return;
   }
   const wrote = Number(props().getProperty('BKW_' + key)) || 0; // when the couple last wrote to us (Code.gs checkReplies / bkCheckReplies)
   let prev = Math.max(get('welcome') instanceof Date ? get('welcome').getTime() : 0, Number(props().getProperty('BKH_' + key)) || 0); // our last email, or the last hold
@@ -173,8 +175,8 @@ function bookedRow(sh, r, n, now, fresh) {
     if (/^bal/.test(s) && paid) { set(s, 'Skipped: paid'); continue; }
     if (s === 'details' && saved) { set(s, 'Skipped: details already in'); continue; }
     if (paused) { set(s, stopped ? 'Skipped: asked us to stop' : 'Skipped: paused'); continue; }
-    if (!ok && BK_HOLD.indexOf(s) >= 0 && wrote > prev) { bkHold(sh, r, n, s, info, set); return; } // they wrote in since our last email: the owner may have answered it already
-    bkSend(sh, r, n, s, info); set(s, new Date(now));
+    if (!ok && BK_HOLD.indexOf(s) >= 0 && wrote > prev) { bkHold(sh, r, pos(), s, info, set); return; } // they wrote in since our last email: the owner may have answered it already
+    bkSend(sh, r, pos(), s, info); set(s, new Date(now));
     return; // one email per couple per run
   }
 }

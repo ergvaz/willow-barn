@@ -50,6 +50,7 @@ async function metaOk(env, raw, sig) {
 /* Signed hand-off to the venue's engine. Same recipe as relayIn() in Texting.gs. */
 async function forward(env, site, kind, data) {
   const S = sites(env)[site]; if (!S || !S.engine) return { ok: false, error: 'unknown site ' + site };
+  data = Object.assign({ nonce: crypto.randomUUID() }, data); // signed with the rest: the engine handles each message once (replays within 10 minutes are ignored)
   const ts = Date.now(), body = JSON.stringify(data);
   const sig = b64(await hmac('SHA-256', env.RELAY_SECRET, ts + '.' + kind + '.' + site + '.' + body)).replace(/\+/g, '-').replace(/\//g, '_');
   const r = await fetch(S.engine, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'relay', kind, site, data, ts, sig }) });
@@ -65,7 +66,7 @@ async function twilio(req, env, ctx, url) {
   if (url.pathname === '/twilio/voice') {
     ctx.waitUntil(forward(env, site, 'missed', { from, to: params.To || '', callSid: params.CallSid || '' }));
     const back = url.origin + '/twilio/recorded?site=' + encodeURIComponent(site);
-    return twiml(`<Say voice="Polly.Joanna">Thanks for calling ${xml(S.name || '')}. Sorry we missed you. Leave a message after the tone and we will call you back. If you are on a mobile, we are texting you a link to check your date.</Say>` +
+    return twiml(`<Say voice="Polly.Joanna">Thanks for calling ${xml(S.name || '')}. Sorry we missed you. Leave a message after the tone and we will call you back. If you are on a mobile, we will text you, and you can reply with your email.</Say>` +
       `<Record maxLength="120" playBeep="true" timeout="5" action="${xml(back)}"/><Say voice="Polly.Joanna">We did not get a message. Talk soon.</Say>`);
   }
   if (url.pathname === '/twilio/recorded') {
