@@ -45,7 +45,7 @@ function boardIn(k, site) {
     cols: AS_COLS.map(c => ({ id: c[0], name: c[1], count: D.leads.filter(l => l.col === c[0]).length })),
     leads: D.leads.map(l => ({ id: l.id, name: l.name, partner: l.partner, col: l.col, status: l.status, date: l.date, guests: l.guests, budget: l.budget,
       source: l.source, created: l.createdIso, tourAt: l.tourMs ? new Date(l.tourMs).toISOString() : '', note: l.lastNote, needsYou: !!l.needsAt,
-      paused: l.pausedNow, msg: String(l.message || '').slice(0, 160), quiet: l.quietDays })),
+      paused: l.pausedNow, msg: String(l.message || '').slice(0, 160), recap: String(l.recap || ''), quiet: l.quietDays })),
     tours: D.tours.filter(t => t.ms >= Date.now()).slice(0, 20).map(t => ({ name: t.name, at: new Date(t.ms).toISOString(), requested: t.requested })),
     booked: D.booked.slice(0, 60),
     results: D.results ? { week: D.results.week, month: D.results.month } : null,
@@ -203,6 +203,7 @@ function asLeadText(l) {
   ].filter(Boolean);
   let s = '- ' + parts.join('; ');
   if (l.message) s += `\n  First message: "${String(l.message).replace(/\s+/g, ' ').slice(0, 600)}"`;
+  if (l.recap) s += `\n  Running summary: ${l.recap}`;
   if (l.thread && l.thread.last.length) s += '\n  Latest emails (' + l.thread.n + ' in thread): ' + l.thread.last.map(m => `[${m.who}, ${m.at ? asDay(m.at) : ''}] ${m.text}`).join(' | ');
   return s;
 }
@@ -243,6 +244,7 @@ const AS_SYSTEM = [
 function asClaude(D, msgs) {
   const key = props().getProperty('ANTHROPIC_API_KEY');
   if (!key) return null;
+  if (typeof useAi === 'function' && !useAi()) return null; // monthly AI cost limit: the built-in answers take over
   const system = AS_SYSTEM + '\n\nDATA:\n' + asContext(D);
   const messages = msgs.map(m => ({ role: m.role, content: m.text }));
   try {
@@ -253,6 +255,7 @@ function asClaude(D, msgs) {
     });
     if (res.getResponseCode() !== 200) { Logger.log('Assistant Claude error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300)); return null; }
     const j = JSON.parse(res.getContentText());
+    if (typeof countAi === 'function') try { countAi(j.usage); } catch (e) { Logger.log(e); }
     if (j.stop_reason === 'refusal') return null;
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
     return text || null;
@@ -320,6 +323,7 @@ function asRules(q, D) {
   if (lead) {
     const l = lead, th = l.thread, coupleLast = th ? th.last.filter(m => m.who === 'couple').pop() : null, out = [asLine(l) + '.'];
     out.push(`Inquired ${l.createdMs ? asDay(l.createdMs) : ''} via ${l.source || 'the form'}${l.budget ? ', budget ' + l.budget : ''}.`);
+    if (l.recap) out.push('Summary: ' + l.recap);
     if (l.message) out.push(`They asked: "${String(l.message).replace(/\s*\[[^\]]*\]\s*$/, '').slice(0, 400)}"`);
     if (coupleLast && coupleLast.text) out.push(`Latest from them (${asDay(coupleLast.at)}): "${coupleLast.text.slice(0, 300)}"`);
     if (l.tourMs) out.push(`Tour: ${fmtTime(l.tourMs)}${l.tourFuture ? '' : ' (done)'}${l.outcome ? ', ' + l.outcome : ''}.`);

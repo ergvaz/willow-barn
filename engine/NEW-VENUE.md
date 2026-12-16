@@ -25,3 +25,13 @@ tours land on their calendar, leads stay in their Drive. Staygent never gets a p
 - Facts: edit the VENUE property. Takes effect on the next run, no redeploy.
 - Code: paste the new bundle (`./bundle.sh`) into their copy, save. Timers use it at once.
   Web page changes (booking, setup) also need **Deploy > Manage deployments > edit > New version**, done by the owner (it runs as them).
+
+## Safety nets (Dec 16)
+- **Errors**: every failure goes to an **Errors** tab in the lead sheet. Staygent gets one digest email a day from 7 AM, only on days with errors.
+- **A send that gives up** after 3 tries: the owner and Staygent both hear right away.
+- **Hourly limit**: more than 40 emails to couples in one hour pauses couple emails until the next hour (nothing is lost). Change with Script Property `SEND_CAP`.
+- **AI cost**: counted per month. Over $25 Staygent hears; over $100 (4x) the AI switches off for the month and templates write the replies. Change with `COST_ALERT` (dollars).
+- **Setup chase**: if the setup page isn't sent, the owner gets reminders on day 2 and day 4, and Staygent is told to call on day 5.
+- **Dry run**: after the setup page, run **testPast** (or open `?api=dryrun&k=<admin key>`). It writes a reply for each past inquiry the owner pasted (or each row of a **Past inquiries** tab) into a **Dry run** tab and emails Staygent what to check. Nothing is sent to couples.
+- **Results emails**: day 30, 60, 90, then monthly, to the owner (and their coordinator if given), replies to Staygent, Staygent in Bcc. Asks for a quote at day 30, a referral at day 60. Things the owner asks for outside their plan go in the **Later** tab and show up in the next email.
+- **Change it with a note**: draft alerts have a button where the owner types what to change; the AI rewrites the draft (needs the Claude key).

@@ -446,6 +446,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
    <div class="q"><label for="f-facts">Your pricing sheet and FAQs</label><p class="sub">Paste it in, messy is fine. Or add a link to a PDF or Google Doc.</p><textarea id="f-facts" data-k="info.facts" rows="6" maxlength="7000" data-count placeholder="Capacity, packages, what's included, deposit, rain plan, catering rules..."></textarea></div>
    <div class="q"><label for="f-flink">Or a link <small>(optional)</small></label><input id="f-flink" type="text" data-k="info.factsLink" inputmode="url" placeholder="https://"></div>
   </div>
+  <div class="q"><label for="f-past">Paste some real inquiries you got <small>(optional, up to 20)</small></label><p class="sub">We test your replies on them before anything goes live. Nothing is sent to these couples. Put a line with --- between each one.</p><textarea id="f-past" data-k="info.past" rows="5" maxlength="8000"></textarea></div>
  </div>
 </section>
 
@@ -454,6 +455,7 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
   <h1>Make it sound like you</h1><p class="lead">Both optional, and both make replies better.</p>
   <div class="q"><label for="f-emails">Paste 3 to 5 emails you've sent couples</label><p class="sub">Remove last names and phone numbers first.</p><textarea id="f-emails" data-k="info.emails" rows="6" maxlength="7000" data-count placeholder="Hi Sarah! Thank you so much for reaching out..."></textarea></div>
   <div class="q"><span class="l">Always hand these topics to me</span><div class="chips" id="never"></div></div>
+  <div class="q"><label for="f-neverdo">Anything the assistant must never do or say? <small>(optional)</small></label><input id="f-neverdo" type="text" data-k="info.neverDo" maxlength="300" placeholder="e.g. never mention the venue down the road"></div>
  </div>
 </section>
 
@@ -604,6 +606,12 @@ details.pvm[open] summary:after{transform:translateY(1px) rotate(-135deg)}
     <label class="opt"><input type="radio" name="base.reply" value="next"><span class="dot"></span><span><b>Next day</b></span></label>
     <label class="opt"><input type="radio" name="base.reply" value="later"><span class="dot"></span><span><b>2 days or more</b></span></label>
    </div></div>
+  <h2 style="margin-top:22px">Your goal</h2>
+  <div class="two">
+   <div class="q"><label for="f-gtarget">Tours a month you'd call a win</label><input id="f-gtarget" type="number" inputmode="numeric" min="0" data-k="goal.target" data-num placeholder="e.g. 9"><p class="sub">We check it with you at day 30, 60 and 90.</p></div>
+   <div class="q"><label for="f-team">Anyone else who should get your monthly results? <small>(optional)</small></label><input id="f-team" type="email" data-k="biz.team" placeholder="your coordinator's email"></div>
+  </div>
+  <div class="q"><label for="f-gwin">What would make the first 3 months a win for you?</label><input id="f-gwin" type="text" data-k="goal.win" maxlength="200" placeholder="e.g. Fill our fall Fridays"></div>
  </div>
 </section>
 
@@ -646,11 +654,12 @@ var DEF = {
   biz: { venue: 'Willow Barn', owner: 'Hannah', email: 'hannah@willowbarn.example', cell: '(555) 010-2231', phone: V.phone || '(555) 010-4477', website: 'willowbarn.example', address: '4120 Old Mill Road, Cedar Hollow', state: 'TN', legal: '', ein: '' },
   conn: {}, help: {}, web: { has: 'yes', newSite: 'no' },
   base: { inq: 18, tours: 6, booked: 24, worth: 9000, reply: 'next' },
+  goal: { target: 9, win: 'Fill our fall Fridays' },
   ai: { name: 'Hannah', signoff: 'Warmly', persona: 'person', footer: false, tone: 'warm', long: false, emoji: false, avoid: '' },
   ap: { msgs: 'first', week1: true, tours: 'auto' },
   tours: { bookStyle: ['slots'], schedLink: '', bookLink: '', slots: [[4, 16], [6, 10], [6, 13], [0, 12]], len: 45, perDay: 3, notice: 24 },
   ev: { minWeeks: 1, maxMonths: 24, days: [0, 1, 2, 3, 4, 5, 6], blocked: [], minGuests: '', maxGuests: '' },
-  info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. A 30% deposit holds the date. Rain plan: the covered willow pavilion. Any licensed caterer. Music until 10:30 PM.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '' },
+  info: { price: 'start', facts: 'Capacity 180 seated in the Hayloft, up to 250 with a lawn tent. Saturdays $8,500 in peak season (May to Oct), $6,500 off-season. Includes tables, chairs, lights, both suites and a day-of coordinator. A 30% deposit holds the date. Rain plan: the covered willow pavilion. Any licensed caterer. Music until 10:30 PM.', factsLink: '', emails: '', never: ['Discounts', 'Contract changes', 'Complaints'], neverMore: '', neverDo: '', past: '' },
   fu: { plan: 'standard', quiet: true },
   al: { hot: true, all: false, reply: true, tour: true, via: 'email', summary: 7 },
   w1: { inbox: 'all', next: '', review: '' },
@@ -666,7 +675,7 @@ function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); if (b && typeof b 
 function freshP() {
   var P = merge(DEF, null);
   if (DEMO) return P;
-  ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.ai.name = ''; P.tours.slots = []; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
+  ['venue', 'owner', 'email', 'cell', 'phone', 'website', 'address', 'state'].forEach(function (k) { P.biz[k] = ''; }); P.web = { has: '', newSite: '' }; P.base = { inq: '', tours: '', booked: '', worth: '', reply: '' }; P.goal = { target: '', win: '' }; P.biz.team = ''; P.ai.name = ''; P.tours.slots = []; P.info.facts = ''; P.list.cap = ''; P.list.kind = ''; P.list.set = []; P.list.knot = P.list.ww = P.list.zola = ''; P.dep.now = ''; P.dep.amount = ''; P.dep.contract = '';
   if (!LIVE) { P.list.email = ''; P.list.about = ''; P.dep.link = ''; P.look.style = 'modern'; P.look.main = '#2b2b2b'; P.look.accent = '#c9b48a'; P.look.font = 'montserrat'; P.look.shape = 'square'; }
   return P;
 }
@@ -983,7 +992,7 @@ function renderReview() {
     ['Tours and dates', 'booking', [['How couples book', P.help.tours ? call : bookTxt()], ['Tour times', P.help.tours ? call : tt || '<span class="miss">None yet</span>'], ['Booking rules', P.help.dates ? call : (P.ev.minWeeks ? 'At least ' + ({ 1: '1 week', 2: '2 weeks', 4: '1 month', 13: '3 months' }[P.ev.minWeeks] || P.ev.minWeeks + ' weeks') + ' out' : 'Any date') + ', up to ' + ({ 12: '1 year', 18: '18 months', 24: '2 years', 36: '3 years' }[P.ev.maxMonths] || P.ev.maxMonths + ' months')], ['Blocked dates', P.help.dates ? call : String(P.ev.blocked.length)]]],
     ['What it knows', 'facts', [['Prices', { start: 'Starting prices', range: 'A range', none: 'Saved for the tour' }[P.info.price]], ['Fact sheet', P.help.facts ? call : P.info.facts || P.info.factsLink ? '✓ Added' : '<span class="miss">Missing</span>'], ['Your emails', P.info.emails ? '✓ Added' : 'Optional']]],
     ['Follow-ups and alerts', 'follow', [['Follow-ups', { standard: '4 over 10 days', light: '2 nudges', off: 'Off' }[P.fu.plan]], ['Morning summary', P.al.summary >= 0 ? P.al.summary + ' AM' : 'Off'], ['Emails to your inbox', (P.w1 || {}).inbox === 'off' ? 'Form only' : 'Answered'], ['Review link', (P.w1 || {}).review ? 'Added' : 'Not yet']]],
-    ['Starting numbers', 'numbers', [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()]]],
+    ['Starting numbers', 'numbers', [['Inquiries a month', P.base.inq === '' ? '<span class="miss">Not answered</span>' : esc(P.base.inq)], ['Usual reply time', { hour: 'Within an hour', same: 'Same day', next: 'Next day', later: '2 days or more' }[P.base.reply] || '<span class="miss">Not answered</span>'], ['Tours a month', P.base.tours === '' ? '—' : esc(P.base.tours)], ['Weddings, last 12 months', P.base.booked === '' ? '—' : esc(P.base.booked)], ['A wedding is worth', P.base.worth === '' ? '—' : '$' + Number(P.base.worth).toLocaleString()], ['Tours a month you\'d call a win', !P.goal || P.goal.target === '' ? '—' : esc(P.goal.target)], ['A win in 3 months', P.goal && P.goal.win ? esc(P.goal.win) : '—'], ['Results also go to', P.biz.team ? esc(P.biz.team) : '—']]],
     ['Your look', 'look', [['Style', esc(lookName)], ['Photos', P.help.photos ? call : L.photoMode === 'free' ? 'You pick them' : L.photos.filter(function (p) { return !p.err && !p.up; }).length + ' uploaded'], ['Logo', P.help.photos ? call : L.logo ? '✓ Uploaded' : 'None']]]
   ].concat(extraRows(call)).filter(function (s) { return isOn(s[1]); });
   var need = [!P.biz.venue && 'venue name', !EMAIL.test(P.biz.email || '') && 'alert email', !P.ai.name && 'reply name'].filter(Boolean);
