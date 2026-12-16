@@ -146,7 +146,7 @@ textarea{min-height:112px;resize:vertical}
   if (!/^https:\/\//.test(ENGINE)) return oops('We couldn\'t open your details', 'Please try again in a minute, or reply to our email.');
   var base = ENGINE + '?api=details&site=' + encodeURIComponent(site) + '&k=' + encodeURIComponent(k) + '&t=' + encodeURIComponent(t);
   fetch(base).then(function (x) { return x.json(); }).then(function (r) {
-    if (!r || !r.ok) return oops('That link doesn\'t look right', (r && r.error) || '');
+    if (!r || !r.ok) return oops('That link doesn\'t look right', (r && (r.msg || r.error)) || '');
     fill(r);
   }).catch(function () { oops('We couldn\'t open your details', 'Please try again in a minute, or reply to our email.'); });
 
@@ -165,7 +165,7 @@ textarea{min-height:112px;resize:vertical}
       .then(function (x) { return x.json(); })
       .then(function (r) {
         btn.disabled = false; btn.textContent = 'Send my details';
-        if (!r || !r.ok) { err.textContent = (r && r.error) || 'That didn\'t send. Please try again.'; err.hidden = false; return; }
+        if (!r || !r.ok) { err.textContent = (r && (r.msg || r.error)) || 'That didn\'t send. Please try again.'; err.hidden = false; return; }
         $('done-t').textContent = r.title || 'Thank you!';
         $('done-m').textContent = r.msg || 'Your details are on their way.';
         if (INFO) { INFO.saved = true; INFO.d = Object.assign({}, INFO.d, d); }
