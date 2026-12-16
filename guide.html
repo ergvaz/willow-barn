@@ -139,17 +139,22 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
     return run.length === m.length && m.length > 2 ? MONTHS[run[0]] + ' to ' + MONTHS[run[run.length - 1]] : m.map(function (x) { return MONTHS[x]; }).join(', ');
   }
   function offLabel(list) { var o = []; for (var i = 0; i < 12; i++) if ((list || []).indexOf(i) < 0) o.push(i); return monthsLabel(o); }
-  function fail() { doc.innerHTML = '<div class="pg load">This pricing guide could not load. Please reload the page.</div>'; }
+  /* A real venue's link carries e=<engine id>: then the guide is drawn from that venue's engine only, never from a sample venue module. */
+  var REAL = !!window.RV_ENGINE_ID;
+  function fail() { doc.innerHTML = '<div class="pg load" role="status">' + (REAL ? 'Couldn\'t load the guide, please reply to our email.' : 'This pricing guide could not load. Please reload the page.') + '</div>'; }
 
-  /* 1. the venue's own site module: photos, fonts, spaces, questions */
-  var mod = document.createElement('script'); mod.src = 'venues/' + KEY + '.js';
-  mod.onerror = function () { start(null); };
-  mod.onload = function () { start(((window.RV_VENUES || {})[KEY] || {}).config || null); };
-  document.body.appendChild(mod);
+  /* 1. the venue's own site module: photos, fonts, spaces, questions (sample venues only) */
+  if (REAL) start(null);
+  else {
+    var mod = document.createElement('script'); mod.src = 'venues/' + KEY + '.js';
+    mod.onerror = function () { start(null); };
+    mod.onload = function () { start(((window.RV_VENUES || {})[KEY] || {}).config || null); };
+    document.body.appendChild(mod);
+  }
 
   /* 2. the engine's public price rules (same numbers as the replies), with a stored copy for speed */
   function engine() {
-    var LS = 'rv-guide:' + KEY, c = null; try { c = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { }
+    var LS = 'rv-guide:' + KEY + (REAL ? ':' + window.RV_ENGINE_ID.slice(-12) : ''), c = null; try { c = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { }
     if (!/^https:\/\//.test(ENGINE) || typeof fetch !== 'function') return Promise.resolve(c && c.r || null);
     return fetch(ENGINE + '?api=prices&site=' + encodeURIComponent(KEY)).then(function (x) { return x.json(); })
       .then(function (r) { if (!r || r.ok !== true || r.site !== KEY) throw new Error('bad'); try { localStorage.setItem(LS, JSON.stringify({ t: Date.now(), r: r })); } catch (e) { } return r; })
@@ -158,7 +163,7 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
 
   function start(V) {
     engine().then(function (E) {
-      if (!V && !E) { fail(); return; }
+      if ((!V && !E) || (REAL && !E)) { fail(); return; }
       try { draw(V || {}, E); } catch (err) { if (window.console) console.error('Guide failed to draw', err); fail(); }
     });
   }
@@ -172,7 +177,7 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
     var capacity = (E && E.capacity) || V.capacity, room = (E && E.mainRoom) || V.mainRoom || '', overflow = (E && E.overflow) || V.overflowText || '';
     var includes = P.includes && P.includes.length ? P.includes : (E && E.includes ? [cap(E.includes)] : []);
     var faq = V.faq && V.faq.length ? V.faq : (E && E.faq) || [];
-    var site = (E && E.formUrl) || (KEY === 'willow' ? './' : KEY + '/'), go = site + (site.indexOf('?') < 0 ? '?' : '&') + 'rv_from=guide';
+    var site = (E && E.formUrl) || (REAL ? '' : KEY === 'willow' ? './' : KEY + '/'), go = site + (site.indexOf('?') < 0 ? '?' : '&') + 'rv_from=guide';
     var main = hex(L.main) || hex(mc.main) || '#2f5d46', accent = hex(L.accent) || hex(mc.accent) || '#d9a441';
     var R = document.documentElement.style; R.setProperty('--m', main); R.setProperty('--a', accent);
     if (hex(mc.ink)) R.setProperty('--ink', mc.ink);
@@ -184,7 +189,7 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
     var year = new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0);
     document.title = name + ' pricing guide ' + year;
     document.getElementById('g-name').textContent = name;
-    var gs = document.getElementById('g-site'); gs.href = site;
+    var gs = document.getElementById('g-site'); if (site) gs.href = site; else gs.remove();
     var photos = V.photos || {}, spaces = V.spaces || [], gal = (V.gallery || []).slice(0, 3);
     var hours = String(V.tourHours || '').split(/<br\s*\/?>/i).map(function (x) { return x.trim(); }).filter(Boolean);
     var tourDays = (E && E.tour && E.tour.days) || V.tourWhen || '', tourLen = (E && E.tour && E.tour.length) || V.tourLength || '';
@@ -199,25 +204,29 @@ h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-
     // prices
     h += '<section class="pg" aria-labelledby="g-prices"><div class="in"><h2 id="g-prices">Prices for your date</h2>' +
       '<p class="lede">' + (show === 'none' ? 'Your venue fee depends on your date and guest count. ' + esc(owner) + ' walks you through it personally, usually on a tour.' : 'One venue fee for the whole day, set by the day of the week and the season. Peak season runs ' + esc(monthsLabel(peakM)) + '.') + '</p>' +
-      '<table class="price"><thead><tr><th scope="col">Day</th><th scope="col">Peak season<small>' + esc(monthsLabel(peakM)) + '</small></th><th scope="col">Off-season<small>' + esc(offLabel(peakM)) + '</small></th></tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + cell(r, 'peak') + '</td><td>' + cell(r, 'off') + '</td></tr>'; }).join('') + '</tbody></table>' +
+      (rows.length ? '<table class="price"><thead><tr><th scope="col">Day</th><th scope="col">Peak season<small>' + esc(monthsLabel(peakM)) + '</small></th><th scope="col">Off-season<small>' + esc(offLabel(peakM)) + '</small></th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + cell(r, 'peak') + '</td><td>' + cell(r, 'off') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       '<p class="small">' + (show === 'none' ? 'Every date includes everything listed below.' : 'Prices are the venue fee for the date. Your final quote comes from ' + esc(owner) + '.') + '</p>' +
-      '<div class="cols"><div class="card"><h3>What is included</h3><ul class="incl">' + includes.map(function (x) { return '<li>' + CHECK + '<span>' + esc(x) + '</span></li>'; }).join('') + '</ul></div>' +
-      '<div class="card tint"><h3>Holding your date</h3><dl class="terms">' +
+      '<div class="cols">' + (includes.length ? '<div class="card"><h3>What is included</h3><ul class="incl">' + includes.map(function (x) { return '<li>' + CHECK + '<span>' + esc(x) + '</span></li>'; }).join('') + '</ul></div>' : '') +
+      (dep || bal || capacity || overflow ? '<div class="card tint"><h3>Holding your date</h3><dl class="terms">' +
       (dep ? '<div><dt>Deposit</dt><dd>' + dep + '% with a signed agreement</dd></div>' : '') +
       (bal ? '<div><dt>The rest</dt><dd>Due ' + bal + ' days before</dd></div>' : '') +
       (capacity ? '<div><dt>Guests</dt><dd>Up to ' + capacity + ' seated' + (room ? ' in ' + esc(room) : '') + '</dd></div>' : '') + '</dl>' +
-      (overflow ? '<p class="small" style="margin-top:12px">Bigger guest list? ' + esc(cap(overflow)) + '.</p>' : '') + '</div></div></div></section>';
+      (overflow ? '<p class="small" style="margin-top:12px">Bigger guest list? ' + esc(cap(overflow)) + '.</p>' : '') + '</div>' : '') + '</div></div></section>';
     // spaces
     if (spaces.length) h += '<section class="pg" aria-labelledby="g-spaces"><div class="in"><h2 id="g-spaces">' + esc(V.spacesTitle || 'The spaces') + '</h2>' + (V.spacesLede ? '<p class="lede">' + esc(V.spacesLede) + '</p>' : '') +
       '<div class="spaces">' + spaces.map(function (s) { return '<article class="space"><div class="ph"><img src="' + esc(s.img) + '" alt="' + esc(s.alt || s.name) + '"></div><div class="bd"><h3>' + esc(s.name) + '</h3>' + (s.cap ? '<p class="cap">' + esc(s.cap) + '</p>' : '') + '<p>' + esc(s.text || '') + '</p></div></article>'; }).join('') + '</div>' +
       (gal.length === 3 ? '<div class="strip">' + gal.map(function (g) { return '<img src="' + esc(g[0]) + '" alt="' + esc(g[2] || '') + '">'; }).join('') + '</div>' : '') + '</div></section>';
     // questions + tour
-    h += '<section class="pg" aria-labelledby="g-faq"><div class="in"><h2 id="g-faq">Questions couples ask</h2><dl class="faq">' +
-      faq.slice(0, 8).map(function (f) { return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' +
-      '<div class="tour"><h3>Come see it in person</h3><p>Tours take ' + esc(tourLen || 'about an hour') + (tourDays ? ', ' + esc(tourDays) : '') + '. Check your date and pick a time online, and you will hear back within minutes.</p>' +
+    faq = faq.filter(function (f) { return f && f[0] && f[1]; });
+    /* reply timing: only promise minutes when the engine says replies go out on their own (or for the sample venues) */
+    var ap = E && E.approve, back = ap === 'none' || (!ap && !REAL) ? ', and you will hear back within minutes.' : ap ? ', and ' + esc(owner) + ' will reply personally.' : ', and we will reply by email.';
+    h += '<section class="pg" aria-labelledby="' + (faq.length ? 'g-faq' : 'g-tour') + '"><div class="in">' + (faq.length ? '<h2 id="g-faq">Questions couples ask</h2><dl class="faq">' +
+      faq.slice(0, 8).map(function (f) { return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+      '<div class="tour"><h3 id="g-tour">Come see it in person</h3><p>Tours take ' + esc(tourLen || 'about an hour') + (tourDays ? ', ' + esc(tourDays) : '') + '. ' +
+      (site ? 'Check your date and pick a time online' + back : 'Reply to our email with your date and we will set up a time.') + '</p>' +
       (hours.length ? '<div class="when">' + hours.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
-      '<a class="btn" href="' + esc(go) + '">Check your date and book a tour</a></div>' +
+      (site ? '<a class="btn" href="' + esc(go) + '">Check your date and book a tour</a>' : '') + '</div>' +
       '<div class="foot"><span>' + esc([name, address, phone].filter(Boolean).join(' · ')) + '</span><span>' + (sample && /^(willow|lumen|larkspur)$/.test(KEY) ? 'Sample venue made up for this demo.' : 'Prices are a guide. Your final quote comes from ' + esc(owner) + '.') + '</span></div></div></section>';
     doc.innerHTML = h;
     document.dispatchEvent(new Event('rv-guide-ready'));

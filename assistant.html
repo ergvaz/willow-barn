@@ -251,11 +251,11 @@ function load() {
     if (!r.ok) {
       $('#mode').className = 'pill c'; $('#mode').innerHTML = '<i></i>Off';
       $('#cols').innerHTML = '';
-      $('#banner').innerHTML = '<div class="note bad">' + (r.off ? esc(r.error) : /key/i.test(r.error || '') ? 'This assistant link isn\'t valid. Get a fresh one by running assistLink() in the script editor.' : esc(r.error || 'Something went wrong.')) + '</div>';
+      $('#banner').innerHTML = '<div class="note bad">' + (r.off ? esc(r.msg || r.error) : /key/i.test(r.error || '') ? 'This link isn\'t valid. Reply to our email and we\'ll send a new one.' : esc(r.msg || (/not installed/i.test(r.error || '') ? 'The assistant isn\'t switched on for your venue yet. Reply to our email and we\'ll turn it on.' : r.error) || 'Something went wrong.')) + '</div>';
       $('#q').disabled = $('#send').disabled = true; return;
     }
     BOARD = r; renderBoard();
-  }).catch(function () { $('#cols').innerHTML = ''; $('#banner').innerHTML = '<div class="note bad">Couldn\'t reach your engine. Check your connection and tap Refresh.</div>'; });
+  }).catch(function () { $('#cols').innerHTML = ''; $('#banner').innerHTML = '<div class="note bad">Couldn\'t load your leads just now. Check your connection and tap Refresh.</div>'; });
 }
 
 /* ---------------- chat ---------------- */
@@ -284,8 +284,8 @@ function ask(q) {
   if (!LIVE) { setTimeout(function () { var r = demoAnswer(q); r.note = 'Demo answer from sample couples.'; done(r); }, 450); return; }
   fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: 'ask', k: KEY, site: SITE || undefined, msgs: HIST.slice(-12) }) })
     .then(function (r) { return r.json(); })
-    .then(function (r) { done(r.ok ? r : { answer: r.error || 'Something went wrong. Try again.' }); })
-    .catch(function () { done({ answer: 'Couldn\'t reach your engine. Check your connection and try again.' }); });
+    .then(function (r) { done(r.ok ? r : { answer: r.msg || r.error || 'Something went wrong. Try again.' }); })
+    .catch(function () { done({ answer: 'Couldn\'t connect just now. Check your connection and try again.' }); });
 }
 function grow() { var t = $('#q'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
 $('#ask').addEventListener('submit', function (e) { e.preventDefault(); ask($('#q').value); });

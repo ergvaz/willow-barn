@@ -112,7 +112,7 @@ export default {
     try {
       if (url.pathname.startsWith('/twilio/') && req.method === 'POST') return await twilio(req, env, ctx, url);
       if (url.pathname === '/meta') return await meta(req, env, ctx, url);
-      if (url.pathname === '/') return new Response('Reply Vow relay is running.');
+      if (url.pathname === '/') return new Response('Staygent relay is running.');
       return new Response('not found', { status: 404 });
     } catch (err) {
       return url.pathname.startsWith('/twilio/') ? twiml('') : new Response('ok');
