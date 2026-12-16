@@ -25,7 +25,7 @@ const CFG = {
     4: [['10:00', '17:00'], ['18:30', '19:00']], 5: [['10:00', '17:00']]
   },
   VIDEO_URL: '',            // the 60-second demo video, added to every invite once it exists
-  SITE_URL: 'https://ergvaz.github.io/replyvow/',
+  SITE_URL: 'https://staygent.ai/book',
   WHAT: 'A 15-minute look at how venues answer every inquiry in under a minute and book more tours.'
 };
 

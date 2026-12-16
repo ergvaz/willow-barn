@@ -1,4 +1,4 @@
-/* Reply Vow relay (Cloudflare Worker, free plan).
+/* Staygent relay (Cloudflare Worker, free plan).
  *
  * Why it exists: Twilio and Meta need a web address that answers fast and checks their signatures.
  * Google Apps Script answers with a redirect, which Meta refuses, and it is slow for phone calls.

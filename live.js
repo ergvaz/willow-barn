@@ -1,4 +1,4 @@
-/* Reply Vow live core.
+/* Staygent live core.
  * Runs one venue module (venues/<key>.js) as a real website: the venue's own pages, a live calendar from the
  * reply engine, and a real inquiry that the engine answers by email.
  * Load order on a page: config.js (window.ENGINE), the venue module, then this file.

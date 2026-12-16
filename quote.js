@@ -1,9 +1,9 @@
-/* Reply Vow instant quote calculator (service id 'quote').
+/* Staygent instant quote calculator (service id 'quote').
  * One script tag on the venue's website:
  *   <script src="https://ergvaz.github.io/willow-barn/quote.js" data-site="willow" async></script>
  * Optional: data-engine (reply engine link; default window.ENGINE or config.js next to this file),
  *           data-target (CSS selector to draw inside), data-after (CSS selector to draw after),
- *           data-form (page with the inquiry form; default the venue's Reply Vow page),
+ *           data-form (page with the inquiry form; default the venue's Staygent page),
  *           data-font (heading font), data-font-body (text font), data-title.
  * The couple picks a date (or a month and day of the week) and a guest count and sees an estimate at once,
  * worked out from the same price rules the reply engine uses (GET ?api=prices&site=<key>).

@@ -1,4 +1,4 @@
-/* The Lumen Loft: sample venue module for the Reply Vow demo. Inquiry form type: instant date checker. */
+/* The Lumen Loft: sample venue module for the Staygent demo. Inquiry form type: instant date checker. */
 window.RV_VENUES = window.RV_VENUES || {};
 (function () {
   var IMG = 'assets/img/lumen/';

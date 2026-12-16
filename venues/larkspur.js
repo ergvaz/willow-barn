@@ -1,4 +1,4 @@
-/* Larkspur Gardens: sample venue module for the Reply Vow demo.
+/* Larkspur Gardens: sample venue module for the Staygent demo.
    Garden estate, classic one-page inquiry form, tours by request. */
 window.RV_VENUES = window.RV_VENUES || {};
 (function () {
