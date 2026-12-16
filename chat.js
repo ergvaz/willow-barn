@@ -1,4 +1,4 @@
-/* Reply Vow website chat. One line on the venue's own site:
+/* Staygent website chat. One line on the venue's own site:
  *   <script src="https://ergvaz.github.io/willow-barn/chat.js" data-site="willow" async></script>
  * Optional: data-engine="<Apps Script web app URL>" (otherwise window.ENGINE, otherwise read from config.js next to this file),
  *           data-z="999" (stacking order of the bubble).

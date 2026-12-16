@@ -1,4 +1,4 @@
-/* Willow Barn: venue module for the Reply Vow demo. Settings, site look and site markup for this one venue. */
+/* Willow Barn: venue module for the Staygent demo. Settings, site look and site markup for this one venue. */
 window.RV_VENUES = window.RV_VENUES || {};
 RV_VENUES.willow = {
  config: {
