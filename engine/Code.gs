@@ -280,7 +280,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.7';
+const VERSION = '2026-12-16.8';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -1558,8 +1558,21 @@ function queuedInquiries() {
   const P = props(), all = P.getProperties();
   Object.keys(all).filter(k => /^INQ_/.test(k)).sort().forEach(k => {
     let q = null; try { q = JSON.parse(all[k]); } catch (e) { q = null; }
-    P.deleteProperty(k);
-    if (q && q.d) try { CacheService.getScriptCache().remove('rl:' + q.d.site + ':' + String(q.d.email || '').toLowerCase()); submitInquiry(q.d, q.o || {}); } catch (err) { Logger.log('Queued inquiry failed: ' + err); }
+    if (!q || !q.d) { P.deleteProperty(k); return; }
+    try {
+      CacheService.getScriptCache().remove('rl:' + q.d.site + ':' + String(q.d.email || '').toLowerCase());
+      const r = submitInquiry(q.d, q.o || {});
+      if (r && r.queued) { P.deleteProperty(k); return; } // still busy: submitInquiry queued it again under a new key
+      P.deleteProperty(k); // only once it was handled: a failure is tried again on the next run
+    } catch (err) {
+      q.n = (q.n || 0) + 1; logErr('Queued inquiry (try ' + q.n + ' of 3)', err);
+      if (q.n < 3) { P.setProperty(k, JSON.stringify(q)); return; }
+      P.deleteProperty(k); // never silently lost: the owner gets the couple's details
+      const d = q.d;
+      try { alertOwner('Please answer: ' + (d.name || d.email), `An inquiry from ${d.name || 'a couple'} (${d.email || 'no email'}${d.phone ? ', ' + d.phone : ''}) couldn't be saved after 3 tries, so please reply to them yourself.${d.message ? '\n\nThey wrote:\n' + d.message : ''}`, null,
+        { badge: 'Needs you', tone: 'hot', title: 'Please answer ' + (d.name || 'this couple') + ' yourself', body: 'Their inquiry couldn\'t be saved after 3 tries.', quote: d.message ? { who: 'They wrote', text: String(d.message).slice(0, 1500) } : null, facts: [['Email', d.email], ['Phone', d.phone], ['Date', d.date]] }); } catch (e) { Logger.log(e); }
+      agencyAlert('queued inquiry failed 3 times', `${d.name || ''} <${d.email || ''}>: ${clean(String(err), 200)}. The owner was asked to reply personally.`);
+    }
   });
 }
 
@@ -2948,7 +2961,10 @@ function answeredSince(key, email, since) {
 function spotSchedulerTours(all) {
   if (!schedLink()) return;
   const cal = CalendarApp.getDefaultCalendar(), evs = cal.getEvents(new Date(Date.now() - DAY), new Date(Date.now() + 90 * DAY));
-  all.filter(r => siteOf(r.lead) === SITE && ['Inquiry', 'Toured'].indexOf(r.lead.status) >= 0 && r.lead.email && !r.lead.eventId).forEach(row => {
+  all.filter(r => siteOf(r.lead) === SITE && ['Inquiry', 'Toured'].indexOf(r.lead.status) >= 0 && r.lead.email && !r.lead.eventId).forEach(row => { try { schedOne(row, evs); } catch (err) { logErr('Scheduler check', err, row.lead.id); } }); // one bad row never stops the others
+}
+function schedOne(row, evs) {
+  {
     const l = row.lead, em = String(l.email).toLowerCase();
     const ev = evs.find(x => {
       let guests = []; try { guests = (x.getGuestList ? x.getGuestList() : []).map(g => String(g.getEmail()).toLowerCase()); } catch (e) {}
@@ -2961,7 +2977,7 @@ function spotSchedulerTours(all) {
     alertOwner('Tour booked: ' + l.name, `${l.name} booked a tour for ${fmtTime(ms)} on your scheduling page. Follow-ups stopped and reminders are set.`, 'tour',
       { badge: 'Tour booked', title: first(l.name) + ' booked a tour', body: 'They used your scheduling page. Our follow-ups stopped and they will get reminders before the tour.',
         tour: { label: 'Tour', when: fmtTime(ms), length: VENUE.tourLength, where: l.name + ', ' + gl(l.guests) }, facts: leadFacts(l), buttons: pauseButtons(l) });
-  });
+  }
 }
 
 /* ---------- Couples who booked without us seeing it (by phone, in person, in HoneyBook or similar) ----------
@@ -2992,7 +3008,7 @@ function spotBookedOnCalendar(all) {
       let g = []; try { g = (x.getGuestList ? x.getGuestList() : []).map(v => String(v.getEmail()).toLowerCase()); } catch (e) {}
       return names.some(n => new RegExp('(^|[^a-z])' + n.replace(/[-']/g, '.') + '([^a-z]|$)', 'i').test(t)) || (em && (g.indexOf(em) >= 0 || d.indexOf(em) >= 0));
     });
-    if (ev) looksBooked(row, `Their date has "${ev.getTitle()}" on your calendar`);
+    if (ev) try { looksBooked(row, `Their date has "${ev.getTitle()}" on your calendar`); } catch (err) { logErr('Booked check', err, l.id); }
   });
 }
 function toolEmail(all, msg) {
