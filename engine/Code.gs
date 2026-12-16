@@ -6,9 +6,9 @@
  *  1. A couple fills the form (this script's page, or the demo site posting to it).
  *  2. In under a minute they get a branded email with availability, price and 3 tour buttons.
  *  3. Every later email for that couple (confirmation, reminders, follow-ups, answers) goes in the SAME thread.
- *  4. When the couple replies, the script answers within about 5 minutes and alerts the owner.
+ *  4. When the couple replies, the script answers within about 10 minutes and alerts the owner.
  *  5. Tour buttons book on Google Calendar and show a polished confirmation page. Reschedules move the event.
- *  6. Every 5 minutes: replies, reminders 24h and 2h before, follow-ups days 1/3/6/10, then Cold.
+ *  6. Every 10 minutes: replies, reminders 24h and 2h before, follow-ups days 1/3/6/10, then Cold.
  *
  * Needs the "Gmail API" service (editor: Services, +, Gmail API) so emails stay in one thread.
  * Claude writes replies when ANTHROPIC_API_KEY is saved in Script Properties; otherwise templates do.
@@ -243,6 +243,9 @@ function tester(email) {
   return list.indexOf(String(email || '').toLowerCase().trim()) >= 0;
 }
 /* Pages on SITE_URL find this venue's engine from e=<id> in the link (config.js reads it). Only real venue copies add it. */
+/* Every owner and couple link points at the venue's own public web app (CLIENT.engine, the /exec link) on a venue copy:
+   getService().getUrl() can be the editor's /dev link or a different deployment, which the venue's pages and couples can't open. */
+function execUrl() { return CLIENT && engineId() ? String(CLIENT.engine) : ScriptApp.getService().getUrl(); }
 function engineId() { const m = String((CLIENT && CLIENT.engine) || '').match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/); return m ? m[1] : ''; }
 function withE(u) {
   const id = engineId(); if (!id || !u || u.indexOf('e=' + id) >= 0) return u;
@@ -417,7 +420,7 @@ function submissions(k) {
   useVenue('willow');
   const v = setupSheet().getDataRange().getValues().slice(1).reverse().slice(0, 30);
   const folder = props().getProperty('PHOTO_FOLDER');
-  return { ok: true, venue: VENUE.name, engine: ScriptApp.getService().getUrl(), photosFolder: folder ? 'https://drive.google.com/drive/folders/' + folder : '',
+  return { ok: true, venue: VENUE.name, engine: execUrl(), photosFolder: folder ? 'https://drive.google.com/drive/folders/' + folder : '',
     subs: v.map(r => { let x = null; try { x = JSON.parse(r[2]); } catch (e) {} return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), venue: r[1], prefs: x }; }) };
 }
 function publicLook(site) {
@@ -690,24 +693,25 @@ function setupChase() {
   GmailApp.sendEmail(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), subj, body, o);
 }
 function setup() {
-  const p = props();
+  const p = props(); LEAD_HDR = null;
   if (!p.getProperty('SHEET_ID')) {
     const ss = SpreadsheetApp.create(p.getProperty('VENUE') ? BRAND + ' leads' : VENUE.name + ' leads (' + BRAND + ')'); // new setups only
     ss.getSheets()[0].setName('Leads').appendRow(COLS);
     ss.insertSheet('Booked').appendRow(BOOKED_TAB);
     p.setProperty('SHEET_ID', ss.getId());
   } else {
-    sheet().getRange(1, 1, 1, COLS.length).setValues([COLS]); // add any new column headers
+    LEAD_HDR = null; const sh = sheet(); COLS.forEach(c => leadCol(c, sh)); // add any new column headers at the end, by name (never over a column the owner moved)
     const bk = SpreadsheetApp.openById(p.getProperty('SHEET_ID')).getSheetByName('Booked');
     if (bk) bk.getRange(1, 1, 1, BOOKED_TAB.length).setValues([BOOKED_TAB]); // C: venue key (empty = willow). D-J: email, thank-you and review switches, sent dates, lead id
   }
-  try { const c = colLetter(COLS.indexOf('date') + 1); sheet().getRange(c + ':' + c).setNumberFormat('@'); } catch (err) { Logger.log('Date column format: ' + err); } // event dates stay plain text, never a Date
+  try { const c = colLetter(leadCol('date')); sheet().getRange(c + ':' + c).setNumberFormat('@'); } catch (err) { Logger.log('Date column format: ' + err); } // event dates stay plain text, never a Date
   fixSheetTz();
   if (!p.getProperty('LINK_SECRET')) p.setProperty('LINK_SECRET', Utilities.getUuid());
   if (!p.getProperty('W1_SINCE')) p.setProperty('W1_SINCE', String(Date.now())); // after-wedding emails only for weddings from now on
   kbTab();
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('tick').timeBased().everyMinutes(TICK_MINUTES).create();
+  p.setProperty('TICK_EVERY', String(TICK_MINUTES));
   Logger.log('Ready. Lead sheet: ' + SpreadsheetApp.openById(p.getProperty('SHEET_ID')).getUrl());
   Logger.log(hasGmailApi() ? 'Gmail API is on: emails stay in one thread.' : 'Add the Gmail API service so emails stay in one thread.');
   Logger.log(p.getProperty('ANTHROPIC_API_KEY') ? 'Claude key found.' : 'No Claude key yet: templates write the replies.');
@@ -715,6 +719,7 @@ function setup() {
 
 /* ======================= 4. WEB ENDPOINTS ======================= */
 function doGet(e) {
+  FRESH_DRAFTS = {}; LEAD_HDR = null;
   applyPrefs();
   const q = (e && e.parameter) || {};
   const json = o => ContentService.createTextOutput(JSON.stringify(withMsg(o))).setMimeType(ContentService.MimeType.JSON);
@@ -735,7 +740,7 @@ function doGet(e) {
   if (q.api === 'inbox') { const r = inboxYes(q.th, q.t); return page(r.kind, r.title, r.msg); }
   if (q.api === 'go') return q.json ? json(goTap(q.lead, q.u, q.t)) : goClick(q.lead, q.u, q.t);
   if (q.api === 'away') return awayGet(q);
-  if (q.api === 'kb') { const r = kbApprove(q.row, q.t); return page(r.kind, r.title, r.msg); }
+  if (q.api === 'kb') { const r = kbApprove(q.k, q.t, q.row); return page(r.kind, r.title, r.msg); }
   if ((q.api === 'booked' || q.api === 'details') && typeof bookedGet === 'function') return bookedGet(q); // Booked.gs: owner links and the details page
   if (q.api === 'book') { // used by the venue's own book.html page (no Google banner)
     const r = bookTour(q.lead, Number(q.slot), q.t);
@@ -748,7 +753,7 @@ function doGet(e) {
 
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
 function doPost(e) {
-  let out;
+  let out; FRESH_DRAFTS = {}; LEAD_HDR = null;
   try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = CLIENT && venueProblems().length && ['chat', 'relay', 'started'].indexOf(d.api) >= 0 ? { ok: false, error: 'Not open yet', msg: NOT_OPEN } : d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(withMsg(out))).setMimeType(ContentService.MimeType.JSON);
@@ -781,7 +786,7 @@ function submitInquiry(d, o) {
   const rc = CacheService.getScriptCache(), rk = 'rl:' + SITE + ':' + lead.email, rn = Number(rc.get(rk)) || 0;
   if (rn >= 3 && !o.thread) return { ok: true, id: 'x', limited: true };
   rc.put(rk, String(rn + 1), 600);
-  const queue = () => { // busy (another run holds the lock): keep it and answer on the next 5-minute run, never lose an inquiry
+  const queue = () => { // busy (another run holds the lock): keep it and answer on the next run (within 10 minutes), never lose an inquiry
     props().setProperty('INQ_' + started + '_' + Math.floor(Math.random() * 1e6), JSON.stringify({ d: Object.assign({}, d, { site: SITE }), o: { source: o.source, thread: o.thread || null } }));
     return { ok: true, id: 'queued', queued: true };
   };
@@ -812,7 +817,7 @@ function submitInquiry(d, o) {
     lead.subject = o.thread && o.thread.subject ? o.thread.subject : (lead.date ? 'Your date, ' + fmtDate(lead.date) : 'Your date') + ' at ' + VENUE.name;
     lead.status = 'Inquiry'; lead.followups = 0;
     const stored = Object.assign({}, lead, { message: (lead.message + (notes ? (lead.message ? '\n\n' : '') + '[' + notes + ']' : '')).slice(0, 1800) });
-    sheet().appendRow(safeRow(COLS.map(c => stored[c] === undefined ? '' : stored[c])));
+    appendLead(stored);
     const row = findLead(lead.id);
     if (lead.message) updateRecap(row, lead.message);
     props().setProperty('FS_' + lead.id, JSON.stringify({ p: formPrint(lead), at: started }));
@@ -851,7 +856,7 @@ function sendFirst(row, lead, body, facts, into, notes) {
   let res;
   try { res = sendMail(l.email, subj, mail.text, mail.html, into, draft); }
   catch (err) {
-    if (isPaused(err)) { update(row, { status: 'Reply failed', lastNote: 'Paused by the hourly email limit, goes out next hour' }); return { failed: true, paused: true }; }
+    if (sendPaused(err)) { update(row, { status: 'Reply failed', lastNote: /day/i.test(String(err.message || err)) ? 'Paused by the daily email limit, goes out later' : 'Paused by the hourly email limit, goes out next hour' }); return { failed: true, paused: true }; }
     logErr('First reply', err, l.id);
     const n = (Number(props().getProperty('RFN_' + l.id)) || 0) + 1; props().setProperty('RFN_' + l.id, String(n));
     update(row, { status: 'Reply failed', lastNote: 'First reply failed (' + n + ' of 3): ' + clean(String(err), 120) });
@@ -1216,9 +1221,10 @@ function bookTourLocked(id, ms) {
       const rq = cal.createEvent(tourTitle(l, true), s, e,
         { description: `Waiting for your OK (see the alert email).\nLead ${id}\nGuests: ${l.guests}\nPhone: ${l.phone}\nEmail: ${l.email}`, location: VENUE.address });
       update(row, { status: 'Tour requested', tourAt: ms, eventId: rq.getId(), remind24: '', remind2: '', lastNote: 'Tour requested, waiting for owner' });
+      dropDrafts(id, 'tour requested');
       threadSend(row, `Thank you! I've asked for ${fmtTime(ms)} and will confirm it by email shortly.`, { pre: 'Tour requested for ' + fmtTime(ms), noDraft: true,
         badge: 'Tour requested', title: 'We have your request' });
-      const base = ScriptApp.getService().getUrl() + '?api=tour&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&slot=' + ms;
+      const base = execUrl() + '?api=tour&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&slot=' + ms;
       const okUrl = `${base}&do=ok&t=${sign(id + ':ok:' + ms)}`, noUrl = `${base}&do=no&t=${sign(id + ':no:' + ms)}`;
       alertOwner('Approve tour: ' + l.name, `${l.name} asked to tour on ${fmtTime(ms)}.\n\nApprove: ${okUrl}\n\nDecline and send other times: ${noUrl}`, null,
         { badge: 'Needs your OK', title: first(l.name) + ' asked for a tour', body: `${l.name} asked to tour on ${fmtTime(ms)}. It is pencilled on your calendar. Approve it, or decline and we will send other times with a kind note.`,
@@ -1229,6 +1235,7 @@ function bookTourLocked(id, ms) {
     const ev = cal.createEvent(tourTitle(l), s, e,
       { description: `Lead ${id}\nDate asked: ${l.date || 'flexible'}\nGuests: ${l.guests}\nPhone: ${l.phone}\nEmail: ${l.email}`, location: VENUE.address });
     update(row, { status: 'Tour booked', tourAt: ms, eventId: ev.getId(), remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: moved ? 'Tour moved' : 'Tour booked' });
+    dropDrafts(id, moved ? 'tour moved' : 'tour booked'); // a waiting "pick a tour time" draft is out of date
     const body = moved
       ? `Done! Your tour is moved to ${fmtTime(ms)}. Everything else stays the same.`
       : `You're all set! I can't wait to show you around. Here are the details for your visit.`;
@@ -1253,6 +1260,7 @@ function decideTour(id, ms, act, token) {
     const l = row.lead, cal = CalendarApp.getDefaultCalendar();
     if (l.status !== 'Tour requested' || Number(l.tourAt) !== ms) return { kind: 'ok', title: 'Already handled', msg: 'This tour request was already approved, declined or changed.' };
     const ev = liveEvent(cal, l.eventId);
+    dropDrafts(id, act === 'ok' ? 'tour approved' : 'tour declined');
     if (act === 'ok') {
       if (ev) ev.setTitle(tourTitle(l));
       update(row, { status: 'Tour booked', remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Tour approved' });
@@ -1302,17 +1310,69 @@ function morningSummary() {
   });
 }
 
-/* ======================= 8. EVERY 5 MINUTES ======================= */
+/* ======================= 8. EVERY 10 MINUTES ======================= */
+/* Each venue runs in its own free Gmail account, so Google's daily limits are the venue's limits (roughly: 100 email recipients a day
+   through MailApp/GmailApp, about 20,000 Gmail reads, 90 minutes of trigger time). So a run:
+   - finds new mail with ONE search (mail of the last 2 days) and opens only the lead threads that changed since we last read them;
+   - reads every thread of a lead still being worked on (not Booked, Lost or Cold) once a day anyway, and every lead's after a gap
+     (first run, or the engine was off), in case the search missed something;
+   - opens a lead's thread right before any follow-up, reminder or after-tour note, so a reply that just came in always stops it;
+   - runs every 10 minutes (tour reminders still go out in time: their windows are hours wide). */
+const TICK_MINUTES = 10, SCAN = { DAYS: 2, MAX: 300, GAP_H: 36 };
+let RECENT = null; // this run's changed threads: { ids: { threadId: last message ms }, sweep, all }. null outside a run = read everything
 function tick() {
-  // Two runs must never overlap (a slow run + the next 5-minute run would send the same email twice).
+  FRESH_DRAFTS = {}; LEAD_HDR = null; RECENT = null;
+  // Two runs must never overlap (a slow run + the next run would send the same email twice).
   // A separate flag, not the script lock: new inquiries use that lock and must never wait on a long run.
-  const p0 = props(), busyAt = Number(p0.getProperty('TICK_RUN')) || 0;
+  const p0 = props(); let busyAt = 0, flagged = false;
+  try { busyAt = Number(p0.getProperty('TICK_RUN')) || 0; } catch (err) { Logger.log(err); }
   if (busyAt && Date.now() - busyAt < 7 * 60000) { Logger.log('Previous run still going, skipped'); return; }
-  p0.setProperty('TICK_RUN', String(Date.now()));
-  try { tickRun(); } finally { p0.deleteProperty('TICK_RUN'); }
+  try { p0.setProperty('TICK_RUN', String(Date.now())); flagged = true; } catch (err) { logErr('Run flag', err); } // a full settings store must never stop every run
+  try { tickRun(); } finally { RECENT = null; if (flagged) try { p0.deleteProperty('TICK_RUN'); } catch (err) { Logger.log(err); } }
+}
+/* Older copies run every 5 minutes: moved to every 10 once (the new trigger is made before the old one goes, so the engine never stops). */
+function tickTrigger() {
+  const p = props(); if (p.getProperty('TICK_EVERY') === String(TICK_MINUTES)) return;
+  try {
+    const old = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction && t.getHandlerFunction() === 'tick');
+    ScriptApp.newTrigger('tick').timeBased().everyMinutes(TICK_MINUTES).create();
+    old.forEach(t => ScriptApp.deleteTrigger(t));
+    p.setProperty('TICK_EVERY', String(TICK_MINUTES));
+  } catch (err) { logErr('Trigger change', err); p.setProperty('TICK_EVERY', 'failed'); }
+}
+/* One search for everything that arrived lately. Returns RECENT for this run. */
+function recentThreads(now) {
+  const P = props(), last = Number(P.getProperty('SCAN_AT')) || 0, day = iso(new Date(now));
+  const out = { ids: {}, sweep: false, all: false, day };
+  if (!last || now - last > SCAN.GAP_H * H) { out.sweep = true; out.all = true; } // first run or the engine was off: every lead once
+  else if (P.getProperty('SWEEP_DAY') !== day && new Date(now).getHours() >= 3) out.sweep = true; // once a night: every lead still being worked on
+  try {
+    const th = GmailApp.search('newer_than:' + SCAN.DAYS + 'd -in:chats', 0, SCAN.MAX);
+    if (th.length >= SCAN.MAX) out.sweep = true; // a very busy inbox: the search may have missed some, read every active lead
+    th.forEach(t => { let at = now; try { at = t.getLastMessageDate().getTime(); } catch (e) { at = now; } out.ids[String(t.getId())] = at; });
+  } catch (err) { logErr('New mail search', err); out.sweep = true; }
+  return out;
+}
+/* Should this run open the lead's threads? Yes when one of them changed since we read it (or on a sweep, for leads still being worked on). */
+function threadsChanged(l) {
+  if (!RECENT || RECENT.all) return true;
+  if (RECENT.sweep && CLOSED.indexOf(l.status) < 0) return true;
+  const c = CacheService.getScriptCache();
+  return leadThreads(l).some(t => {
+    const at = RECENT.ids[t.tid]; if (at === undefined) return false;
+    const S = String(t.seen || '').match(/^(\d{10,})\|/);
+    if (S && at < Number(S[1])) return false; // nothing newer than what we already read (same time: checked once, below)
+    return c.get('thx:' + t.tid) !== String(at); // drafts in the thread look new to Gmail: opened once, then remembered
+  });
+}
+function threadsRead(l) {
+  if (!RECENT) return;
+  const c = CacheService.getScriptCache();
+  leadThreads(l).forEach(t => { const at = RECENT.ids[t.tid]; if (at !== undefined) try { c.put('thx:' + t.tid, String(at), 21600); } catch (e) { Logger.log(e); } });
 }
 function tickRun() {
   applyPrefs();
+  tickTrigger();
   const ready = venueGate();
   try { setupChase(); } catch (err) { logErr('Setup reminder', err); }
   if (!ready) return; // a venue copy with missing facts sends nothing
@@ -1321,6 +1381,7 @@ function tickRun() {
   try { errorDigest(); } catch (err) { Logger.log('Error digest failed: ' + err); }
   try { morningSummary(); } catch (err) { logErr('Summary', err); }
   try { queuedInquiries(); } catch (err) { logErr('Queued inquiries', err); }
+  RECENT = recentThreads(now);
   let all = rows();
   Object.keys(VENUES).forEach(k => { // every venue's inbox and calendar
     useVenue(k);
@@ -1329,32 +1390,41 @@ function tickRun() {
     try { spotBookedOnCalendar(all); } catch (err) { logErr('Booked check (' + k + ')', err); }
   });
   all = rows();
-  try { unfinishedTick(all); } catch (err) { logErr('Unfinished bookings', err); }
+  const low = quotaLow(); // under the daily email limit's last few: only first replies, tour reminders, answers and owner alerts go out
+  if (!low) try { unfinishedTick(all); } catch (err) { logErr('Unfinished bookings', err); }
   try { welcomeBack(all); } catch (err) { logErr('Welcome back', err); }
-  all.forEach(row => { try { tickLeadLocked(row, now); } catch (err) { logErr('Lead', err, row.lead.id); } }); // one bad lead never stops the rest
-  try { afterWedding(); } catch (err) { logErr('After-wedding', err); }
-  if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { logErr('Booked emails', err); }
+  all.forEach(row => { // one bad lead never stops the rest
+    const l = row.lead, look = threadsChanged(l);
+    if (!look && CLOSED.indexOf(l.status) >= 0 && !l.needsAt) return; // Booked, Lost or Cold with nothing new: not touched at all
+    try { tickLeadLocked(row, now, look); } catch (err) { logErr('Lead', err, l.id); }
+  });
+  if (!low) {
+    try { afterWedding(); } catch (err) { logErr('After-wedding', err); }
+    if (typeof bookedTick === 'function') try { bookedTick(); } catch (err) { logErr('Booked emails', err); }
+  }
   if (typeof textingTick === 'function') try { textingTick(); } catch (err) { logErr('Texting', err); }
-  try { reportsTick(); } catch (err) { logErr('Results email', err); }
-  if (typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { logErr('Reviews', err); }
+  if (!low) try { reportsTick(); } catch (err) { logErr('Results email', err); }
+  if (!low && typeof reviewsTick === 'function') try { reviewsTick(); } catch (err) { logErr('Reviews', err); }
+  try { nightlyCleanup(); } catch (err) { logErr('Nightly cleanup', err); }
+  const P = props(); P.setProperty('SCAN_AT', String(now)); if (RECENT.sweep) P.setProperty('SWEEP_DAY', RECENT.day); // only after a full run: a crash re-reads next time
 }
 /* A tap on a tour button (bookTour), an owner link or a new inquiry may change this lead while tick works on it: take the script lock
    (short wait; busy = skip this lead until the next run), re-read the row, and work on what the sheet says now. */
-function tickLeadLocked(row0, now) {
+function tickLeadLocked(row0, now, look) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(3000)) { Logger.log('Lead ' + row0.lead.id + ' busy, next run'); return; }
   try {
     const row = rereadRow(row0);
     if (!row) return;
     if (String(row.lead.eventId || '') !== String(row0.lead.eventId || '') || String(row.lead.tourAt || '') !== String(row0.lead.tourAt || '')) Logger.log('Lead ' + row.lead.id + ': tour changed while tick ran, using the new one');
-    tickLead(row, Date.now());
+    tickLead(row, Date.now(), look);
   } finally { lock.releaseLock(); }
 }
 /* The same lead, freshly read from its sheet row (or found again if rows moved). */
 function rereadRow(row) {
   try {
-    const v = sheet().getRange(row.r, 1, 1, COLS.length).getValues()[0];
-    if (String(v[0]) === String(row.lead.id)) { const lead = {}; COLS.forEach((c, j) => { lead[c] = v[j] === undefined ? '' : v[j]; }); lead.date = dayStr(lead.date); lead.status = canonStatus(lead.status); if (String(lead.outcome || '').trim().toLowerCase() === 'booked') lead.outcome = 'booked'; return { r: row.r, lead }; }
+    const sh = sheet(), h = leadHdr(sh), v = sh.getRange(row.r, 1, 1, Math.max(h.length, 1)).getValues()[0], lead = leadOf(v, leadIdx(h));
+    if (String(lead.id) === String(row.lead.id)) return { r: row.r, lead };
   } catch (err) { Logger.log('Row re-read failed: ' + err); }
   return findLead(row.lead.id) || null;
 }
@@ -1363,7 +1433,7 @@ function trySend(row, key, what, fn) {
   const l = row.lead, k = 'TRY_' + l.id + '_' + key;
   try { fn(); props().deleteProperty(k); return 'sent'; }
   catch (err) {
-    if (isPaused(err)) return 'retry'; // hourly limit: not a failure, it goes out next hour
+    if (sendPaused(err)) return 'retry'; // hourly or daily limit: not a failure, it goes out later
     const n = (Number(props().getProperty(k)) || 0) + 1; props().setProperty(k, String(n));
     logErr(what + ' (try ' + n + ' of 3)', err, l.id);
     if (n < 3) return 'retry';
@@ -1379,11 +1449,16 @@ function dayWord(t) {
   const d = iso(new Date(t)), today = iso(new Date()), tom = iso(new Date(parse(today).getTime() + DAY));
   return d === today ? 'today' : d === tom ? 'tomorrow' : 'on ' + Utilities.formatDate(new Date(t), Session.getScriptTimeZone(), 'EEEE');
 }
-function tickLead(row, now) {
+function tickLead(row, now, look) {
     const l = row.lead;
     useVenue(siteOf(l)); // every row is worked on as its own venue
     if (l.status === 'Reply failed') { try { retryFirst(row); } catch (err) { logErr('First reply retry', err, l.id); } }
-    try { checkReplies(row); } catch (err) { logErr('Reply check', err, l.id); }
+    let read = false;
+    const fresh = () => { // read the couple's threads (once per run): always before we email them, so a reply that just came in stops the nudge
+      if (read) return; read = true;
+      try { checkReplies(row); threadsRead(l); } catch (err) { logErr('Reply check', err, l.id); }
+    };
+    if (look !== false) fresh();
     if (l.status === 'Tour booked' && l.tourAt && Number(l.tourAt) > now) { try { if (tourChanged(row)) return; } catch (err) { logErr('Tour check', err, l.id); } }
     const moving = /^Tour (booked|requested)$/.test(l.status) && l.tourAt && props().getProperty('MV_' + l.id) === String(Number(l.tourAt));
     if (moving) { // they asked to move it: no reminders and no "how did it go?" for a time they don't plan to keep
@@ -1392,7 +1467,8 @@ function tickLead(row, now) {
         update(row, { status: 'Inquiry', tourAt: '', followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Tour time passed while a move was requested' });
       }
     } else if (l.status === 'Tour booked' && l.tourAt) {
-      const t = Number(l.tourAt), dw = dayWord(t);
+      const t = Number(l.tourAt), dw = dayWord(t), due = (!l.remind24 && now >= t - 24 * H && now < t - 2 * H) || (!l.remind2 && now >= t - 2 * H && now < t);
+      if (due && !read) { fresh(); if (l.status !== 'Tour booked' || Number(l.tourAt) !== t || props().getProperty('MV_' + l.id) === String(t)) return; } // they just cancelled or asked to move it
       if (!l.remind24 && now >= t - 24 * H && now < t - 2 * H) {
         const r = trySend(row, 'r24', 'tour reminder', () => threadSend(row, `Just a reminder that your tour is ${dw} at ${fmtClock(t)}. We can't wait to see you.`, { tour: t, pre: 'Your tour is ' + dw, noDraft: true, badge: dw.charAt(0).toUpperCase() + dw.slice(1), title: dw === 'today' || dw === 'tomorrow' ? 'See you ' + dw : 'See you soon' }));
         if (r !== 'retry') update(row, { remind24: r === 'sent' ? 'sent' : 'failed' });
@@ -1408,18 +1484,20 @@ function tickLead(row, now) {
         try { tourEnded(row); } catch (err) { logErr('Tour end', err, l.id); }
       }
     }
-    if (l.status === 'Toured' || l.status === 'No-show') { try { afterTour(row); } catch (err) { logErr('After-tour', err, l.id); } }
+    if ((l.status === 'Toured' || l.status === 'No-show') && !quotaLow()) { try { afterTour(row, () => { fresh(); return l.status === 'Toured' && Number(l.after) < 99 && !isPaused(l); }); } catch (err) { logErr('After-tour', err, l.id); } }
     if (l.needsAt) { try { nudgeOwner(row); } catch (err) { Logger.log(err); } }
     if (l.status === 'Inquiry') {
       // Follow-ups count from the last email that really went out (an approved draft counts when the owner sent it), at least 20 hours apart, one per run.
       const D = SETTINGS.FOLLOWUP_DAYS, n = Number(l.followups) || 0, created = new Date(l.created).getTime(), last = D[D.length - 1] || 0;
       const base = Number(l.lastSent) || (n ? created + D[n - 1] * DAY : created), gap = n < D.length ? (D[n] - (n ? D[n - 1] : 0)) * DAY : 0;
-      const due = n < D.length && now - base >= Math.max(20 * H, gap), waiting = due && draftStillWaiting(l);
+      let due = n < D.length && now - base >= Math.max(20 * H, gap);
+      if (due && !isPaused(l) && !read) { fresh(); due = l.status === 'Inquiry' && Number(l.followups) === n; } // they may have just written back
+      const waiting = due && draftStillWaiting(l);
       if (waiting) { // a draft of ours is still waiting for the owner's OK: never nudge on top of it
         if (!Number(l.lastSent) && (now - created) / DAY >= last + 4) update(row, { status: 'Cold', lastNote: 'First reply was never sent from Drafts' });
-      } else if (due && !isPaused(l)) {
-        const fuText = followupText(l, n), slots = offerSlots(3), r = trySend(row, 'fu', 'follow-up', () => threadSend(row, fuText + noTimesLine(slots), { slots, links: true, pre: fuText }));
-        if (r === 'sent') update(row, { followups: n + 1, lastNote: 'Follow-up ' + (n + 1) + ' ' + (SETTINGS.APPROVE === 'all' && !tester(l.email) ? 'drafted' : 'sent') });
+      } else if (due && !isPaused(l) && !quotaLow()) { // low on today's email limit: the follow-up waits for tomorrow
+        let res = null; const fuText = followupText(l, n), slots = offerSlots(3), r = trySend(row, 'fu', 'follow-up', () => { res = threadSend(row, fuText + noTimesLine(slots), { slots, links: true, pre: fuText }); });
+        if (r === 'sent') update(row, { followups: n + 1, lastNote: 'Follow-up ' + (n + 1) + ' ' + (res && res.draftId ? 'drafted' : 'sent') });
         else if (r === 'gave up') update(row, { followups: n + 1, lastNote: 'Follow-up ' + (n + 1) + ' failed' });
       } else if (n >= D.length && !isPaused(l) && now - (Number(l.lastSent) || created + last * DAY) >= 4 * DAY && !draftStillWaiting(l)) {
         update(row, { status: 'Cold', lastNote: 'No answer after follow-ups' });
@@ -1457,8 +1535,26 @@ function queuedInquiries() {
  * the assistant does not pause, and follow-ups count from the moment it really went out. */
 function robotDrafts(id) { try { return JSON.parse(props().getProperty('RD_' + id) || '[]') || []; } catch (e) { return []; } }
 function saveRobotDrafts(id, a) { if (a.length) props().setProperty('RD_' + id, JSON.stringify(a.slice(-6))); else props().deleteProperty('RD_' + id); }
+/* Drafts made during this run: never dropped as "stale" by the same run that wrote them (reset at every entry point). */
+let FRESH_DRAFTS = {};
+/* The couple wrote back, their tour was booked, moved or cancelled, or the lead closed: our earlier drafts for them that the owner
+   hasn't sent are out of date, so they are deleted from Gmail Drafts. Only drafts the robot made (RD_ records), never the owner's own. */
+function dropDrafts(id, why) {
+  const a = robotDrafts(id); if (!a.length) return 0;
+  const keep = [], gone = [];
+  a.forEach(x => {
+    if (FRESH_DRAFTS[x.d] || !hasGmailApi()) { keep.push(x); return; }
+    try { Gmail.Users.Drafts.remove('me', String(x.d)); }
+    catch (err) { keep.push(x); return; } // already sent (or deleted) by the owner: the record stays so checkReplies still knows that email was ours
+    props().deleteProperty('RDB_' + x.d); gone.push(x.d);
+  });
+  saveRobotDrafts(id, keep);
+  if (gone.length) Logger.log('Lead ' + id + ': ' + gone.length + ' unsent draft(s) deleted (' + (why || 'stale') + ')');
+  return gone.length;
+}
 function robotDraft(l, draftId, threadId, body) {
   if (!draftId) return;
+  FRESH_DRAFTS[String(draftId)] = 1;
   const a = robotDrafts(l.id); a.push({ d: String(draftId), t: String(threadId || l.threadId || ''), at: Date.now(), w: normBody(body) });
   saveRobotDrafts(l.id, a);
   try { props().setProperty('RDB_' + draftId, String(body || '').slice(0, 6000)); draftStat('made'); } catch (err) { Logger.log(err); } // kept for "Change it"
@@ -1579,6 +1675,7 @@ function checkReplies(row) {
   fresh = fresh.filter(x => !isOwner(x));
   const text = fresh.map(x => stripQuote(x.m.getPlainBody())).join('\n\n').trim();
   if (!fresh.length || !text) { commit(); return; }
+  dropDrafts(l.id, 'they wrote back'); // anything we drafted before their message is out of date
   updateRecap(row, text);
   if (stopMe(text)) { // they asked us to stop: nothing more from the assistant, the owner is told
     update(row, { status: 'Lost', followups: SETTINGS.FOLLOWUP_DAYS.length, after: 99, lastNote: 'Asked us to stop emailing' }); commit();
@@ -1684,8 +1781,8 @@ function sendMail(to, subject, text, html, thread, draft) {
 /* One-tap "Send it" in the owner's alert: sends the draft we wrote (with any edits they made in Gmail). Signed, so only the alert's link works. */
 function sendButtons(leadId, draftId) {
   const b = [];
-  if (leadId && draftId) b.push({ label: 'Send it now', url: ScriptApp.getService().getUrl() + '?api=send&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':send:' + draftId), primary: true },
-    { label: 'Change it with a note', url: ScriptApp.getService().getUrl() + '?api=redraft&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':redraft:' + draftId) });
+  if (leadId && draftId) b.push({ label: 'Send it now', url: execUrl() + '?api=send&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':send:' + draftId), primary: true },
+    { label: 'Change it with a note', url: execUrl() + '?api=redraft&lead=' + encodeURIComponent(leadId) + '&d=' + encodeURIComponent(draftId) + '&t=' + sign(leadId + ':redraft:' + draftId) });
   return b.concat(gmailButtons('drafts').map(x => Object.assign({}, x, { primary: !b.length, label: b.length ? 'Edit in Gmail first' : x.label })));
 }
 /* "Change it with a note": the owner types what to change ("add that dogs are welcome"), the AI rewrites the draft,
@@ -1776,7 +1873,10 @@ function alertOwner(subject, body, kind, x) {
    - AI calls and emails are counted per month with an estimated cost; over COST_ALERT dollars Staygent hears once a month,
      and over 4x that the AI stops and the built-in templates write the replies until next month (useAi, countAi).
    Limits can be changed per venue with Script Properties SEND_CAP and COST_ALERT. */
-const SAFE = { SEND_CAP: 40, COST_ALERT: 25, AI_IN_PER_M: 4, AI_OUT_PER_M: 20 }; // Claude Opus 5.5: $4 in / $20 out per million tokens
+const SAFE = { SEND_CAP: 40, COST_ALERT: 25, AI_IN_PER_M: 4, AI_OUT_PER_M: 20, // Claude Opus 5.5: $4 in / $20 out per million tokens
+  QUOTA_LOW: 15,                      // under this many emails left today (MailApp quota): emails that can wait are held until tomorrow
+  FORM_CAP_HOUR: 20, FORM_CAP_DAY: 60, // new leads from the public form + website chat: over this, first replies wait for the owner's OK
+  CHAT_AI_HOUR: 40 };                 // AI chat answers per venue per hour (over: the built-in answers)
 function safeNum(k) { const v = Number(props().getProperty(k)); return v > 0 ? v : SAFE[k]; }
 function safeState() { let o = null; try { o = JSON.parse(props().getProperty('SAFE_STATE') || 'null'); } catch (e) { o = null; } return o && typeof o === 'object' ? o : {}; }
 function saveSafe(o) { props().setProperty('SAFE_STATE', JSON.stringify(o)); }
@@ -1840,7 +1940,26 @@ function sendGuard() {
   o.n = (o.n || 0) + 1; o.mail = (o.mail || 0) + 1;
   saveSafe(o);
 }
-function isPaused(err) { return !!(err && (err.paused || /^(Error: )?Paused: hourly send limit/.test(String(err.message || err)))); }
+/* (Named apart from isPaused(lead): two functions with one name, the later one silently replaced this one.) */
+function sendPaused(err) { return !!(err && (err.paused || /^(Error: )?Paused: hourly send limit|Service invoked too many times for one day: email|too many (emails|recipients)/i.test(String(err.message || err)))); } // the daily limit is a pause too: tried again later, never "gave up"
+/* Emails left today under Google's daily limit for this account (MailApp/GmailApp: about 100 recipients a day on a free Gmail account).
+   Emails sent through the Gmail API (most couple emails) may not count here but Gmail's own daily sending limit still applies, so the same rule holds them. */
+function mailLeft() { try { return typeof MailApp !== 'undefined' && MailApp.getRemainingDailyQuota ? Number(MailApp.getRemainingDailyQuota()) : 1e9; } catch (e) { return 1e9; } }
+/* True when today's email allowance is nearly used up. Then follow-ups, after-tour notes, booked-couple and after-wedding emails,
+   results emails and unfinished-booking nudges wait (nothing is lost: they go out when the allowance resets). First replies, answers,
+   tour reminders and owner alerts still go. Staygent hears once a day. Threshold: Script Property QUOTA_LOW. */
+function quotaLow() {
+  const left = mailLeft(), lim = safeNum('QUOTA_LOW');
+  if (left >= lim) return false;
+  const P = props(), d = iso(new Date());
+  if (P.getProperty('QUOTA_ALERT') !== d) {
+    P.setProperty('QUOTA_ALERT', d);
+    logErr('Daily email limit', 'only ' + left + ' emails left today');
+    agencyAlert('daily email limit nearly used up', `Only ${left} emails are left today on this venue's Google account (Google allows about 100 a day on a free Gmail account). ` +
+      `Until it resets, follow-ups, after-tour notes, booked-couple emails and results emails wait. First replies, tour reminders, answers and owner alerts still go out.\n\nIf this happens often, look for a spam flood or a loop in the lead sheet. Threshold: Script Property QUOTA_LOW.`);
+  }
+  return true;
+}
 function monthCost(o) { return ((o.inTok || 0) * safeNum('AI_IN_PER_M') + (o.outTok || 0) * safeNum('AI_OUT_PER_M')) / 1e6; }
 /* AI budget for the month. False = past 4x the alert amount: templates write the replies until next month. */
 function useAi() { const o = safeState(); return o.m !== monthKey() || monthCost(o) < safeNum('COST_ALERT') * 4; }
@@ -1967,20 +2086,54 @@ google.script.run.withSuccessHandler(function(r){if(r.ok){document.getElementByI
 function sheet() { return SpreadsheetApp.openById(props().getProperty('SHEET_ID')).getSheetByName('Leads'); }
 /* Sheets turns a typed 2027-06-12 into a Date, and owners type statuses by hand ("booked "): every read gives the same shapes back. */
 const STATUSES = ['Inquiry', 'Reply failed', 'Tour requested', 'Tour booked', 'Toured', 'No-show', 'Booked', 'Lost', 'Cold'];
+const CLOSED = ['Booked', 'Lost', 'Cold']; // everything else is still being worked on (ACTIVE): its threads are read on every run
 function canonStatus(s) { const k = String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); return STATUSES.find(x => x.toLowerCase() === k) || String(s == null ? '' : s).trim(); }
+/* Columns are found by their header name in row 1 (read once per run), never by position: a column the owner inserted,
+   moved or added by hand can't shift what we write. A field with no header yet gets one at the end. */
+let LEAD_HDR = null;
+function leadHdr(sh, head) {
+  if (head) LEAD_HDR = head.map(h => String(h == null ? '' : h).trim());
+  if (!LEAD_HDR) { sh = sh || sheet(); LEAD_HDR = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(h => String(h == null ? '' : h).trim()); }
+  return LEAD_HDR;
+}
+function leadIdx(h) { const any = h.some(Boolean); return COLS.map(c => { const i = h.indexOf(c); return i >= 0 ? i : any ? -1 : COLS.indexOf(c); }); }
+function leadCol(k, sh) { // 1-based column of field k
+  const h = leadHdr(sh); let i = h.indexOf(k);
+  if (i < 0 && !h.some(Boolean)) i = COLS.indexOf(k);
+  if (i < 0) { sh = sh || sheet(); i = h.length; while (i > 0 && !h[i - 1]) i--; sh.getRange(1, i + 1).setValue(k); h[i] = k; }
+  return i + 1;
+}
+function leadOf(vals, idx) {
+  const lead = {}; COLS.forEach((c, j) => { const x = idx[j] < 0 ? '' : vals[idx[j]]; lead[c] = x === undefined || x === null ? '' : x; });
+  lead.date = dayStr(lead.date); lead.status = canonStatus(lead.status); lead.outcome = String(lead.outcome || '').trim().toLowerCase() === 'booked' ? 'booked' : lead.outcome;
+  return lead;
+}
 function rows() {
-  const v = sheet().getDataRange().getValues(), out = [];
-  for (let i = 1; i < v.length; i++) {
-    const lead = {}; COLS.forEach((c, j) => lead[c] = v[i][j] === undefined ? '' : v[i][j]);
-    lead.date = dayStr(lead.date); lead.status = canonStatus(lead.status); lead.outcome = String(lead.outcome || '').trim().toLowerCase() === 'booked' ? 'booked' : lead.outcome;
-    out.push({ r: i + 1, lead });
-  }
+  const v = sheet().getDataRange().getValues(), out = [], idx = leadIdx(leadHdr(null, v[0] || []));
+  for (let i = 1; i < v.length; i++) out.push({ r: i + 1, lead: leadOf(v[i], idx) });
   return out;
 }
 function findLead(id) { return rows().find(x => x.lead.id === id); }
+/* The row a lead is on right now: its stored position if the id still matches there, else found again by id (rows sorted, deleted or inserted). */
+function leadRowOk(row, sh) {
+  const c = leadCol('id', sh), id = String(row.lead.id || '');
+  if (!id) return false;
+  if (row.r > 1 && String(sh.getRange(row.r, c).getValue()) === id) return true;
+  const ids = sh.getRange(1, c, Math.max(1, sh.getLastRow()), 1).getValues();
+  for (let i = 1; i < ids.length; i++) if (String(ids[i][0]) === id) { row.r = i + 1; return true; }
+  return false;
+}
 function update(row, patch) {
-  const sh = sheet();
-  Object.keys(patch).forEach(k => { row.lead[k] = patch[k]; sh.getRange(row.r, COLS.indexOf(k) + 1).setValue(cellSafe(patch[k])); });
+  const sh = sheet(), was = row.lead.status;
+  if (!leadRowOk(row, sh)) { Object.assign(row.lead, patch); logErr('Sheet write', 'lead ' + row.lead.id + ' is no longer in the Leads tab, nothing written', row.lead.id); return; }
+  Object.keys(patch).forEach(k => { row.lead[k] = patch[k]; sh.getRange(row.r, leadCol(k, sh)).setValue(cellSafe(patch[k])); });
+  if (patch.status !== undefined && CLOSED.indexOf(canonStatus(patch.status)) >= 0 && CLOSED.indexOf(canonStatus(was)) < 0) dropDrafts(row.lead.id, 'closed'); // a closed lead: our unsent drafts are stale
+}
+/* A new lead row, in the sheet's own column order. */
+function appendLead(stored) {
+  const sh = sheet(); COLS.forEach(c => leadCol(c, sh));
+  const h = leadHdr(sh), w = h.length; let n = w; while (n > 0 && !h[n - 1]) n--;
+  sh.appendRow(safeRow(h.slice(0, Math.max(n, 1)).map(k => COLS.indexOf(k) >= 0 && stored[k] !== undefined ? stored[k] : '')));
 }
 /* A date cell as 'yyyy-mm-dd' (a Date from Sheets, a typed date, or '' when there is none). */
 function dayStr(v) {
@@ -2062,7 +2215,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 function sign(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, props().getProperty('LINK_SECRET'))).slice(0, 22); }
 function bookUrl(id, ms) {
   const q = 'lead=' + encodeURIComponent(id) + '&slot=' + ms + '&t=' + sign(id + ':' + ms) + (SITE === 'willow' ? '' : '&site=' + SITE);
-  return pageBase() ? withE(pageBase() + 'book.html?' + q) : ScriptApp.getService().getUrl() + '?book=1&' + q;
+  return pageBase() ? withE(pageBase() + 'book.html?' + q) : execUrl() + '?book=1&' + q;
 }
 
 /* ======================= 13. EMAIL DESIGN (rvMail) =======================
@@ -2466,7 +2619,7 @@ const LISTING_SITES = [['The Knot', /theknot\.com|xogrp\.com/i], ['WeddingWire',
   ['Here Comes the Guide', /herecomestheguide\.com/i], ['Wedding Spot', /wedding-spot\.com/i], ['Junebug', /junebugweddings\.com/i]];
 const FORM_SENDERS = /wix|squarespace|wordpress|wpforms|jotform|typeform|formspree|gravityforms|showit|godaddy|weebly|hubspot|forms-receipts-noreply@google\.com|no-?reply@.*form/i;
 const BOOKED_TAB = ['date', 'couple', 'site', 'email', 'thankYou', 'review', 'thankSent', 'reviewSent', 'review2Sent', 'leadId'];
-const KB_TAB = ['venue', 'topic', 'answer', 'source', 'use', 'added'];
+const KB_TAB = ['venue', 'topic', 'answer', 'source', 'use', 'added', 'id']; // id: what a 'Save this answer' link points at (never a row number: rows move)
 const NOT_A_COUPLE = /unsubscribe|invoice|receipt|payment (received|due)|order #|seo|marketing services|guest post|backlink|partnership|sponsor|webinar|newsletter|verify your|password|security alert|your account/i;
 const LOOKS_LIKE_INQUIRY = /wedding|reception|ceremony|venue|tour|availability|available|our date|getting married|engaged|fiance|bridal|rehearsal|elopement|event space/i;
 
@@ -2496,7 +2649,7 @@ function fromAddr() { const d = sendAs().find(x => x.def); return d ? d.email : 
 /* Links in owner alerts: pause this couple, or record how the tour went. Signed so nobody else can use them. */
 function actUrl(api, id, val, at) {
   const a = at === undefined || at === null ? null : Number(at) || 0; // outcome links are signed with the tour time they are about (0 = not about a tour)
-  return ScriptApp.getService().getUrl() + '?api=' + api + '&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&v=' + val + (a === null ? '' : '&at=' + a) + '&t=' + sign(id + ':' + api + ':' + val + (a === null ? '' : ':' + a));
+  return execUrl() + '?api=' + api + '&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&v=' + val + (a === null ? '' : '&at=' + a) + '&t=' + sign(id + ':' + api + ':' + val + (a === null ? '' : ':' + a));
 }
 function pauseButtons(l) { return Object.keys(PAUSE_HOW).map(k => ({ label: PAUSE_HOW[k], url: actUrl('pause', l.id, k) })); }
 
@@ -2549,7 +2702,7 @@ function setOutcome(id, o, token, at, sure) {
     else if (!afterTour) return handled;
     if (o === 'booked') {
       if (!sure) { // a mistaken tap costs a welcome email to a couple who hasn't booked: ask once
-        const yes = ScriptApp.getService().getUrl() + '?api=outcome&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&v=booked' + (atN === null ? '' : '&at=' + atN) + '&t=' + encodeURIComponent(token) + '&sure=1';
+        const yes = execUrl() + '?api=outcome&site=' + SITE + '&lead=' + encodeURIComponent(id) + '&v=booked' + (atN === null ? '' : '&at=' + atN) + '&t=' + encodeURIComponent(token) + '&sure=1';
         return { kind: 'ok', title: 'Did ' + first(l.name) + ' book?', msg: `Tap Yes to mark ${l.name} as booked${l.date ? ' for ' + fmtDate(l.date) : ''}. Sales follow-ups stop and the date is blocked. Nothing is sent to them for at least 12 hours, and you can undo it from the email we send you.`,
           extra: `<a class="btn" href="${esc(yes)}" target="_top">Yes, they booked</a><div class="foot">Not booked yet? Just close this page. Nothing changed.</div>` };
       }
@@ -2602,7 +2755,7 @@ function nextStepText() {
   return { text: 'When you\'re ready, just reply "hold it" and ' + VENUE.human + ' will send the agreement to hold your date.' };
 }
 /* One step of the after-tour plan per tick. Steps: 0 thank-you (+2h), 1 recap (next morning), 2 check-in (day 4), 3 last note (day 8), then stop (day 14). */
-function afterTour(row) {
+function afterTour(row, stillOk) { // stillOk(): reads their thread first; false = they just wrote back (or tapped), so nothing is sent
   const l = row.lead, now = Date.now(), t0 = Number(l.afterAt) || 0, step = Number(l.after) || 0;
   if (!t0) return;
   if (l.status === 'No-show') { if (now - t0 >= 7 * DAY) update(row, { status: 'Cold', lastNote: 'No-show, no answer' }); return; }
@@ -2623,12 +2776,14 @@ function afterTour(row) {
   if (now - t0 >= 14 * DAY) { update(row, { status: 'Cold', after: 99, lastNote: 'Toured, no answer' }); return; }
   if (isPaused(l)) return;
   const ns = nextStepText(), keen = l.outcome === 'loved', f = l.date ? availabilityFacts(l) : null, open = f && f.status === 'open';
-  const send = (body, o) => { threadSend(row, body, Object.assign({ noDraft: true, links: false }, o)); update(row, { after: step + 1, lastNote: 'After-tour note ' + (step + 1) + ' sent' }); };
+  const send = (body, o) => {
+    if (stillOk && !stillOk()) return false;
+    threadSend(row, body, Object.assign({ noDraft: true, links: false }, o)); update(row, { after: step + 1, lastNote: 'After-tour note ' + (step + 1) + ' sent' }); return true;
+  };
   const btn = ns.button ? { buttons: [ns.button] } : {};
   if (step === 0 && l.outcome === 'assumed') { // we don't know if they came: one note that fits both, then straight to the day 4 check-in
-    send(`Thanks again for planning a visit to ${VENUE.name}. If any questions came up, just reply here.\n\nAnd if plans changed and you couldn't make it, no problem at all. Reply with a day that works and I'll find you a new time.`,
-      { pre: 'Thanks for planning a visit', title: 'Thanks for planning a visit' });
-    update(row, { after: 2 });
+    if (send(`Thanks again for planning a visit to ${VENUE.name}. If any questions came up, just reply here.\n\nAnd if plans changed and you couldn't make it, no problem at all. Reply with a day that works and I'll find you a new time.`,
+      { pre: 'Thanks for planning a visit', title: 'Thanks for planning a visit' })) update(row, { after: 2 });
   } else if (step === 0 && now - t0 >= 2 * H) {
     send((keen ? `Thank you so much for visiting today! It was a joy showing you around, and I hope you can picture your day here.` :
       `Thank you for coming out to see ${VENUE.name} today! I hope it gave you a good feel for the place.`) +
@@ -2654,21 +2809,36 @@ function bookedTab() {
   const ss = SpreadsheetApp.openById(props().getProperty('SHEET_ID'));
   return ss.getSheetByName('Booked') || ss.insertSheet('Booked');
 }
+/* Where a Booked tab row is now: its old position if it still holds the same couple (lead id in J, else email + wedding date), else found again. 0 = gone. */
+function bookedRowNow(sh, n, r) {
+  const same = x => !!x && (String(r[9] || '').trim() ? String(x[9] || '') === String(r[9]) : !!addrOf(x[3]) && addrOf(x[3]) === addrOf(r[3]) && dayStr(x[0]) === dayStr(r[0]));
+  try { if (n > 1 && same(sh.getRange(n, 1, 1, 10).getValues()[0])) return n; } catch (e) { Logger.log(e); }
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (same(v[i])) return i + 1;
+  return 0;
+}
 function bookedTabRow(leadId) { const v = bookedTab().getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (String(v[i][9]) === String(leadId)) return i + 1; return 0; }
 function afterWedding() {
   const sh = bookedTab(), v = sh.getDataRange().getValues(), now = Date.now(), since = Number(props().getProperty('W1_SINCE')) || now;
   const off = x => x === false || /^(false|no|off)$/i.test(String(x).trim());
+  let byId = null; const leadById = id => { if (!byId) { byId = {}; rows().forEach(x => { byId[String(x.lead.id)] = x; }); } return byId[id] || null; }; // the Leads tab read once, not once per couple
   for (let i = 1; i < v.length; i++) {
     const r = v[i], email = addrOf(r[3]);
     if (!email || !r[0]) continue;
     const ds = dayStr(r[0]); if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) continue;
     const day = parse(ds), done = day.getTime(); // noon on the wedding day
-    if (done < since - 2 * DAY) continue; // never mail weddings from before this was switched on
+    if (done < since - 2 * DAY || now < done + 3 * DAY || (r[8] && r[6])) continue; // never mail weddings from before this was switched on; nothing to do yet / any more
+    try { weddingRow(sh, r, i + 1, now, done, off, leadById); } catch (err) { logErr('After-wedding (row ' + (i + 1) + ')', err, String(r[9] || '')); } // one bad row never stops the others
+  }
+}
+function weddingRow(sh, r, n, now, done, off, leadById) {
+  const email = addrOf(r[3]);
+  {
     const site = siteOf({ site: r[2] }); useVenue(site);
-    const lead = r[9] ? findLead(String(r[9])) : null, name = String(r[1] || 'there').split('&')[0].trim();
+    const lead = r[9] ? leadById(String(r[9])) : null, name = String(r[1] || 'there').split('&')[0].trim();
     // "Asked us to stop" always wins (the owner's own pause does not: thank-you and review still go out, eli's rule)
-    if (/stop/i.test(String(r[12] || '')) || (lead && (lead.lead.status === 'Lost' || /asked us to stop/i.test(String(lead.lead.lastNote || ''))))) continue;
-    const set = (c, val) => sh.getRange(i + 1, c + 1).setValue(val);
+    if (/stop/i.test(String(r[12] || '')) || (lead && (lead.lead.status === 'Lost' || /asked us to stop/i.test(String(lead.lead.lastNote || ''))))) return;
+    let at = 0; const set = (c, val) => { if (!at) at = bookedRowNow(sh, n, r); if (at) sh.getRange(at, c + 1).setValue(val); }; // by the couple, not a stored row number
     const reviewOn = !off(r[5]) && !!SETTINGS.REVIEW_URL, thanksOn = !off(r[4]);
     const mail = (body, o) => {
       const m = coupleMail(Object.assign({ body, name }, o));
@@ -2698,7 +2868,7 @@ function afterWedding() {
 function trackUrl(id, url) {
   if (!id || !url || /[?&]api=go&|go\.html\?/.test(url)) return url;
   const q = 'site=' + SITE + '&lead=' + encodeURIComponent(id) + '&u=' + encodeURIComponent(url) + '&t=' + sign(id + ':go:' + url);
-  return siteRoot() ? withE(siteRoot() + 'go.html?' + q) : ScriptApp.getService().getUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
+  return siteRoot() ? withE(siteRoot() + 'go.html?' + q) : execUrl() + '?api=go&' + q; // go.html: no Google banner, records the tap, then opens the page
 }
 /* Called by go.html on the venue's site: records the tap and answers where to send them. */
 function goTap(id, u, t) {
@@ -2753,7 +2923,7 @@ function spotSchedulerTours(all) {
     if (!ev || ev.getStartTime().getTime() < Date.now()) return;
     const ms = ev.getStartTime().getTime();
     update(row, { status: 'Tour booked', tourAt: ms, eventId: ev.getId(), followups: SETTINGS.FOLLOWUP_DAYS.length, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Booked on their scheduler' });
-    props().setProperty('SCHED_' + l.id, '1');
+    props().setProperty('SCHED_' + l.id, '1'); dropDrafts(l.id, 'tour booked');
     alertOwner('Tour booked: ' + l.name, `${l.name} booked a tour for ${fmtTime(ms)} on your scheduling page. Follow-ups stopped and reminders are set.`, 'tour',
       { badge: 'Tour booked', title: first(l.name) + ' booked a tour', body: 'They used your scheduling page. Our follow-ups stopped and they will get reminders before the tour.',
         tour: { label: 'Tour', when: fmtTime(ms), length: VENUE.tourLength, where: l.name + ', ' + gl(l.guests) }, facts: leadFacts(l), buttons: pauseButtons(l) });
@@ -2881,6 +3051,7 @@ function tourChanged(row) {
     const ms = ev.getStartTime().getTime();
     if (ms === Number(l.tourAt)) return false;
     update(row, { tourAt: ms, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Tour moved on the calendar' });
+    dropDrafts(l.id, 'tour moved');
     if (!sched) threadSend(row, `Quick update: your tour is now ${fmtTime(ms)}. Everything else stays the same.`, { tour: ms, pre: 'Your tour is now ' + fmtTime(ms), noDraft: true, badge: 'Tour moved', title: 'Your tour is moved' });
     alertOwner('Tour moved: ' + l.name, `${l.name}'s tour moved to ${fmtTime(ms)} on your calendar. ${sched ? 'Their scheduler already emailed them.' : 'We emailed them the new time.'} Reminders follow the new time.`, 'tour',
       { badge: 'Tour moved', title: first(l.name) + '\'s tour is now ' + fmtTime(ms), body: (sched ? 'It was moved on your scheduler, which emailed them.' : 'You moved it on your calendar, so we emailed them the new time.') + ' Reminders follow the new time.', facts: leadFacts(l), buttons: pauseButtons(l) });
@@ -2888,6 +3059,7 @@ function tourChanged(row) {
   }
   // the event is gone: no reminders for a tour that isn't happening
   update(row, { status: 'Inquiry', tourAt: '', eventId: '', remind24: '', remind2: '', followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: sched ? 'Cancelled on the scheduler' : 'Tour removed from the calendar' });
+  dropDrafts(l.id, 'tour cancelled');
   if (sched && !isPaused(l)) threadSend(row, `I saw your tour was cancelled, and that's completely fine. Whenever you'd like to come see us, pick a new time below, or just reply with a day that works.`,
     { links: true, pre: 'Want a new tour time?', noDraft: true, title: 'Want a new time?' });
   alertOwner('Tour cancelled: ' + l.name, sched ? `${l.name} cancelled their tour on your scheduler. We sent one kind note with your scheduling link. Reminders are off.` :
@@ -3035,7 +3207,7 @@ function takeInquiry(th, msg, src, d) {
 }
 function needsOwner(th, msg, src, why, offerReply) {
   th.addLabel(rvLabel('needs you'));
-  const url = ScriptApp.getService().getUrl() + '?api=inbox&site=' + SITE + '&th=' + encodeURIComponent(th.getId()) + '&t=' + sign(th.getId() + ':inbox');
+  const url = execUrl() + '?api=inbox&site=' + SITE + '&th=' + encodeURIComponent(th.getId()) + '&t=' + sign(th.getId() + ':inbox');
   alertOwner('Needs you: ' + (msg.getSubject() || 'an email'), `${why}\n\nFrom: ${msg.getFrom()}\nSubject: ${msg.getSubject()}` + (offerReply ? `\n\nIf it is a new couple, reply to them for you: ${url}` : ''), null,
     { badge: 'Needs you', title: src.name === 'Email' ? 'Is this a new couple?' : 'A lead from ' + src.name, body: why,
       quote: { who: String(msg.getFrom()).replace(/<[^>]*>/, '').trim(), text: clean(stripQuote(msg.getPlainBody()), 600) },
@@ -3075,10 +3247,20 @@ function kbFacts() {
       .map(r => clean(r[1], 200) + ': ' + clean(r[2], 1200));
   } catch (err) { Logger.log(err); return []; }
 }
-function kbAdd(topic, answer, source, use) { kbTab().appendRow(safeRow([SITE === 'willow' ? '' : SITE, clean(topic, 300), clean(answer, 1500), source, use, new Date()])); return kbTab().getLastRow(); }
-function kbApprove(r, token) {
-  if (!r || token !== sign('kb:' + r)) return { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open the Knowledge tab in the lead sheet instead.' };
-  kbTab().getRange(Number(r), 5).setValue(true);
+function kbAdd(topic, answer, source, use) {
+  const t = kbTab(), id = 'K' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  if (String(t.getRange(1, 7).getValue() || '') !== 'id') t.getRange(1, 7).setValue('id'); // older Knowledge tabs: add the id header
+  t.appendRow(safeRow([SITE === 'willow' ? '' : SITE, clean(topic, 300), clean(answer, 1500), source, use, new Date(), id]));
+  return id;
+}
+/* "Save this answer": finds the Knowledge row by its id (k). Older emails carry a row number (r): only honoured while that row is still an owner answer waiting for a check. */
+function kbApprove(k, token, r) {
+  const t = kbTab(), v = t.getDataRange().getValues();
+  let n = 0;
+  if (k && token === sign('kb:' + k)) { for (let i = 1; i < v.length; i++) if (String(v[i][6] || '') === String(k)) { n = i + 1; break; } if (!n) return { kind: 'oops', title: 'Answer not found', msg: 'It may have been removed from the Knowledge tab.' }; }
+  else if (r && token === sign('kb:' + r)) { const x = v[Number(r) - 1]; if (x && !x[6] && x[3] === 'owner' && /^check$/i.test(String(x[4]).trim())) n = Number(r); else return { kind: 'oops', title: 'Please check the Knowledge tab', msg: 'The rows moved since this email, so please mark the answer TRUE in the Knowledge tab yourself.' }; }
+  else return { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open the Knowledge tab in the lead sheet instead.' };
+  t.getRange(n, 5).setValue(true);
   return { kind: 'ok', title: 'Saved', msg: 'The assistant will use this answer from now on.' };
 }
 /* Run from the editor: learnSite('willow', 'https://their-site.com'). Reads up to 12 pages and saves facts for the owner to check (use = check). Needs the Claude key. */
@@ -3144,7 +3326,7 @@ function nudgeOwner(row) {
 /* When the owner answers a "needs you" question in the thread, offer to save the answer for next time. */
 function offerToLearn(question, answer) {
   if (!question || !answer || answer.length < 15) return;
-  const r = kbAdd(question.slice(0, 300), answer.slice(0, 1500), 'owner', 'check'), url = ScriptApp.getService().getUrl() + '?api=kb&site=' + SITE + '&row=' + r + '&t=' + sign('kb:' + r);
+  const k = kbAdd(question.slice(0, 300), answer.slice(0, 1500), 'owner', 'check'), url = execUrl() + '?api=kb&site=' + SITE + '&k=' + k + '&t=' + sign('kb:' + k);
   alertOwner('Save your answer?', `You answered a question the assistant couldn't. Save it so the assistant can answer it next time?\n\nQuestion: ${question}\n\nYour answer: ${answer}\n\nSave: ${url}`, null,
     { badge: 'Teach the assistant', tone: 'info', title: 'Save your answer for next time?', body: 'You answered a question the assistant couldn\'t. One tap and it can answer this itself next time.',
       list: [{ title: 'Question', text: question.slice(0, 600) }, { title: 'Your answer', text: answer.slice(0, 1200) }], buttons: [{ label: 'Save this answer', url, primary: true }] });
@@ -3166,14 +3348,86 @@ function selfTestInbox() {
   Logger.log('3 sample emails are in the inbox, to ' + to + '. Run tick() to read them.');
 }
 
+/* ======================= NIGHTLY CLEANUP ======================= */
+/* Script Properties hold about 500 KB in all (9 KB a value), and every lead leaves a few small notes there. Once a night (after 2 AM)
+   the notes of closed leads are removed: Lost or Cold with nothing for 30 days, or Booked and 30 days past the wedding.
+   Also removed: notes of leads deleted from the sheet, draft copies nothing points to any more, and old texting markers.
+   The lead rows themselves are never touched. Staygent hears if the store is still over 400 KB. */
+const LEAD_KEYS = ['D_', 'Q_', 'C_', 'TQ_', 'LB_', 'E2_', 'SCHED_', 'RD_', 'RF_', 'RFN_', 'RFA_', 'FS_', 'MV_', 'BNC_', 'UB_', 'BKT_', 'BKW_', 'BKH_'];
+function nightlyCleanup(force) {
+  const P = props(), now = Date.now(), day = iso(new Date(now));
+  if (!force && (new Date(now).getHours() < 2 || P.getProperty('CLEAN_DAY') === day)) return null;
+  P.setProperty('CLEAN_DAY', day);
+  const all = P.getProperties(), keys = Object.keys(all), gone = [];
+  const drop = k => { if (all[k] !== undefined) { P.deleteProperty(k); delete all[k]; gone.push(k); } };
+  const dropLead = id => { robotDrafts(id).forEach(x => drop('RDB_' + x.d)); LEAD_KEYS.forEach(p => drop(p + id)); keys.filter(k => k.indexOf('TRY_' + id + '_') === 0).forEach(drop); };
+  const lastAct = l => { const m = String(l.seen || '').match(/^(\d{10,})\|/); return Math.max(new Date(l.created).getTime() || 0, Number(l.lastSent) || 0, Number(l.tourAt) || 0, Number(l.afterAt) || 0, Number(l.needsAt) || 0, m ? Number(m[1]) : 0); };
+  const list = rows(), ids = {};
+  list.forEach(row => {
+    const l = row.lead, id = String(l.id || ''); if (!id) return; ids[id] = 1;
+    const closed = (l.status === 'Lost' || l.status === 'Cold') ? now - lastAct(l) >= 30 * DAY
+      : l.status === 'Booked' ? /^\d{4}-\d{2}-\d{2}$/.test(String(l.date)) && parse(l.date).getTime() + 30 * DAY <= now : false;
+    if (!closed) return;
+    if (CLOSED.indexOf(l.status) >= 0 && robotDrafts(id).length) dropDrafts(id, 'closed'); // closed by hand in the sheet: its unsent drafts go too
+    dropLead(id);
+  });
+  try { // Booked tab couples without a lead row (added by hand): keyed by their email or a signed key
+    bookedTab().getDataRange().getValues().slice(1).forEach(r => {
+      const lid = String(r[9] || '').trim(), ds = dayStr(r[0]), past = /^\d{4}-\d{2}-\d{2}$/.test(ds) && parse(ds).getTime() + 30 * DAY <= now;
+      if (lid) { if (!ids[lid]) { ids[lid] = 1; if (past) dropLead(lid); } return; } // a Booked row whose lead row was deleted: kept until 30 days after the wedding
+      if (!past) return;
+      const em = addrOf(r[3]); if (em) drop('C_' + em);
+      if (typeof bkKey === 'function') { const k = bkKey(r); drop('BKW_' + k); drop('BKH_' + k); }
+    });
+  } catch (err) { Logger.log('Booked tab cleanup: ' + err); }
+  // notes of leads no longer in the sheet (rows deleted by the owner)
+  const lead = /^L[0-9a-z]{6,}$/;
+  keys.forEach(k => { if (all[k] === undefined) return; const m = k.match(/^(?:TRY_)?([A-Z0-9]+_)?(L[0-9a-z]+)(_.*)?$/); if (!m || !lead.test(m[2]) || ids[m[2]]) return;
+    if (/^TRY_/.test(k) || LEAD_KEYS.indexOf(m[1]) >= 0) drop(k); });
+  // draft copies (for "Change it with a note") that no draft record points to any more
+  const live = {}; Object.keys(all).filter(k => /^RD_/.test(k)).forEach(k => { try { (JSON.parse(all[k]) || []).forEach(x => { live['RDB_' + x.d] = 1; }); } catch (e) { Logger.log(e); } });
+  Object.keys(all).filter(k => /^RDB_/.test(k) && !live[k]).forEach(drop);
+  // texting markers past their use (a DM sender the owner answered stays forever)
+  Object.keys(all).filter(k => /^TX_/.test(k) && !/^TX_dmOwner_/.test(k) && now - Number(all[k]) > 31 * DAY).forEach(drop);
+  const size = Object.keys(all).reduce((n, k) => n + k.length + String(all[k]).length, 0);
+  Logger.log('Nightly cleanup: ' + gone.length + ' stored notes removed, about ' + Math.round(size / 1024) + ' KB in use');
+  if (size > 400 * 1024) agencyAlert('stored settings nearly full', `This venue's Script Properties hold about ${Math.round(size / 1024)} KB of Google's 500 KB limit, even after tonight's cleanup. When it is full, new leads can't be saved properly. Please look at what is stored (Project Settings > Script properties).`);
+  return { removed: gone.length, kb: Math.round(size / 1024) };
+}
+
 /* ======================= UNFINISHED ONLINE BOOKINGS ======================= */
 /* The venue's online booking page (ours) tells us as soon as a couple types their email on the last step.
  * If they never press Send, they get ONE friendly email about 2 hours later with a link back to that date,
  * and the owner gets a heads-up. Sending the request, or an earlier inquiry from the same email, cancels it.
  * Kept in Script Property STARTED. Switch off with Script Property UNFINISHED = off. */
 const STARTED_WAIT_H = 2, STARTED_KEEP_DAYS = 30, STARTED_PER_SITE_DAY = 30;
-function startedAll() { try { return JSON.parse(props().getProperty('STARTED') || '{}') || {}; } catch (e) { return {}; } }
-function startedSave(S) { props().setProperty('STARTED', JSON.stringify(S)); }
+/* Kept in the 'Started' tab of the lead sheet (up to 900 a month would crowd Script Properties). Older copies used Script Property STARTED: moved over once. */
+const STARTED_TAB = ['key', 'at', 'site', 'email', 'name', 'date', 'guests', 'sent', 'done', 'why'];
+function startedTab() {
+  const ss = SpreadsheetApp.openById(props().getProperty('SHEET_ID'));
+  let t = ss.getSheetByName('Started');
+  if (!t) { t = ss.insertSheet('Started'); t.appendRow(STARTED_TAB); try { t.getRange('F:G').setNumberFormat('@'); } catch (err) { Logger.log(err); } }
+  return t;
+}
+function startedAll() {
+  const S = {};
+  const v = startedTab().getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    if (!v[i][0]) continue;
+    const o = {};
+    STARTED_TAB.forEach((c, j) => { if (!j) return; const x = v[i][j]; if (x === '' || x === null || x === undefined) return; o[c] = /^(at|sent|done)$/.test(c) ? Number(x instanceof Date ? x.getTime() : x) : c === 'date' ? dayStr(x) : String(x); });
+    S[String(v[i][0])] = o;
+  }
+  const old = props().getProperty('STARTED');
+  if (old) { let o = {}; try { o = JSON.parse(old) || {}; } catch (e) { o = {}; } Object.keys(o).forEach(k => { if (!S[k]) S[k] = o[k]; }); startedSave(S); props().deleteProperty('STARTED'); }
+  return S;
+}
+function startedSave(S) {
+  const t = startedTab(), keys = Object.keys(S).sort((a, b) => (S[a].at || 0) - (S[b].at || 0)).slice(-900), had = Math.max(0, t.getLastRow() - 1);
+  const vals = keys.map(k => safeRow([k].concat(STARTED_TAB.slice(1).map(c => S[k][c] === undefined || S[k][c] === null ? '' : S[k][c]))));
+  while (vals.length < had) vals.push(STARTED_TAB.map(() => '')); // rows no longer needed are emptied
+  if (vals.length) t.getRange(2, 1, vals.length, STARTED_TAB.length).setValues(vals);
+}
 function startedKey(site, email) { return site + '|' + String(email || '').toLowerCase(); }
 function startedBooking(d) {
   d = d || {};
@@ -3204,34 +3458,37 @@ function startedDone(site, email) {
   if (S[k] && !S[k].sent && !S[k].done) { S[k].done = Date.now(); startedSave(S); }
 }
 function finishUrl(e) { const u = bookLink(); return u ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'date=' + encodeURIComponent(e.date) + (e.guests ? '&g=' + encodeURIComponent(e.guests) : '') : ''; }
-/* Runs on every tick. */
+/* Runs on every tick (held while the daily email limit is nearly used up). */
 function unfinishedTick(all) {
   const S = startedAll(), now = Date.now(), hr = new Date().getHours();
   let changed = false;
-  Object.keys(S).forEach(k => {
-    const e = S[k];
-    if (now - e.at > STARTED_KEEP_DAYS * DAY) { delete S[k]; changed = true; return; } // kept a month so one email never gets a second nudge
-    if (e.sent || e.done) return;
-    if (now - e.at > 2 * DAY) { e.done = now; e.why = 'too old'; changed = true; return; } // missed the window (engine was off): don't send a stale nudge
-    if (now - e.at < STARTED_WAIT_H * H) return;
-    if (all.some(r => siteOf(r.lead) === e.site && String(r.lead.email).toLowerCase() === e.email && new Date(r.lead.created).getTime() > e.at - 30 * DAY)) { e.done = now; e.why = 'sent an inquiry'; changed = true; return; }
-    useVenue(e.site);
-    if (!bookLink()) { e.done = now; e.why = 'no online booking'; changed = true; return; }
-    if (hr < 9 || hr >= 20) return; // wait for daytime
-    const f = availabilityFacts({ date: e.date, budget: '' }), when = fmtDate(e.date), url = finishUrl(e);
-    if (f.status === 'taken' || f.status === 'closed') { e.done = now; e.why = 'date was taken'; changed = true; return; } // never tease a date that's gone
-    const body = `You were almost done asking to hold ${when}${e.guests ? ' for ' + String(e.guests).toLowerCase() + ' guests' : ''}, but the request wasn't sent, so the date isn't held yet.\n\n` +
-      `It only takes a minute to finish, and nothing is charged until ${VENUE.human || VENUE.owner} confirms the date with you. If you have a question first, just reply to this email.`;
-    const mail = coupleMail({ pre: 'Your date isn\'t held yet', badge: 'Almost there', title: 'Finish holding your date', body, name: e.name || 'there',
-      buttons: [{ label: 'Finish holding my date', url, primary: true }] });
-    sendMail(e.email, 'Your date at ' + VENUE.name + ', ' + when, mail.text, mail.html);
-    e.sent = now; changed = true;
-    const who = e.name || e.email;
-    alertOwner('Started booking, didn\'t finish: ' + who, `${who} started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.\n\nEmail: ${e.email}`, null,
-      { badge: 'Unfinished booking', title: who + ' didn\'t finish booking', body: `They started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.`,
-        facts: [['Date', when], ['Guests', e.guests], ['Name', e.name], ['Email', e.email]] });
-  });
+  Object.keys(S).forEach(k => { try { if (startedStep(S, k, all, now, hr)) changed = true; } catch (err) { logErr('Unfinished booking', err); } }); // one bad entry never stops the others
   if (changed) startedSave(S);
+}
+/* One started booking. True = its record changed. */
+function startedStep(S, k, all, now, hr) {
+  const e = S[k];
+  if (now - e.at > STARTED_KEEP_DAYS * DAY) { delete S[k]; return true; } // kept a month so one email never gets a second nudge
+  if (e.sent || e.done) return;
+  if (now - e.at > 2 * DAY) { e.done = now; e.why = 'too old'; return true; } // missed the window (engine was off): don't send a stale nudge
+  if (now - e.at < STARTED_WAIT_H * H) return;
+  if (all.some(r => siteOf(r.lead) === e.site && String(r.lead.email).toLowerCase() === e.email && new Date(r.lead.created).getTime() > e.at - 30 * DAY)) { e.done = now; e.why = 'sent an inquiry'; return true; }
+  useVenue(e.site);
+  if (!bookLink()) { e.done = now; e.why = 'no online booking'; return true; }
+  if (hr < 9 || hr >= 20) return; // wait for daytime
+  const f = availabilityFacts({ date: e.date, budget: '' }), when = fmtDate(e.date), url = finishUrl(e);
+  if (f.status === 'taken' || f.status === 'closed') { e.done = now; e.why = 'date was taken'; return true; } // never tease a date that's gone
+  const body = `You were almost done asking to hold ${when}${e.guests ? ' for ' + String(e.guests).toLowerCase() + ' guests' : ''}, but the request wasn't sent, so the date isn't held yet.\n\n` +
+    `It only takes a minute to finish, and nothing is charged until ${VENUE.human || VENUE.owner} confirms the date with you. If you have a question first, just reply to this email.`;
+  const mail = coupleMail({ pre: 'Your date isn\'t held yet', badge: 'Almost there', title: 'Finish holding your date', body, name: e.name || 'there',
+    buttons: [{ label: 'Finish holding my date', url, primary: true }] });
+  sendMail(e.email, 'Your date at ' + VENUE.name + ', ' + when, mail.text, mail.html);
+  e.sent = now;
+  const who = e.name || e.email;
+  try { alertOwner('Started booking, didn\'t finish: ' + who, `${who} started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.\n\nEmail: ${e.email}`, null,
+    { badge: 'Unfinished booking', title: who + ' didn\'t finish booking', body: `They started booking ${when} online but didn't send it. We emailed them once with a link to finish. If they do, you'll get the request as usual.`,
+      facts: [['Date', when], ['Guests', e.guests], ['Name', e.name], ['Email', e.email]] }); } catch (err) { logErr('Unfinished booking alert', err); } // the couple's email went out: it is recorded whatever happens to the alert
+  return true;
 }
 
 /* ======================= OWNER AWAY ======================= */
@@ -3243,7 +3500,7 @@ function awayUntil() { const v = String(props().getProperty('AWAY_' + SITE) || '
 function backDay() { const a = awayUntil(); return a ? Utilities.formatDate(parse(a), Session.getScriptTimeZone(), 'EEEE, MMMM d') : ''; }
 function backWhen() { return awayUntil() ? 'on ' + backDay() : 'today'; }
 function backAI() { return awayUntil() ? 'on ' + backDay() + ' (they are away until then; never promise today)' : 'today'; }
-function awayLink() { return ScriptApp.getService().getUrl() + '?api=away&site=' + SITE + '&t=' + sign('away:' + SITE); }
+function awayLink() { return execUrl() + '?api=away&site=' + SITE + '&t=' + sign('away:' + SITE); }
 function awayButton() { return { label: awayUntil() ? 'Away until ' + backDay() + ': change' : 'Going away? Set your away dates', url: awayLink() }; }
 function setAway(site, until) { // run from the editor too: setAway('willow', '2027-01-05'), or setAway('willow', '') to clear
   useVenue(site);
@@ -3272,7 +3529,7 @@ function awayGet(q) {
   return page('ok', a ? 'You\'re away until ' + backDay() : 'Going away?', a ? 'Change the day you\'re back, or tap "I\'m back" to switch it off now.' : 'Pick the day you\'re back. Until then couples are told you\'ll reply that day, and no tour times are offered.', null, awayForm());
 }
 function awayForm() {
-  const C = VENUE.colors, a = awayUntil(), url = ScriptApp.getService().getUrl(), t = sign('away:' + SITE), min = iso(new Date(Date.now() + DAY)), max = iso(new Date(Date.now() + 120 * DAY));
+  const C = VENUE.colors, a = awayUntil(), url = execUrl(), t = sign('away:' + SITE), min = iso(new Date(Date.now() + DAY)), max = iso(new Date(Date.now() + 120 * DAY));
   return `<form method="get" action="${esc(url)}" target="_top" style="text-align:left;margin:0 0 12px">
 <input type="hidden" name="api" value="away"><input type="hidden" name="site" value="${esc(SITE)}"><input type="hidden" name="t" value="${esc(t)}">
 <label style="display:block;font-size:15px;font-weight:700;margin:0 0 6px" for="until">I'm back on</label>
