@@ -489,7 +489,7 @@ function rvMail(o) {
         (vmain ? '<span style="color:' + vmain + '">&#9679;</span>&nbsp;' : '') + e(name) + '</td>' : '') + '</tr>', 'width="100%"') + '</td></tr>';
   }
   var pre = o.pre ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:' + paper + '">' + e(o.pre) +
-    new Array(40).join('&nbsp;&zwnj;') + '</div>' : '';
+    new Array(120).join('&#847;&zwnj;&nbsp;') + '</div>' : '';
   out.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' + e(o.title || name) + '</title></head>' +
     '<body style="margin:0;padding:0;background-color:' + paper + ';-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">' + pre);

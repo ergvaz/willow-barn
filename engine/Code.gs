@@ -870,9 +870,9 @@ function submitInquiry(d, o) {
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${gl(lead.guests)}.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
     const hot = facts.status === 'open' && facts.fitsBudget;
-    if (!hot && SETTINGS.ALERTS.all && SETTINGS.APPROVE === 'none') alertOwner('New inquiry: ' + lead.name, `${asked} We replied.${extra}`, 'all',
+    if (!hot && SETTINGS.ALERTS.all && SETTINGS.APPROVE === 'none') alertOwner('New inquiry: ' + leadLine(lead), `${asked} We replied.${extra}`, 'all',
       { badge: 'New inquiry', title: 'New inquiry from ' + lead.name, body: asked + ' We replied in ' + secs + (secs === 1 ? ' second.' : ' seconds.'), quote, facts: lf, buttons: sheetButtons().concat(pauseButtons(lead)) });
-    if (hot && SETTINGS.ALERTS.hot) alertOwner('Hot lead: ' + lead.name, `${lead.name} asked about ${fmtDate(lead.date)} for ${gl(lead.guests)}. The date is open and fits their budget.${extra}`, null,
+    if (hot && SETTINGS.ALERTS.hot) alertOwner('Hot lead: ' + leadLine(lead), `${lead.name} asked about ${fmtDate(lead.date)} for ${gl(lead.guests)}. The date is open and fits their budget.${extra}`, null,
       { badge: 'Hot lead', title: lead.name + ': open date, fits the budget', body: asked + ' The date is open and fits their budget.' + (r.sent ? ' We replied in ' + secs + (secs === 1 ? ' second.' : ' seconds.') : ' The reply is waiting for your OK.'),
         quote, facts: lf, buttons: sheetButtons().concat(pauseButtons(lead)) });
     return { ok: true, id: lead.id, site: SITE, replyBy: by, seconds: secs };
@@ -1303,7 +1303,7 @@ function bookTourLocked(id, ms) {
       : `You're all set! I can't wait to show you around. Here are the details for your visit.`;
     threadSend(row, body, { tour: ms, pre: (moved ? 'Tour moved to ' : 'Tour booked for ') + fmtTime(ms), noDraft: true,
       badge: moved ? 'Tour moved' : 'Tour booked', title: moved ? 'Your tour is moved' : 'Your tour is booked' });
-    alertOwner((moved ? 'Tour moved: ' : 'Tour booked: ') + l.name, `${l.name} ${moved ? 'moved their tour to' : 'booked a tour for'} ${fmtTime(ms)}.`, 'tour',
+    alertOwner((moved ? 'Tour moved: ' : 'Tour booked: ') + l.name + ', ' + shortTime(ms), `${l.name} ${moved ? 'moved their tour to' : 'booked a tour for'} ${fmtTime(ms)}.`, 'tour',
       { badge: moved ? 'Tour moved' : 'Tour booked', title: first(l.name) + (moved ? ' moved their tour' : ' booked a tour'), body: 'It is on your calendar. ' + first(l.name) + ' got the details by email and will get reminders before the tour.',
         tour: { label: 'Tour', when: fmtTime(ms), length: VENUE.tourLength, where: who + ', ' + gl(l.guests) },
         facts: [['Event date', l.date ? fmtDate(l.date) : 'Flexible'], ['Phone', l.phone], ['Email', l.email]], buttons: pauseButtons(l) });
@@ -1364,8 +1364,8 @@ function morningSummary() {
       if (fresh.length) list.push({ title: 'New inquiries, last 24 hours', text: freshL.join('\n') });
       if (tours.length) list.push({ title: 'Tours today', text: tourL.join('\n') });
       if (asks.length) list.push({ title: 'Tour requests waiting for your OK', text: askL.join('\n') });
-      alertOwner('Your morning summary', lines.filter(x => x !== '').join('\n\n'), null,
-        { badge: Utilities.formatDate(now, Session.getScriptTimeZone(), 'EEEE, MMMM d'), tone: 'info', title: 'Good morning' + (VENUE.human ? ', ' + VENUE.human : ''),
+      alertOwner('Today: ' + fresh.length + ' new, ' + tours.length + ' tour' + (tours.length === 1 ? '' : 's') + (asks.length ? ', ' + asks.length + ' waiting for you' : ''), lines.filter(x => x !== '').join('\n\n'), null,
+        { pre: freshL.concat(tourL).slice(0, 2).join('; ') || ('Nothing new at ' + VENUE.name + ' since yesterday'), badge: Utilities.formatDate(now, Session.getScriptTimeZone(), 'EEEE, MMMM d'), tone: 'info', title: 'Good morning' + (VENUE.human ? ', ' + VENUE.human : ''),
           body: `Here is ${VENUE.name} today.` + (list.length ? '' : ' Nothing new since yesterday.'),
           stats: [[String(fresh.length), 'New inquiries'], [String(tours.length), 'Tours today'], [String(asks.length), 'Waiting for your OK']], list, buttons: sheetButtons().concat([awayButton()]) });
     } catch (err) { Logger.log('Summary failed for ' + key + ': ' + err); }
@@ -1938,7 +1938,18 @@ function alertOwner(subject, body, kind, x) {
       badge: x.badge || String(subject).split(':')[0], tone: x.tone, title: x.title || subject, body: x.body === undefined ? body : x.body,
       quote: x.quote, facts: x.facts, tour: x.tour, stats: x.stats, list: x.list, buttons: x.buttons, footerNote: 'Engine version ' + VERSION });
   } catch (err) { Logger.log('Alert design failed: ' + err); }
-  gmailSend(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), '[' + VENUE.name + '] ' + subject, body + '\n\n--\n' + BRAND + ', engine version ' + VERSION, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  const from = alertFrom();
+  gmailSend(SETTINGS.OWNER_EMAIL || Session.getEffectiveUser().getEmail(), alertSubject(subject), body + '\n\n--\n' + BRAND + ', engine version ' + VERSION, html ? { name: from, htmlBody: html } : { name: from });
+}
+/* Phone notifications (lock screen, banners) show: sender name, subject, then the first words of the email.
+   So the sender name says which venue, the subject is the key fact in plain words (no [brackets] or codes) and
+   the hidden preheader (rvMail pre, padded so Gmail stops there) is the next most useful fact. */
+function alertFrom() { const v = String(VENUE.name || '').trim(); return v && v !== BRAND ? v + ' \u00b7 ' + BRAND : BRAND; }
+function alertSubject(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); s = s.charAt(0).toUpperCase() + s.slice(1); return s.length > 78 ? s.slice(0, 77).replace(/[ ,:;]+\S*$/, '') + '\u2026' : s; }
+/* "Sarah Lee, Jun 19, 130 guests": the short lead line used in alert subjects. */
+function leadLine(l) { return [l.name, l.date ? shortDate(l.date) : '', l.guests ? l.guests + ' guests' : ''].filter(Boolean).join(', '); }
+function shortDate(s) { try { return Utilities.formatDate(parse(s), Session.getScriptTimeZone(), 'MMM d'); } catch (e) { return String(s); } }
+function shortTime(ms) { return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), 'EEE MMM d, h:mm a').replace(':00 ', ' ');
 }
 /* ======================= 9b. FAIL-SAFES ======================= */
 /* Staygent pays for every venue's AI and email, and a bug must never mass-email couples. So:
@@ -1966,7 +1977,7 @@ function agencyTo() {
 }
 function agencyAlert(subject, text) {
   const to = agencyTo(); if (!to) return false;
-  try { gmailSend(to, '[' + BRAND + '] ' + (VENUE.name || 'Venue') + ': ' + subject, text + '\n\n--\nEngine version ' + VERSION, { name: BRAND }); return true; }
+  try { gmailSend(to, alertSubject((VENUE.name || 'Venue') + ': ' + subject), text + '\n\n--\nEngine version ' + VERSION, { name: BRAND + ' alert' }); return true; }
   catch (err) { Logger.log('Agency alert failed: ' + err); return false; }
 }
 /* Write an error down (Errors tab + log). Never throws: logging must not break the run it reports on. */
@@ -2641,7 +2652,7 @@ function rvMail(o) {
         (vmain ? '<span style="color:' + vmain + '">&#9679;</span>&nbsp;' : '') + e(name) + '</td>' : '') + '</tr>', 'width="100%"') + '</td></tr>';
   }
   var pre = o.pre ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:' + paper + '">' + e(o.pre) +
-    new Array(40).join('&nbsp;&zwnj;') + '</div>' : '';
+    new Array(120).join('&#847;&zwnj;&nbsp;') + '</div>' : '';
   out.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' + e(o.title || name) + '</title></head>' +
     '<body style="margin:0;padding:0;background-color:' + paper + ';-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">' + pre);
@@ -3023,7 +3034,7 @@ function schedOne(row, evs) {
     const ms = ev.getStartTime().getTime();
     update(row, { status: 'Tour booked', tourAt: ms, eventId: ev.getId(), followups: SETTINGS.FOLLOWUP_DAYS.length, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Booked on their scheduler' });
     props().setProperty('SCHED_' + l.id, '1'); dropDrafts(l.id, 'tour booked');
-    alertOwner('Tour booked: ' + l.name, `${l.name} booked a tour for ${fmtTime(ms)} on your scheduling page. Follow-ups stopped and reminders are set.`, 'tour',
+    alertOwner('Tour booked: ' + l.name + ', ' + shortTime(ms), `${l.name} booked a tour for ${fmtTime(ms)} on your scheduling page. Follow-ups stopped and reminders are set.`, 'tour',
       { badge: 'Tour booked', title: first(l.name) + ' booked a tour', body: 'They used your scheduling page. Our follow-ups stopped and they will get reminders before the tour.',
         tour: { label: 'Tour', when: fmtTime(ms), length: VENUE.tourLength, where: l.name + ', ' + gl(l.guests) }, facts: leadFacts(l), buttons: pauseButtons(l) });
   }
@@ -3152,7 +3163,7 @@ function tourChanged(row) {
     update(row, { tourAt: ms, remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Tour moved on the calendar' });
     dropDrafts(l.id, 'tour moved');
     if (!sched) threadSend(row, `Quick update: your tour is now ${fmtTime(ms)}. Everything else stays the same.`, { tour: ms, pre: 'Your tour is now ' + fmtTime(ms), noDraft: true, badge: 'Tour moved', title: 'Your tour is moved' });
-    alertOwner('Tour moved: ' + l.name, `${l.name}'s tour moved to ${fmtTime(ms)} on your calendar. ${sched ? 'Their scheduler already emailed them.' : 'We emailed them the new time.'} Reminders follow the new time.`, 'tour',
+    alertOwner('Tour moved: ' + l.name + ', ' + shortTime(ms), `${l.name}'s tour moved to ${fmtTime(ms)} on your calendar. ${sched ? 'Their scheduler already emailed them.' : 'We emailed them the new time.'} Reminders follow the new time.`, 'tour',
       { badge: 'Tour moved', title: first(l.name) + '\'s tour is now ' + fmtTime(ms), body: (sched ? 'It was moved on your scheduler, which emailed them.' : 'You moved it on your calendar, so we emailed them the new time.') + ' Reminders follow the new time.', facts: leadFacts(l), buttons: pauseButtons(l) });
     return false;
   }
