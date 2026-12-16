@@ -59,8 +59,9 @@ const BOOKED_DAYOF = {
 function bkOff(x) { return x === false || /^(false|no|off|0)$/i.test(String(x == null ? '' : x).trim()); }
 function bkYes(x) { return !!String(x == null ? '' : x).trim() && !bkOff(x); }
 function bkCol(name) { return BK_FIRST + BK_COLS.indexOf(name); }
-function bkDay(v) { return v instanceof Date ? parse(iso(v)) : parse(String(v)); } // noon on the wedding day
-function bkKey(r) { return String(r[9] || '').trim() || 'b' + sign(addrOf(r[3]) + '|' + (r[0] instanceof Date ? iso(r[0]) : String(r[0]))).slice(0, 12).replace(/[^A-Za-z0-9]/g, 'x'); }
+function bkDay(v) { return parse(dayStr(v)); } // noon on the wedding day (a Date cell or a typed date)
+function bkOkDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(dayStr(v)); }
+function bkKey(r) { return String(r[9] || '').trim() || 'b' + sign(addrOf(r[3]) + '|' + dayStr(r[0])).slice(0, 12).replace(/[^A-Za-z0-9]/g, 'x'); }
 function bkTab() {
   const sh = bookedTab(), head = sh.getDataRange().getValues()[0] || [];
   if (String(head[BK_FIRST] || '') !== BK_COLS[0] || String(head[BK_FIRST + BK_COLS.length - 1] || '') !== BK_COLS[BK_COLS.length - 1]) {
@@ -109,7 +110,7 @@ function bookedTick() {
   const v = sh.getDataRange().getValues();
   for (let i = 1; i < v.length; i++) {
     const r = v[i], email = addrOf(r[3]);
-    if (!email || !r[0]) continue;
+    if (!email || !r[0] || !bkOkDay(r[0])) continue;
     try {
       const site = useVenue(siteOf({ site: r[2] }));
       if (!svcOn('booked')) continue;
@@ -117,15 +118,15 @@ function bookedTick() {
     } catch (err) { Logger.log('Booked emails failed for row ' + (i + 1) + ': ' + err); }
   }
 }
-/* A lead marked Booked by hand in the Leads sheet (status or outcome) joins the Booked tab, like markBooked does. */
+/* A lead marked Booked by hand in the Leads sheet (status or outcome, any case or spacing) joins the Booked tab, like markBooked does,
+   whatever the booked-couple service setting: the Booked tab is also what blocks the date and sends the thank-you after the wedding. */
 function bkAddBookedLeads(sh) {
   const have = new Set(sh.getDataRange().getValues().slice(1).map(r => String(r[9] || '')).filter(Boolean));
   rows().forEach(row => {
     const l = row.lead;
     if (!(l.status === 'Booked' || l.outcome === 'booked') || !l.date || !addrOf(l.email) || have.has(String(l.id))) return;
     useVenue(siteOf(l));
-    if (!svcOn('booked')) return;
-    sh.appendRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]);
+    sh.appendRow(safeRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]));
     have.add(String(l.id));
   });
 }
@@ -324,7 +325,7 @@ function saveDetails(p) {
     BK_VENDORS.forEach(([k]) => { row[k] = vend(k); });
     if (!row.headcount && !BK_VENDORS.some(([k]) => row[k]) && !row.timeline && !row.requests && !row.ceremony && !row.otherVendors) return { ok: false, error: 'Please fill in at least one thing before you send.' };
     const sh = detailsTab(), old = savedDetails(p.k), vals = DETAILS_TAB.map(c => row[c] === undefined ? '' : row[c]);
-    if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
+    if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([safeRow(vals)]); else sh.appendRow(safeRow(vals));
     f.sh.getRange(f.n, bkCol('detailsIn') + 1).setValue(new Date());
     const who = row.couple || 'Your couple', facts = [['Wedding', fmtDate(row.date)], ['Guests', row.headcount ? String(row.headcount) : ''], ['Ceremony', row.ceremony]]
       .concat(BK_VENDORS.map(([k, label]) => [label, row[k].replace(' | ', ', ')])).concat([['Other vendors', row.otherVendors]]);

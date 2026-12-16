@@ -206,7 +206,7 @@ function handleReview(tab, msg, th, src, key) {
     body: how + (note ? '\n\n' + note : ''), quote: r.text ? { who: who + ' wrote', text: r.text } : null,
     facts: [['Stars', starsTxt], ['Reviewer', r.reviewer], ['Where', src.name]],
     list: [{ title: 'Your reply, ready to copy', text: d.text }], buttons: btns });
-  tab.appendRow([key, new Date(), src.name, r.stars || '', r.reviewer, r.text, r.link, d.text, d.by, String(msg.getId()), th.getId()]);
+  tab.appendRow(safeRow([key, new Date(), src.name, r.stars || '', r.reviewer, r.text, r.link, d.text, d.by, String(msg.getId()), th.getId()]));
   try { th.addLabel(rvLabel('review')); } catch (e) {}
 }
 

@@ -99,7 +99,7 @@ function textsTab() {
   return t;
 }
 function logText(way, channel, who, text, result, leadId) {
-  try { textsTab().appendRow([new Date(), SITE, way, channel, who, String(text || '').slice(0, 500), result, leadId || '']); } catch (e) { Logger.log('Text log failed: ' + e); }
+  try { textsTab().appendRow(safeRow([new Date(), SITE, way, channel, who, String(text || '').slice(0, 500), result, leadId || ''])); } catch (e) { Logger.log('Text log failed: ' + e); }
 }
 
 /* ---------- sending ---------- */

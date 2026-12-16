@@ -559,6 +559,7 @@ function setup() {
     const bk = SpreadsheetApp.openById(p.getProperty('SHEET_ID')).getSheetByName('Booked');
     if (bk) bk.getRange(1, 1, 1, BOOKED_TAB.length).setValues([BOOKED_TAB]); // C: venue key (empty = willow). D-J: email, thank-you and review switches, sent dates, lead id
   }
+  try { const c = colLetter(COLS.indexOf('date') + 1); sheet().getRange(c + ':' + c).setNumberFormat('@'); } catch (err) { Logger.log('Date column format: ' + err); } // event dates stay plain text, never a Date
   if (!p.getProperty('LINK_SECRET')) p.setProperty('LINK_SECRET', Utilities.getUuid());
   if (!p.getProperty('W1_SINCE')) p.setProperty('W1_SINCE', String(Date.now())); // after-wedding emails only for weddings from now on
   kbTab();
@@ -653,7 +654,7 @@ function submitInquiry(d, o) {
     const subj = o.thread ? 'Re: ' + lead.subject : lead.subject, into = o.thread && o.thread.threadId ? { threadId: o.thread.threadId, msgId: o.thread.msgId } : null;
     lead.status = 'Inquiry'; lead.followups = 0;
     const stored = Object.assign({}, lead, { message: (lead.message + (notes ? (lead.message ? '\n\n' : '') + '[' + notes + ']' : '')).slice(0, 1800) });
-    sheet().appendRow(COLS.map(c => stored[c] === undefined ? '' : stored[c]));
+    sheet().appendRow(safeRow(COLS.map(c => stored[c] === undefined ? '' : stored[c])));
     const row = findLead(lead.id);
     const mail = coupleMail({
       pre: facts.status === 'open' ? 'Good news: your date is open.' : 'Thanks for reaching out to ' + VENUE.name + '.',
@@ -840,6 +841,18 @@ function otherVenueTour(ev) {
   const owner = m && names.indexOf(m[1]) >= 0 ? m[1] : null; // null = a Willow tour (no venue in the title)
   return SITE === 'willow' ? !!owner : owner !== VENUE.name;
 }
+/* A calendar event that is really still there. getEventById can still return an event after it was deleted,
+   so it must also show up in getEvents at its own time (and not be marked cancelled). null when gone. */
+function liveEvent(cal, id) {
+  if (!id) return null;
+  let ev = null; try { ev = cal.getEventById(String(id)); } catch (e) { return null; }
+  if (!ev) return null;
+  try {
+    const st = ev.getStartTime(), en = ev.getEndTime();
+    if (!cal.getEvents(new Date(st.getTime() - 60000), new Date(Math.max(en.getTime(), st.getTime() + 60000))).some(x => String(x.getId()) === String(ev.getId()))) return null;
+  } catch (e) { return null; }
+  return ev;
+}
 function busy(cal, s, e) { return cal.getEvents(s, e).filter(x => !otherVenueTour(x)).length > 0; }
 
 /* Result of a booking tap: shown by page() here, or as JSON by the venue's own book.html. */
@@ -913,7 +926,7 @@ function decideTour(id, ms, act, token) {
     useVenue(siteOf(row.lead));
     const l = row.lead, cal = CalendarApp.getDefaultCalendar();
     if (l.status !== 'Tour requested' || Number(l.tourAt) !== ms) return { kind: 'ok', title: 'Already handled', msg: 'This tour request was already approved, declined or changed.' };
-    let ev = null; try { ev = l.eventId ? cal.getEventById(String(l.eventId)) : null; } catch (err) { Logger.log(err); }
+    const ev = liveEvent(cal, l.eventId);
     if (act === 'ok') {
       if (ev) ev.setTitle(tourTitle(l));
       update(row, { status: 'Tour booked', remind24: ms - Date.now() < 26 * H ? 'skip' : '', remind2: '', lastNote: 'Tour approved' });
@@ -1317,16 +1330,33 @@ google.script.run.withSuccessHandler(function(r){if(r.ok){document.getElementByI
 
 /* ======================= 11. SHEET HELPERS ======================= */
 function sheet() { return SpreadsheetApp.openById(props().getProperty('SHEET_ID')).getSheetByName('Leads'); }
+/* Sheets turns a typed 2027-06-12 into a Date, and owners type statuses by hand ("booked "): every read gives the same shapes back. */
+const STATUSES = ['Inquiry', 'Reply failed', 'Tour requested', 'Tour booked', 'Toured', 'No-show', 'Booked', 'Lost', 'Cold'];
+function canonStatus(s) { const k = String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); return STATUSES.find(x => x.toLowerCase() === k) || String(s == null ? '' : s).trim(); }
 function rows() {
   const v = sheet().getDataRange().getValues(), out = [];
-  for (let i = 1; i < v.length; i++) { const lead = {}; COLS.forEach((c, j) => lead[c] = v[i][j] === undefined ? '' : v[i][j]); out.push({ r: i + 1, lead }); }
+  for (let i = 1; i < v.length; i++) {
+    const lead = {}; COLS.forEach((c, j) => lead[c] = v[i][j] === undefined ? '' : v[i][j]);
+    lead.date = dayStr(lead.date); lead.status = canonStatus(lead.status); lead.outcome = String(lead.outcome || '').trim().toLowerCase() === 'booked' ? 'booked' : lead.outcome;
+    out.push({ r: i + 1, lead });
+  }
   return out;
 }
 function findLead(id) { return rows().find(x => x.lead.id === id); }
 function update(row, patch) {
   const sh = sheet();
-  Object.keys(patch).forEach(k => { row.lead[k] = patch[k]; sh.getRange(row.r, COLS.indexOf(k) + 1).setValue(patch[k]); });
+  Object.keys(patch).forEach(k => { row.lead[k] = patch[k]; sh.getRange(row.r, COLS.indexOf(k) + 1).setValue(cellSafe(patch[k])); });
 }
+/* A date cell as 'yyyy-mm-dd' (a Date from Sheets, a typed date, or '' when there is none). */
+function dayStr(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : iso(v);
+  const s = String(v == null ? '' : v).trim();
+  if (!s || /^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return findDate(s) || s;
+}
+/* Nothing a couple typed is ever run as a sheet formula: = + - @ at the start get a leading apostrophe (Sheets shows the text as typed). */
+function cellSafe(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
+function safeRow(a) { return a.map(cellSafe); }
 function bookedSet() {
   return new Set(Array.from(bookedSetRaw()).concat(SETTINGS.EVENT ? SETTINGS.EVENT.blocked : []));
 }
@@ -1334,7 +1364,9 @@ function bookedSetRaw() {
   const s = new Set((VENUE.bookedDates || []).concat(calendarBooked()));
   const b = SpreadsheetApp.openById(props().getProperty('SHEET_ID')).getSheetByName('Booked').getDataRange().getValues();
   // Booked tab: date, couple, site. Column C says which venue the date belongs to (empty = willow).
-  for (let i = 1; i < b.length; i++) if (b[i][0] && siteOf({ site: b[i][2] }) === SITE) s.add(b[i][0] instanceof Date ? iso(b[i][0]) : String(b[i][0]));
+  for (let i = 1; i < b.length; i++) if (b[i][0] && siteOf({ site: b[i][2] }) === SITE) s.add(dayStr(b[i][0]));
+  // A lead marked Booked (by a tap, or typed by hand in the Leads sheet) always blocks its date, whatever the booked-couple service setting.
+  try { rows().forEach(r => { const l = r.lead; if (l.date && siteOf(l) === SITE && (l.status === 'Booked' || l.outcome === 'booked')) s.add(l.date); }); } catch (err) { Logger.log('Booked leads read failed: ' + err); }
   return s;
 }
 
@@ -1370,6 +1402,7 @@ function iso(d) { return Utilities.formatDate(d, Session.getScriptTimeZone(), 'y
 function fmtDate(s) { return Utilities.formatDate(parse(s), Session.getScriptTimeZone(), 'EEEE, MMMM d, yyyy'); }
 function fmtTime(ms) { return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), "EEEE, MMMM d 'at' h:mm a"); }
 function fmtSlot(ms) { return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), "EEE, MMM d 'at' h:mm a"); }
+function colLetter(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 function mapLink() { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(VENUE.address); }
 /* The form sends a number or one of the venue's guest labels ("80 to 150"). */
 function guestCount(v) {
@@ -1863,7 +1896,7 @@ function setOutcome(id, o, token) {
 function markBooked(row) {
   const l = row.lead;
   update(row, { status: 'Booked', outcome: 'booked', after: 99, followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Booked' });
-  if (!bookedTabRow(l.id)) bookedTab().appendRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]);
+  if (!bookedTabRow(l.id)) bookedTab().appendRow(safeRow([l.date, l.name + (l.partner ? ' & ' + l.partner : ''), SITE === 'willow' ? '' : SITE, l.email, true, true, '', '', '', l.id]));
   CacheService.getScriptCache().remove('cal-booked:' + SITE);
 }
 function nextStepText() {
@@ -1931,7 +1964,8 @@ function afterWedding() {
   for (let i = 1; i < v.length; i++) {
     const r = v[i], email = addrOf(r[3]);
     if (!email || !r[0]) continue;
-    const day = r[0] instanceof Date ? r[0] : parse(String(r[0])), done = day.getTime(); // noon on the wedding day
+    const ds = dayStr(r[0]); if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) continue;
+    const day = parse(ds), done = day.getTime(); // noon on the wedding day
     if (done < since - 2 * DAY) continue; // never mail weddings from before this was switched on
     const site = siteOf({ site: r[2] }); useVenue(site);
     const lead = r[9] ? findLead(String(r[9])) : null, name = String(r[1] || 'there').split('&')[0].trim();
@@ -2129,7 +2163,7 @@ function joinCouple(row, lead, started) {
 function tourChanged(row) {
   const l = row.lead, cal = CalendarApp.getDefaultCalendar(), sched = !!props().getProperty('SCHED_' + l.id);
   if (!l.eventId) return false;
-  let ev = null; try { ev = cal.getEventById(String(l.eventId)); } catch (e) { ev = null; }
+  const ev = liveEvent(cal, l.eventId);
   if (ev) {
     const ms = ev.getStartTime().getTime();
     if (ms === Number(l.tourAt)) return false;
@@ -2308,7 +2342,7 @@ function kbFacts() {
       .map(r => clean(r[1], 200) + ': ' + clean(r[2], 1200));
   } catch (err) { Logger.log(err); return []; }
 }
-function kbAdd(topic, answer, source, use) { kbTab().appendRow([SITE === 'willow' ? '' : SITE, clean(topic, 300), clean(answer, 1500), source, use, new Date()]); return kbTab().getLastRow(); }
+function kbAdd(topic, answer, source, use) { kbTab().appendRow(safeRow([SITE === 'willow' ? '' : SITE, clean(topic, 300), clean(answer, 1500), source, use, new Date()])); return kbTab().getLastRow(); }
 function kbApprove(r, token) {
   if (!r || token !== sign('kb:' + r)) return { kind: 'oops', title: 'That link doesn\'t look right', msg: 'Open the Knowledge tab in the lead sheet instead.' };
   kbTab().getRange(Number(r), 5).setValue(true);

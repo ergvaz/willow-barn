@@ -238,6 +238,6 @@ function chatTab() {
   return t;
 }
 function chatLog(sid, lines, leadId) {
-  try { const t = chatTab(), at = new Date(); lines.forEach(l => t.appendRow([at, SITE, sid, l[0], clean(l[1], 1000), l[2], leadId || ''])); }
+  try { const t = chatTab(), at = new Date(); lines.forEach(l => t.appendRow(safeRow([at, SITE, sid, l[0], clean(l[1], 1000), l[2], leadId || '']))); }
   catch (err) { Logger.log('Chat log failed: ' + err); }
 }
