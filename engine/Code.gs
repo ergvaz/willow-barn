@@ -280,7 +280,7 @@ function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catc
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-16.11';
+const VERSION = '2026-12-17.1';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -1390,7 +1390,12 @@ function tick() {
   try { busyAt = Number(p0.getProperty('TICK_RUN')) || 0; } catch (err) { Logger.log(err); }
   if (busyAt && Date.now() - busyAt < 7 * 60000) { Logger.log('Previous run still going, skipped'); return; }
   try { p0.setProperty('TICK_RUN', String(Date.now())); flagged = true; } catch (err) { logErr('Run flag', err); } // a full settings store must never stop every run
-  try { tickRun(); } finally { RECENT = null; if (flagged) try { p0.deleteProperty('TICK_RUN'); } catch (err) { Logger.log(err); } }
+  let crash = null;
+  try { tickRun(); } catch (err) { crash = err; throw err; }
+  finally {
+    RECENT = null; if (flagged) try { p0.deleteProperty('TICK_RUN'); } catch (err) { Logger.log(err); }
+    if (typeof heartbeat === 'function') try { heartbeat(crash); } catch (err) { Logger.log('Health check-in: ' + err); } // Health.gs: tells Staygent HQ this copy is alive
+  }
 }
 /* Older copies run every 5 minutes: moved to every 10 once (the new trigger is made before the old one goes, so the engine never stops). */
 function tickTrigger() {
