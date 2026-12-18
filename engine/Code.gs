@@ -273,14 +273,14 @@ const DEFAULTS = { OWNER_EMAIL: SETTINGS.OWNER_EMAIL, FOLLOWUP_DAYS: SETTINGS.FO
 const COLS = ['id', 'created', 'name', 'partner', 'email', 'phone', 'type', 'date', 'guests', 'budget',
   'message', 'status', 'replyBy', 'replySecs', 'tourAt', 'remind24', 'remind2', 'followups', 'lastNote',
   'threadId', 'msgId', 'subject', 'eventId', 'seen', 'site', 'source', 'paused', 'outcome', 'after', 'afterAt', 'needsAt', 'smsOk',
-  'threads', 'lastSent', 'recap']; // recap: a 2-line running summary of the couple (what they asked about, what they said last). threads: the couple's older email threads (JSON, id -> read marker). lastSent: when our last email to them really went out (ms)
+  'threads', 'lastSent', 'recap', 'hot']; // recap: a 2-line running summary of the couple (what they asked about, what they said last). threads: the couple's older email threads (JSON, id -> read marker). lastSent: when our last email to them really went out (ms)
 const H = 3600 * 1000, DAY = 24 * H, TAG = 'X-Reply-Vow'; // TAG marks every email we send (kept as is: existing threads carry it)
 const TAGS = [TAG, 'X-Staygent']; // headers we recognise as ours
 function ours(m) { return TAGS.some(t => { try { return !!m.getHeader(t); } catch (e) { return false; } }); }
 /* The agency's name wherever a venue owner or couple can see it. One place to change it. */
 const BRAND = 'Staygent', OLD_BRAND = 'Reply Vow';
 /* Code version stamp: shown in the API (ver) and in the footer of every owner alert, so we can see which venues haven't redeployed. */
-const VERSION = '2026-12-17.1';
+const VERSION = '2026-12-18.1';
 const props = () => PropertiesService.getScriptProperties();
 
 /* ======================= 2b. VENUE PREFERENCES (from setup.html) =======================
@@ -747,7 +747,8 @@ function setup() {
 }
 
 /* ======================= 4. WEB ENDPOINTS ======================= */
-function doGet(e) {
+function doGet(e) { try { return doGetRun(e); } finally { if (typeof crmFlush === 'function') try { crmFlush(); } catch (err) { Logger.log('CRM copy: ' + err); } } }
+function doGetRun(e) {
   FRESH_DRAFTS = {}; LEAD_HDR = null;
   applyPrefs();
   const q = (e && e.parameter) || {};
@@ -781,9 +782,10 @@ function doGet(e) {
 }
 
 // The demo site can POST JSON here (fetch with mode 'no-cors' and Content-Type text/plain).
-function doPost(e) {
+function doPost(e) { try { return doPostRun(e); } finally { if (typeof crmFlush === 'function') try { crmFlush(); } catch (err) { Logger.log('CRM copy: ' + err); } } }
+function doPostRun(e) {
   let out; FRESH_DRAFTS = {}; LEAD_HDR = null;
-  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = CLIENT && venueProblems().length && ['chat', 'relay', 'started'].indexOf(d.api) >= 0 ? { ok: false, error: 'Not open yet', msg: NOT_OPEN } : d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
+  try { applyPrefs(); const d = JSON.parse(e.postData.contents); out = CLIENT && venueProblems().length && ['chat', 'relay', 'started'].indexOf(d.api) >= 0 ? { ok: false, error: 'Not open yet', msg: NOT_OPEN } : d.api === 'crm' ? (typeof crmPing === 'function' ? crmPing() : { ok: false, error: 'crm not installed' }) : d.api === 'relay' ? (typeof relayIn === 'function' ? relayIn(d) : { ok: false, error: 'texting not installed' }) : d.api === 'chat' ? (typeof chatIn === 'function' ? chatIn(d) : { ok: false, error: 'chat not installed' }) : d.api === 'ask' ? (typeof askIn === 'function' ? askIn(d) : { ok: false, error: 'assistant not installed' }) : d.api === 'prefs' ? savePrefs(d) : d.api === 'photo' ? savePhoto(d) : d.api === 'photoDel' ? deletePhoto(d) : d.api === 'started' ? startedBooking(d) : d.api === 'details' ? (typeof saveDetails === 'function' ? saveDetails(d) : { ok: false, error: 'details not installed' }) : submitInquiry(d); }
   catch (err) { out = { ok: false, error: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(withMsg(out))).setMimeType(ContentService.MimeType.JSON);
 }
@@ -870,6 +872,7 @@ function submitInquiry(d, o) {
     const fn = first(lead.name), src = lead.source !== 'Website form' ? ' (via ' + lead.source + ')' : '', asked = `${lead.name}${src} asked about ${lead.date ? fmtDate(lead.date) : 'a flexible date'} for ${gl(lead.guests)}.`;
     const extra = notes ? '\n' + notes + '.' : '', quote = lead.message ? { who: fn + ' wrote', text: lead.message } : null, lf = leadFacts(lead);
     const hot = facts.status === 'open' && facts.fitsBudget;
+    if (hot) try { update(row, { hot: Date.now() }); } catch (err) { Logger.log('Hot mark: ' + err); }
     if (!hot && SETTINGS.ALERTS.all && SETTINGS.APPROVE === 'none') alertOwner('New inquiry: ' + leadLine(lead), `${asked} We replied.${extra}`, 'all',
       { badge: 'New inquiry', title: 'New inquiry from ' + lead.name, body: asked + ' We replied in ' + secs + (secs === 1 ? ' second.' : ' seconds.'), quote, facts: lf, buttons: sheetButtons().concat(pauseButtons(lead)) });
     if (hot && SETTINGS.ALERTS.hot) alertOwner('Hot lead: ' + leadLine(lead), `${lead.name} asked about ${fmtDate(lead.date)} for ${gl(lead.guests)}. The date is open and fits their budget.${extra}`, null,
@@ -1393,6 +1396,7 @@ function tick() {
   let crash = null;
   try { tickRun(); } catch (err) { crash = err; throw err; }
   finally {
+    if (typeof crmFlush === 'function') try { crmFlush(); } catch (err) { logErr('CRM email copy', err); }
     RECENT = null; if (flagged) try { p0.deleteProperty('TICK_RUN'); } catch (err) { Logger.log(err); }
     if (typeof heartbeat === 'function') try { heartbeat(crash); } catch (err) { Logger.log('Health check-in: ' + err); } // Health.gs: tells Staygent HQ this copy is alive
   }
@@ -1448,6 +1452,7 @@ function tickRun() {
   try { errorDigest(); } catch (err) { Logger.log('Error digest failed: ' + err); }
   try { morningSummary(); } catch (err) { logErr('Summary', err); }
   try { queuedInquiries(); } catch (err) { logErr('Queued inquiries', err); }
+  if (typeof crmJobs === 'function') { try { crmJobs(); } catch (err) { logErr('CRM jobs', err); } try { crmBrand(); } catch (err) { logErr('CRM look', err); } }
   RECENT = recentThreads(now);
   let all = rows();
   Object.keys(VENUES).forEach(k => { // every venue's inbox and calendar
@@ -1464,6 +1469,7 @@ function tickRun() {
     const l = row.lead, look = threadsChanged(l);
     if (!look && CLOSED.indexOf(l.status) >= 0 && !l.needsAt) return; // Booked, Lost or Cold with nothing new: not touched at all
     try { tickLeadLocked(row, now, look); } catch (err) { logErr('Lead', err, l.id); }
+    if (look && typeof crmTouch === 'function') crmTouch(l.id); // its emails get copied into the CRM at the end of the run
   });
   if (!low) {
     try { afterWedding(); } catch (err) { logErr('After-wedding', err); }
@@ -1489,6 +1495,7 @@ function tickLeadLocked(row0, now, look) {
 }
 /* The same lead, freshly read from its sheet row (or found again if rows moved). */
 function rereadRow(row) {
+  if (typeof crmOn === 'function' && crmOn()) return crmFind(row.lead.id);
   try {
     const sh = sheet(), h = leadHdr(sh), v = sh.getRange(row.r, 1, 1, Math.max(h.length, 1)).getValues()[0], lead = leadOf(v, leadIdx(h));
     if (String(lead.id) === String(row.lead.id)) return { r: row.r, lead };
@@ -1831,7 +1838,7 @@ function stripQuote(t) {
 /* ======================= 9. SENDING (one thread per couple) ======================= */
 function hasGmailApi() { try { return typeof Gmail !== 'undefined' && !!Gmail.Users; } catch (e) { return false; } }
 
-function sendMail(to, subject, text, html, thread, draft) {
+function sendMail(to, subject, text, html, thread, draft, extra) {
   if (!draft) sendGuard(); // hourly cap: throws a paused error, callers keep the email for later
   if (!hasGmailApi()) { // fallback: still sends, but each email starts its own thread
     if (draft) GmailApp.createDraft(to, subject, text, { htmlBody: html, name: VENUE.name });
@@ -1841,6 +1848,7 @@ function sendMail(to, subject, text, html, thread, draft) {
   const me = fromAddr(), b = 'rv' + Utilities.getUuid().replace(/-/g, '');
   const enc = s => '=?UTF-8?B?' + Utilities.base64Encode(s, Utilities.Charset.UTF_8) + '?=';
   const head = [`From: ${enc(VENUE.name)} <${me}>`, `To: ${to}`, `Subject: ${enc(subject)}`, 'MIME-Version: 1.0', `${TAG}: 1`];
+  Object.keys(extra || {}).forEach(k => { if (/^X-[\w-]+$/.test(k)) head.push(k + ': ' + String(extra[k]).replace(/[\r\n]/g, ' ')); });
   if (thread && thread.msgId) head.push(`In-Reply-To: ${thread.msgId}`, `References: ${thread.msgId}`);
   head.push(`Content-Type: multipart/alternative; boundary="${b}"`);
   const part = (type, s) => [`--${b}`, `Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '',
@@ -2093,7 +2101,7 @@ function leadFacts(l) {
     ['Date', (l.date ? fmtDate(l.date) : 'Flexible') + (l.date && l.flex ? ' (flexible)' : '')], ['Guests', String(l.guests || 'Not given yet')], ['Budget', l.budget],
     ['Tour days that suit them', (l.tourPref || []).join(', ')], ['Phone', l.phone], ['Email', l.email]];
 }
-function sheetButtons() { const id = props().getProperty('SHEET_ID'); return id ? [{ label: 'Open the lead sheet', url: 'https://docs.google.com/spreadsheets/d/' + id, primary: true }] : []; }
+function sheetButtons() { if (typeof crmOn === 'function' && crmOn()) return [{ label: 'Open your leads', url: crmLink(), primary: true }]; const id = props().getProperty('SHEET_ID'); return id ? [{ label: 'Open the lead sheet', url: 'https://docs.google.com/spreadsheets/d/' + id, primary: true }] : []; }
 /* Gmail links only work in the mailbox that holds the thread, so they are left out when alerts go to another address. */
 function gmailButtons(what, threadId) {
   let me = ''; try { me = Session.getEffectiveUser().getEmail(); } catch (e) {}
@@ -2216,11 +2224,12 @@ function leadOf(vals, idx) {
   return lead;
 }
 function rows() {
+  if (typeof crmOn === 'function' && crmOn()) return crmRows(); // Crm.gs: leads live in the Staygent database
   const v = sheet().getDataRange().getValues(), out = [], idx = leadIdx(leadHdr(null, v[0] || []));
   for (let i = 1; i < v.length; i++) out.push({ r: i + 1, lead: leadOf(v[i], idx) });
   return out;
 }
-function findLead(id) { return rows().find(x => x.lead.id === id); }
+function findLead(id) { if (typeof crmOn === 'function' && crmOn()) return crmFind(id); return rows().find(x => x.lead.id === id); }
 /* The row a lead is on right now: its stored position if the id still matches there, else found again by id (rows sorted, deleted or inserted). */
 function leadRowOk(row, sh) {
   const c = leadCol('id', sh), id = String(row.lead.id || '');
@@ -2231,6 +2240,11 @@ function leadRowOk(row, sh) {
   return false;
 }
 function update(row, patch) {
+  if (typeof crmOn === 'function' && crmOn()) { // Crm.gs: only the changed fields are written, so the CRM and the robot never overwrite each other
+    const was0 = row.lead.status; crmPut(row.lead.id, patch); Object.assign(row.lead, patch);
+    if (patch.status !== undefined && CLOSED.indexOf(canonStatus(patch.status)) >= 0 && CLOSED.indexOf(canonStatus(was0)) < 0) dropDrafts(row.lead.id, 'closed');
+    return;
+  }
   const sh = sheet(), was = row.lead.status;
   if (!leadRowOk(row, sh)) { Object.assign(row.lead, patch); logErr('Sheet write', 'lead ' + row.lead.id + ' is no longer in the Leads tab, nothing written', row.lead.id); return; }
   Object.keys(patch).forEach(k => { row.lead[k] = patch[k]; sh.getRange(row.r, leadCol(k, sh)).setValue(cellSafe(patch[k])); });
@@ -2238,6 +2252,7 @@ function update(row, patch) {
 }
 /* A new lead row, in the sheet's own column order. */
 function appendLead(stored) {
+  if (typeof crmOn === 'function' && crmOn()) { const d = {}; COLS.forEach(c => { if (stored[c] !== undefined) d[c] = stored[c]; }); crmPut(stored.id, d); return; }
   const sh = sheet(); COLS.forEach(c => leadCol(c, sh));
   const h = leadHdr(sh), w = h.length; let n = w; while (n > 0 && !h[n - 1]) n--;
   sh.appendRow(safeRow(h.slice(0, Math.max(n, 1)).map(k => COLS.indexOf(k) >= 0 && stored[k] !== undefined ? stored[k] : '')));
@@ -3007,6 +3022,7 @@ function tapped(id, u) {
     if (l.status === 'Inquiry') update(row, { followups: SETTINGS.FOLLOWUP_DAYS.length, lastNote: 'Tapped a link, follow-ups stopped' });
     else if (l.status === 'Toured' || l.status === 'No-show') update(row, { after: 99, lastNote: 'Tapped a link, after-tour notes stopped' });
     else return;
+    if (isNew) try { update(row, { hot: Date.now() }); } catch (err) { Logger.log('Hot mark: ' + err); }
     if (isNew) alertOwner('Hot: ' + l.name + ' tapped your link', `${l.name} tapped a link in our email (${u}). We stopped the automatic follow-ups so they don't get nudged while deciding. If they don't finish, a personal note from you works best.`, null,
       { badge: 'Hot', title: first(l.name) + ' tapped your link', body: 'We stopped the automatic follow-ups so they aren\'t nudged while deciding. If they don\'t finish, a personal note from you works best.',
         facts: leadFacts(l), buttons: (l.threadId ? gmailButtons('thread', l.threadId) : []) });
