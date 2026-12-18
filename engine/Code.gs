@@ -376,7 +376,9 @@ function savePrefs(d) {
   } catch (err) { Logger.log('Setup email design failed: ' + err); }
   // The private admin link only ever goes to the agency: in a venue's own copy the account running it is the owner's.
   const to = CLIENT ? String(CLIENT.agencyEmail || '').trim() : Session.getEffectiveUser().getEmail();
-  if (to) gmailSend(to, '[' + BRAND + '] Setup submitted: ' + vname, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  const fromPortal = /^portal:/.test(String(d.from || '')); // a change made inside the venue's Staygent portal, not the first setup
+  if (to) gmailSend(to, '[' + BRAND + '] ' + (fromPortal ? 'Settings changed in the portal (' + clean(String(d.from).slice(7), 60) + '): ' : 'Setup submitted: ') + vname, text, html ? { name: BRAND, htmlBody: html } : { name: BRAND });
+  if (typeof crmInfo === 'function') { try { crmInfo(true); } catch (err) { logErr('CRM info after setup', err); } } // the portal shows the new settings at once
   return { ok: true, savedAt: at.getTime() };
 }
 function prefsSavedAt() { const t = new Date(loadPrefs().sentAt || 0).getTime(); return isNaN(t) ? 0 : t; }

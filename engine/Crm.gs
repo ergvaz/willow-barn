@@ -213,6 +213,17 @@ function crmInfo(force) {
     prices: (pr.rows || []).slice(0, 8).map(x => ({ name: txt(x.name, 40), peak: Number(x.peak) || 0, off: Number(x.off) || 0 })), faq: (VENUE.faq || []).length };
   ['assistant', 'booked', 'chat', 'gbp', 'guide', 'quote', 'reviews'].forEach(k => { try { info.services[k] = svcOn(k); } catch (e) { } });
   info.site = { form: formLink() || '', website: ((loadPrefs().biz || {}).website) || '', book: (function () { try { return bookLink() || ''; } catch (e) { return ''; } })() };
+  try { // the venue's whole back end lives in the portal: its plan, connections and the private links that edit settings and ask the assistant
+    const pf = loadPrefs(), root = siteRoot();
+    info.prefs = { pkg: clean(pf.pkg || '', 20), svc: pf.svc || {}, conn: pf.conn || {}, founding: !!pf.founding, sent: pf.sentAt || '',
+      biz: { venue: txt((pf.biz || {}).venue, 80), owner: txt((pf.biz || {}).owner, 60), website: txt((pf.biz || {}).website, 120), email: txt((pf.biz || {}).email, 120), phone: txt((pf.biz || {}).phone, 40) },
+      ai: { name: txt((pf.ai || {}).name, 40), persona: txt((pf.ai || {}).persona, 20), tone: txt((pf.ai || {}).tone, 20), signoff: txt((pf.ai || {}).signoff, 40) },
+      ap: pf.ap || {}, fu: pf.fu || {}, al: pf.al || {}, look: { style: txt((pf.look || {}).style, 20), main: txt((pf.look || {}).main, 12), accent: txt((pf.look || {}).accent, 12) },
+      tours: { len: Number((pf.tours || {}).len) || 0, perDay: Number((pf.tours || {}).perDay) || 0, notice: Number((pf.tours || {}).notice) || 0, bookStyle: (pf.tours || {}).bookStyle || [] },
+      ev: { minWeeks: (pf.ev || {}).minWeeks || '', maxMonths: (pf.ev || {}).maxMonths || '', minGuests: (pf.ev || {}).minGuests || '', maxGuests: (pf.ev || {}).maxGuests || '', days: (pf.ev || {}).days || [] },
+      facts: String(pf.facts || '').length };
+    info.keys = { setup: root ? withE(root + 'setup.html#k=' + setupKey()) : '', assist: typeof assistKey === 'function' ? assistKey() : '', site: SITE };
+  } catch (err) { Logger.log('CRM info, settings: ' + err); }
   crmCall('info', info);
   P.setProperty('CRM_INFO_AT', String(now));
 }

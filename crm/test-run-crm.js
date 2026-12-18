@@ -170,7 +170,7 @@ resetDb();
 console.log('== venue portal: weddings, calendar and tour times reach the page; owner requests reach Staygent ==');
 resetDb();
 {
-  const W = world(true); W.load(path.join(DIR, 'Booked.gs'));
+  const W = world(true); W.load(path.join(DIR, 'Booked.gs')); W.load(path.join(DIR, 'Assistant.gs'));
   const r = W.post({ site: 'willow', name: 'June Park', email: 'june@example.com', date: '2027-09-18', guests: 120, message: '' });
   const bt = W.run('bookedTab()'); bt.appendRow(['2027-09-18', 'June Park & Sam', 'willow', 'june@example.com', '', '', '', '', '', r.id]);
   W.run('crmInfo(true)');
@@ -187,7 +187,13 @@ resetDb();
   const m = W.sent.slice(n0).find(x => x.to === ME);
   ok(W.jobRow(j).status === 'sent' && m && /request from the owner \(website\)/.test(m.subject) && /barn at sunset/.test(m.text), 'owner request emailed to Staygent (' + W.jobRow(j).status + ' ' + (W.jobRow(j).error || '') + ')');
   let leak = ''; try { leak = sql(`set role anon; select venue_public('willow')::text`); } catch (e) { }
-  ok(!/weddings|june@example/.test(leak), 'the public sign-in page never sees the snapshot');
+  ok(!/weddings|june@example|setup\.html|assist/.test(leak), 'the public sign-in page never sees the snapshot');
+  ok(I.prefs && I.prefs.conn && I.prefs.svc && I.prefs.ai && I.keys && /setup\.html#k=/.test(I.keys.setup) && I.keys.assist === W.run('assistKey()'), 'plan, connections and private setup + assistant links sent (' + JSON.stringify(I.keys || {}).slice(0, 90) + ')');
+  const n1 = W.sent.length, k = W.run('setupKey()');
+  const sv = W.post({ api: 'prefs', k, prefs: { biz: { venue: 'Willow Barn', owner: 'Hannah' }, ai: { name: 'Hannah', tone: 'warm' }, conn: { google: 'done' }, svc: {}, pkg: 'core', info: { facts: 'Rain plan: pavilion.' } }, from: 'portal:who,tone' });
+  const I2 = JSON.parse(sql(`select info from venues where id = '${V}'`));
+  ok(sv.ok && I2.prefs.conn.google === 'done' && I2.prefs.ai.tone === 'warm', 'a change saved from the portal shows in the portal at once');
+  ok(W.sent.slice(n1).some(x => x.to === ME && /Settings changed in the portal \(who,tone\)/.test(x.subject)), 'Staygent is told which settings changed');
 }
 
 console.log('== wrong robot key: the run stops safely, nothing is sent ==');
