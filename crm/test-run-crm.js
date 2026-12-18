@@ -103,9 +103,9 @@ resetDb();
   console.log('== pause / resume, status change by the owner ==');
   W.job(r.id, 'resume', {}); W.post({ api: 'crm' });
   ok(!W.db(r.id).data.paused, 'assistant handed back');
-  asOwner(`select crm_patch_lead('${V}', '${r.id}', '{"status":"Booked","email":"evil@x.com"}', 'Signed the contract');`);
+  asOwner(`select crm_patch_lead('${V}', '${r.id}', '{"status":"Booked","threadId":"evil","lastSent":1}', 'Signed the contract');`);
   const L5 = W.db(r.id);
-  ok(L5.status === 'Booked' && L5.email === 'maya@example.com' && L5.notes === 'Signed the contract', 'owner can set status and notes, not the email');
+  ok(L5.status === 'Booked' && L5.data.threadId !== 'evil' && L5.notes === 'Signed the contract', 'owner can set status and notes, not robot fields');
   ok(W.run(`findLead('${r.id}').lead.status`) === 'Booked', 'robot reads the owner\'s status from the database');
 
   console.log('== new email to someone new ==');
@@ -194,6 +194,80 @@ resetDb();
   const I2 = JSON.parse(sql(`select info from venues where id = '${V}'`));
   ok(sv.ok && I2.prefs.conn.google === 'done' && I2.prefs.ai.tone === 'warm', 'a change saved from the portal shows in the portal at once');
   ok(W.sent.slice(n1).some(x => x.to === ME && /Settings changed in the portal \(who,tone\)/.test(x.subject)), 'Staygent is told which settings changed');
+}
+
+console.log('== portal edits: couple details, couples added by hand, weddings, the venue calendar ==');
+resetDb();
+{
+  const W = world(true); W.load(path.join(DIR, 'Booked.gs')); W.load(path.join(DIR, 'Assistant.gs'));
+  const r = W.post({ site: 'willow', name: 'June Park', email: 'june@example.com', date: '2027-09-18', guests: 120, message: '' });
+  // owner edits the couple
+  asOwner(`select crm_patch_lead('${V}', '${r.id}', '{"name":"June Parker","partner":"Sam","email":"June.P@Example.com","phone":"555-0100","date":"2027-09-25","guests":"140","budget":"$20k","type":"Wedding","source":"Instagram","threadId":"x"}'::jsonb)`);
+  const L = W.db(r.id);
+  ok(L.name === 'June Parker' && L.email === 'june.p@example.com' && L.event_date === '2027-09-25' && L.guests === '140' && L.data.partner === 'Sam' && L.data.source === 'Instagram', 'owner edits name, email, date, guests, partner, source');
+  ok(L.data.threadId !== 'x', 'fields the owner may not touch are ignored');
+  let bad = ''; try { asOwner(`select crm_patch_lead('${V}', '${r.id}', '{"email":"nope"}'::jsonb)`); } catch (e) { bad = String(e.stderr || e); }
+  ok(/doesn't look right/.test(bad), 'a bad email is refused');
+  // owner adds a couple by hand
+  const id = asOwner(`select crm_add_lead('${V}', '{"name":"Walk In","email":"walk@example.com","date":"2027-10-02","guests":"80"}'::jsonb)`).split('\n').pop();
+  const N = W.db(id);
+  ok(N && N.name === 'Walk In' && N.status === 'Inquiry' && N.data.paused === 'owner' && N.data.source === 'Added by you' && N.created_at, 'couple added by hand, assistant quiet for them (' + id + ')');
+  let dup = ''; try { asOwner(`select crm_add_lead('${V}', '{"email":"walk@example.com"}'::jsonb)`); } catch (e) { dup = String(e.stderr || e); }
+  ok(/already in your leads/.test(dup), 'the same email twice is refused');
+  let anon = ''; try { sql(`set role anon; select crm_add_lead('${V}', '{"name":"x"}'::jsonb)`); } catch (e) { anon = String(e.stderr || e); }
+  ok(/permission denied|not allowed/.test(anon), 'nobody signed out can add leads');
+  const n0 = W.sent.length; W.run('tick()');
+  ok(!W.sent.slice(n0).some(m => m.to === 'walk@example.com'), 'the assistant does not email a couple added by hand');
+
+  // weddings
+  const bt = W.run('bkTab()'); bt.appendRow(['2027-09-25', 'June Parker & Sam', '', 'june.p@example.com', true, true, '', '', '', r.id]);
+  W.run('crmInfo(true)');
+  let I = JSON.parse(sql(`select info from venues where id = '${V}'`)), w = I.weddings.find(x => x.lead === r.id);
+  ok(w && w.key === r.id && w.det && !w.details && w.paused === false, 'wedding sent with its key (' + JSON.stringify(w || {}).slice(0, 100) + ')');
+  let j = W.job(null, 'wedding', { key: w.key, couple: 'June & Sam Parker', day: '2027-10-09', paid: true, paused: true, details: { headcount: '150', caterer: 'Fig & Thyme | fig@example.com', timeline: '4 PM ceremony\n5 PM cocktails', requests: 'Sparkler exit' } });
+  W.post({ api: 'crm' });
+  I = JSON.parse(sql(`select info from venues where id = '${V}'`)); w = I.weddings.find(x => x.lead === r.id);
+  ok(W.jobRow(j).status === 'sent', 'wedding edit ran (' + (W.jobRow(j).error || '') + ')');
+  ok(w && w.couple === 'June & Sam Parker' && w.day === '2027-10-09' && w.paid && w.paused && w.details && w.det.headcount == '150' && /Fig/.test(w.det.caterer) && /cocktails/.test(w.det.timeline) && w.headcount == '150', 'portal shows the edited wedding at once (' + JSON.stringify(w || {}).slice(0, 160) + ')');
+  ok(W.db(r.id).event_date === '2027-10-09' && W.db(r.id).guests === '150', 'the couple\'s lead got the new date and headcount');
+  j = W.job(null, 'wedding', { key: w.key, paid: false, details: { requests: 'Sparkler exit, no confetti' } }); W.post({ api: 'crm' });
+  w = JSON.parse(sql(`select info from venues where id = '${V}'`)).weddings.find(x => x.lead === r.id);
+  ok(!w.paid && /no confetti/.test(w.det.requests) && /Fig/.test(w.det.caterer), 'unmark paid, one detail changed, the rest kept');
+  // a couple who booked by phone
+  j = W.job(null, 'wed_add', { couple: 'Ava & Noah', email: 'ava@example.com', day: '2027-11-13', paid: false, details: { headcount: '90' } }); W.post({ api: 'crm' });
+  I = JSON.parse(sql(`select info from venues where id = '${V}'`)); let a = I.weddings.find(x => x.couple === 'Ava & Noah');
+  ok(W.jobRow(j).status === 'sent' && a && a.day === '2027-11-13' && a.headcount == '90' && a.form, 'wedding added by hand, with its details form link (' + (W.jobRow(j).error || '') + ')');
+  // its email changes: key changes, details follow
+  j = W.job(null, 'wedding', { key: a.key, email: 'ava.n@example.com' }); W.post({ api: 'crm' });
+  a = JSON.parse(sql(`select info from venues where id = '${V}'`)).weddings.find(x => x.couple === 'Ava & Noah');
+  ok(a && a.email === 'ava.n@example.com' && a.headcount == '90', 'details stay with the couple when their email changes');
+  j = W.job(null, 'wedding', { key: 'nope' }); W.post({ api: 'crm' });
+  ok(W.jobRow(j).status === 'failed' && /isn't in the list/.test(W.jobRow(j).error), 'an unknown wedding fails kindly');
+  // cancelled
+  j = W.job(null, 'wedding', { key: w.key, cancel: true }); W.post({ api: 'crm' });
+  I = JSON.parse(sql(`select info from venues where id = '${V}'`));
+  ok(!I.weddings.some(x => x.lead === r.id) && W.db(r.id).status === 'Lost', 'cancelled: off the list, the lead is Lost');
+  W.run('bookedTick()');
+  ok(!W.run('bkTab()').getDataRange().getValues().some(x => String(x[9]) === r.id), 'a cancelled wedding does not come back');
+
+  // the venue calendar
+  const NOW = T(2026, 12, 14, 9, 0);
+  const day = new Date(NOW + 10 * 86400e3), ds = day.toISOString().slice(0, 10);
+  j = W.job(null, 'cal_add', { title: 'Photographer walk-through', all: false, s: NOW + 3 * 86400e3, e: NOW + 3 * 86400e3 + 3600e3, note: 'Bring the shot list' }); W.post({ api: 'crm' });
+  I = JSON.parse(sql(`select info from venues where id = '${V}'`)); let c = I.cal.find(x => x.t === 'Photographer walk-through');
+  ok(W.jobRow(j).status === 'sent' && c && c.id && !c.all && c.note === 'Bring the shot list', 'owner adds a calendar item (' + (W.jobRow(j).error || '') + ')');
+  j = W.job(null, 'cal_edit', { id: c.id, title: 'Walk-through (moved)', all: true, day: ds, end: ds }); W.post({ api: 'crm' });
+  c = JSON.parse(sql(`select info from venues where id = '${V}'`)).cal.find(x => x.id === c.id);
+  ok(W.jobRow(j).status === 'sent' && c && c.t === 'Walk-through (moved)' && c.all && c.e - c.s === 86400e3, 'edited into an all-day item (' + (W.jobRow(j).error || '') + ')');
+  j = W.job(null, 'cal_add', { title: 'Closed for the holidays', all: true, day: ds, end: new Date(day.getTime() + 2 * 86400e3).toISOString().slice(0, 10) }); W.post({ api: 'crm' });
+  const h = JSON.parse(sql(`select info from venues where id = '${V}'`)).cal.find(x => x.t === 'Closed for the holidays');
+  ok(h && h.all && Math.round((h.e - h.s) / 86400e3) === 3, 'several days blocked at once');
+  j = W.job(null, 'cal_del', { id: c.id }); W.post({ api: 'crm' });
+  ok(W.jobRow(j).status === 'sent' && !JSON.parse(sql(`select info from venues where id = '${V}'`)).cal.some(x => x.id === c.id), 'deleted');
+  j = W.job(null, 'cal_add', { title: 'Tour: fake', all: false, s: NOW + 86400e3, e: NOW + 86400e3 + 3600e3 }); W.post({ api: 'crm' });
+  ok(W.jobRow(j).status === 'failed' && /couple's page/.test(W.jobRow(j).error), 'tours are never made or moved here');
+  j = W.job(null, 'cal_add', { title: 'Backwards', all: false, s: NOW + 2 * 86400e3, e: NOW + 86400e3 }); W.post({ api: 'crm' });
+  ok(W.jobRow(j).status === 'failed' && /before the start/.test(W.jobRow(j).error), 'an end before the start fails kindly');
 }
 
 console.log('== wrong robot key: the run stops safely, nothing is sent ==');
