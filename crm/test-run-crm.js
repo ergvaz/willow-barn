@@ -139,6 +139,19 @@ resetDb();
   ok(refused, 'owners cannot ask the robot to send sign-in emails');
 }
 
+console.log('== connecting a copy: the robot makes its own key ==');
+resetDb();
+{
+  const W = world(false); W.props.CRM_VENUE = V;
+  W.run('crmConnect()');
+  const fp = (W.logs.join('\n').match(/fingerprint for Staygent: ([0-9a-f]{64})/) || [])[1];
+  ok(fp && W.props.CRM_KEY && W.props.CRM_KEY.length >= 40 && W.props.CRM_URL && W.props.CRM_PK, 'key made in the account, fingerprint logged');
+  ok(/Not connected yet/.test(W.logs.join('\n')), 'says it is not connected before Staygent has the fingerprint');
+  sql(`update venue_keys set key_hash = '${fp}' where venue_id = '${V}'`);
+  const k0 = W.props.CRM_KEY; W.run('crmConnect()');
+  ok(/Connected: Staygent knows this key/.test(W.logs.join('\n')) && W.props.CRM_KEY === k0, 'connected after the fingerprint is saved; key unchanged');
+}
+
 console.log('== switching an existing venue over: crmImport ==');
 resetDb();
 {
