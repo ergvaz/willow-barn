@@ -203,4 +203,17 @@ function crmInvite(email) {
   Logger.log(r.getResponseCode() + ' ' + r.getContentText());
   Utilities.sleep(3000); crmJobs();
 }
+/* Run from the editor to connect this copy: put the venue's id (from Staygent) in Script Property CRM_VENUE first.
+   The robot makes its own private key here; only its fingerprint (logged below) goes to Staygent, so the key never leaves this account. */
+const CRM_DEFAULT_URL = 'https://kzlpgnbwzmjieavpxtti.supabase.co', CRM_DEFAULT_PK = 'sb_publishable_t21QwrokffEurjLb2GDPHQ_kpziSokk';
+function crmConnect() {
+  const p = props();
+  if (!p.getProperty('CRM_VENUE')) { Logger.log('Put the venue id from Staygent in Script Property CRM_VENUE first.'); return; }
+  if (!p.getProperty('CRM_URL')) p.setProperty('CRM_URL', CRM_DEFAULT_URL);
+  if (!p.getProperty('CRM_PK')) p.setProperty('CRM_PK', CRM_DEFAULT_PK);
+  if (!p.getProperty('CRM_KEY')) p.setProperty('CRM_KEY', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''));
+  const hex = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, p.getProperty('CRM_KEY'), Utilities.Charset.UTF_8).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+  Logger.log('Key fingerprint for Staygent: ' + hex);
+  try { crmCall('lead', { id: '' }); Logger.log('Connected: Staygent knows this key. Next run crmImport.'); } catch (err) { Logger.log('Not connected yet: give Staygent the fingerprint above. (' + err + ')'); }
+}
 function crmLink(id) { return CRM_SITE + (id ? '#lead=' + encodeURIComponent(id) : ''); }
