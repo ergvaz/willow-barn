@@ -123,6 +123,22 @@ resetDb();
   ok(W.locked() === 0, 'locks released');
 }
 
+console.log('== sign-in link emailed by the venue robot ==');
+resetDb();
+{
+  const W = world(true);
+  const link = 'https://kzlpgnbwzmjieavpxtti.supabase.co/auth/v1/verify?token=abc&type=magiclink&redirect_to=https://staygent.ai/crm';
+  sql(`insert into outbox (venue_id, kind, payload) values ('${V}', 'login_link', '${JSON.stringify({ to: 'Owner@Example.com', link, welcome: true })}')`);
+  W.post({ api: 'crm' });
+  const m = W.to('owner@example.com')[0];
+  ok(m && /Your leads are ready/.test(m.subject) && m.text.indexOf(link) >= 0 && m.html.indexOf('token=abc') >= 0, 'welcome email with the sign-in button sent from the venue');
+  sql(`insert into outbox (venue_id, kind, payload) values ('${V}', 'login_link', '${JSON.stringify({ to: 'x@example.com', link: 'https://evil.example/phish' })}')`);
+  W.post({ api: 'crm' });
+  ok(W.to('x@example.com').length === 0, 'a link that is not a Staygent sign-in link is never emailed');
+  let refused = false; try { asOwner(`insert into outbox (venue_id, kind, payload) values ('${V}', 'login_link', '{}')`); } catch (e) { refused = true; }
+  ok(refused, 'owners cannot ask the robot to send sign-in emails');
+}
+
 console.log('== switching an existing venue over: crmImport ==');
 resetDb();
 {
