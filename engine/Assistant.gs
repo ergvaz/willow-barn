@@ -33,7 +33,7 @@ const AS_NOTE = 'Quick answer from your lead board. Full answers turn on once AI
 function asGate(k, site) {
   if (!k || k !== assistKey()) return { ok: false, error: 'Assistant key not valid' };
   useVenue(site);
-  if (!svcOn('assistant') && !(SITE === 'willow' && loadPrefs().pkg)) return { ok: false, off: true, error: 'The AI assistant is not switched on for ' + VENUE.name + ' yet. Ask ' + BRAND + ' to add it to your plan.' }; // every package includes the assistant; svc.assistant alone is the standalone add-on
+  // Every package includes the assistant (it lives in the venue's portal), so there is no service switch to check here.
   return null;
 }
 
