@@ -1452,7 +1452,7 @@ function tickRun() {
   try { errorDigest(); } catch (err) { Logger.log('Error digest failed: ' + err); }
   try { morningSummary(); } catch (err) { logErr('Summary', err); }
   try { queuedInquiries(); } catch (err) { logErr('Queued inquiries', err); }
-  if (typeof crmJobs === 'function') { try { crmJobs(); } catch (err) { logErr('CRM jobs', err); } try { crmBrand(); } catch (err) { logErr('CRM look', err); } }
+  if (typeof crmJobs === 'function') { try { crmJobs(); } catch (err) { logErr('CRM jobs', err); } try { crmBrand(); } catch (err) { logErr('CRM look', err); } try { crmInfo(); } catch (err) { logErr('CRM info', err); } }
   RECENT = recentThreads(now);
   let all = rows();
   Object.keys(VENUES).forEach(k => { // every venue's inbox and calendar
