@@ -164,7 +164,8 @@ function crmBrand(force) {
   const P = props(), day = iso(new Date());
   if (!force && P.getProperty('CRM_BRAND_DAY') === day) return;
   const L = publicLook(''), pr = loadPrefs(), biz = pr.biz || {}, look = pr.look || {};
-  crmCall('brand', { name: VENUE.name, engine_url: execUrl(), tz: Session.getScriptTimeZone(),
+  const url = String(execUrl() || ''); // editor runs give the private /dev link: never store that
+  crmCall('brand', { name: VENUE.name, engine_url: /\/exec$/.test(url) ? url : undefined, tz: Session.getScriptTimeZone(),
     brand: { main: L.main, accent: L.accent, font: L.font, shape: L.shape, tagline: VENUE.tagline || '', phone: VENUE.phone || '', address: VENUE.address || '',
       website: formLink() || biz.website || '', logo: look.logo || look.logoUrl || '', hero: VENUE.heroUrl || '', owner: VENUE.owner || '', human: VENUE.human || '' } });
   P.setProperty('CRM_BRAND_DAY', day);
