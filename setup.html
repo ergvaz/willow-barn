@@ -41,6 +41,7 @@ input,select,textarea,button{font-size:16px}
 .mode.live:before{background:var(--ok)}
 .mode.bad{background:var(--rose);border-color:#fbd5d0;color:var(--red)}.mode.bad:before{background:var(--red)}.mode.bad b{color:var(--red)}
 .step{display:none}.step.on{display:block;animation:fade .4s var(--ease)}
+html.embed .top,html.embed .mode:not(.bad){display:none}html.embed .wrap{padding-top:28px}html.embed .step.on+.step.on{margin-top:44px;padding-top:36px;border-top:1px solid var(--line)}html.embed .step h1{font-size:26px}html.embed .nav .in{justify-content:flex-end}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .grid{display:grid;gap:32px}
 @media(min-width:960px){.grid.pv2{grid-template-columns:minmax(0,1fr) 360px;gap:56px;align-items:start}.grid.pv2 aside{position:sticky;top:96px}}
@@ -642,6 +643,9 @@ var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 var hash = new URLSearchParams(location.hash.slice(1));
 var KEY = hash.get('k') || '', ENG = window.ENGINE || '', LIVE = !!(KEY && ENG), BAD = '';
 var DEMO = !LIVE && hash.get('demo') === '1';
+/* #embed=1&step=who,tone: just those steps, inside the venue's Staygent portal, with one Save button instead of the wizard */
+var EMBED = hash.get('embed') === '1', ESTEPS = (hash.get('step') || '').split(',').filter(Boolean);
+if (EMBED) document.documentElement.classList.add('embed');
 /* #founding=1 (with #k=...): founding venue rate for the main Reply package */
 var FOUNDING = hash.get('founding') === '1';
 /* No public price list: prices show only with a private setup link (after the demo call) or in the demo */
@@ -651,6 +655,7 @@ var ENGID = window.RV_ENGINE_ID || (String(ENG).match(/\/s\/([\w-]+)\/exec/) || 
 /* three separate stores: real answers with the private link (one per engine and key, so venues on one device never mix),
  * real answers without it, and the sample demo. OLD_LIVE is the store every venue used to share. */
 var MINE = 'rv-setup-v2-mine', OLD_LIVE = 'rv-setup-v2-live', STORE = LIVE ? OLD_LIVE + ':' + ENGID.slice(-16) + ':' + hsh(KEY) : DEMO ? 'rv-setup-v2-demo' : MINE;
+if (EMBED) { STORE += ':embed'; try { localStorage.removeItem(STORE); } catch (e) {} } /* the portal always opens the saved copy */
 var V = window.VENUE || {};
 
 var DEF = {
@@ -686,10 +691,10 @@ var P, SAVED = null; try { SAVED = JSON.parse(localStorage.getItem(STORE) || 'nu
 var FRESH = !SAVED;
 P = SAVED ? merge(DEF, SAVED) : freshP();
 /* answers from the old shared store: used only once the server copy shows they belong to this same venue */
-var OLDP = null; if (LIVE && FRESH) { try { OLDP = JSON.parse(localStorage.getItem(OLD_LIVE) || 'null'); } catch (e) {} }
+var OLDP = null; if (LIVE && FRESH && !EMBED) { try { OLDP = JSON.parse(localStorage.getItem(OLD_LIVE) || 'null'); } catch (e) {} }
 var NEWER = '';
 /* answers typed without the private link come along the first time it is opened in this browser */
-if (LIVE && FRESH) { try { var mine = JSON.parse(localStorage.getItem(MINE) || 'null'); if (mine && mine.biz && mine.biz.venue) { P = merge(P, mine); P.meta = { step: 0, sent: '' }; P.look.photos = (P.look.photos || []).filter(function (x) { return x && !/^demo/.test(x.id); }); if (P.look.logo && /^demo/.test(P.look.logo.id)) P.look.logo = null; } } catch (e) {} }
+if (LIVE && FRESH && !EMBED) { try { var mine = JSON.parse(localStorage.getItem(MINE) || 'null'); if (mine && mine.biz && mine.biz.venue) { P = merge(P, mine); P.meta = { step: 0, sent: '' }; P.look.photos = (P.look.photos || []).filter(function (x) { return x && !/^demo/.test(x.id); }); if (P.look.logo && /^demo/.test(P.look.logo.id)) P.look.logo = null; } } catch (e) {} }
 P.look.photos = (P.look.photos || []).filter(function (p) { return !p.up && !p.err && !/^tmp/.test(p.id); });
 if (P.look.logo && (P.look.logo.up || P.look.logo.id === 'tmp')) P.look.logo = null;
 function get(k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, P); }
@@ -1019,12 +1024,12 @@ function send(force) {
   if (BAD === 'key') return toast('This setup link isn\'t valid anymore. Ask us for a fresh one.');
   if (pending) return toast('Hang on, photos are still uploading');
   var b = $('#next'); b.disabled = true; b.textContent = 'Sending...';
-  var done = function () { P.meta.sent = new Date().toISOString(); store(); b.disabled = false; renderReview(); window.scrollTo(0, 0); confetti(); };
+  var done = function () { if (EMBED) { P.meta.sent = new Date().toISOString(); store(); b.disabled = false; b.textContent = 'Save changes'; toast('✓ Saved. Your assistant uses it right away.'); try { parent.postMessage({ sg: 'setup-saved' }, '*'); } catch (e) {} return; } P.meta.sent = new Date().toISOString(); store(); b.disabled = false; renderReview(); window.scrollTo(0, 0); confetti(); };
   if (!LIVE) return setTimeout(done, 600);
   var body = JSON.parse(JSON.stringify(P)); delete body.meta; delete body.look.removed;
   body.look.photos = body.look.photos.filter(function (p) { return !p.err && !p.up; });
   if (FOUNDING) body.founding = true;
-  var msg = { api: 'prefs', k: KEY, prefs: body, base: P.meta.base || '' }; if (force) msg.force = true;
+  var msg = { api: 'prefs', k: KEY, prefs: body, base: P.meta.base || '' }; if (EMBED) msg.from = 'portal:' + ESTEPS.join(','); if (force) msg.force = true;
   fetch(ENG, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(msg) })
     .then(function (r) { return r.json(); })
     .then(function (r) {
@@ -1303,6 +1308,7 @@ function go(i, dir) {
 var CHEERS = { connect: 'Plan picked', website: 'Connections done', facts: 'Halfway there', photos: 'Almost done' };
 $('#back').addEventListener('click', function () { go(cur - 1, -1); });
 $('#next').addEventListener('click', function () {
+  if (EMBED) return send();
   if (cur === N - 1) { if (P.meta.sent) return toast('All set. You can close this page.'); if (!LIVE && !DEMO) return finishHere(); return send(); }
   if (cur === 0 && !P.biz.venue) { toast('Add your venue name to start'); return; }
   go(cur + 1, 1); var id = steps[cur].dataset.id; if (CHEERS[id] && !(P.meta.cheer || []).includes(id)) { P.meta.cheer = (P.meta.cheer || []).concat(id); store(); toast(CHEERS[id]); }
@@ -1318,7 +1324,17 @@ function refresh() {
 function start() {
   banner(); bindAll(); counters(); renderConns(); renderDays(); renderEvDays(); renderBlocked(); renderNever(); renderAlerts(); renderLooks(); renderThumbs(); renderHelp(); refresh();
   $$('input[name="look.photoMode"]').forEach(function (r) { r.addEventListener('change', renderThumbs); });
+  if (EMBED) return embedShow();
   go(P.meta.step || 0);
+}
+/* inside the portal: show the asked-for steps together, Save stays on this page */
+function embedShow() {
+  var on = steps.filter(function (s) { return ESTEPS.indexOf(s.dataset.id) >= 0; });
+  if (!on.length) on = [steps[0]];
+  steps.forEach(function (s) { s.classList.toggle('on', on.indexOf(s) >= 0); });
+  cur = steps.indexOf(on[0]);
+  if (ESTEPS.indexOf('look') >= 0) renderLooks();
+  $('#back').style.display = 'none'; $('#cnt').textContent = P.meta.sent ? '' : ''; $('#next').textContent = 'Save changes';
 }
 if (LIVE) {
   $('#steps').style.display = 'none'; $('.nav').style.visibility = 'hidden';

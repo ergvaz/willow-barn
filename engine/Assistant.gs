@@ -2,8 +2,8 @@
  * Staygent (formerly Reply Vow): AI assistant (service id "assistant")
  * Add this file next to Code.gs in the same Apps Script project.
  *
- * The venue owner's own assistant inside their lead board. The owner opens
- *   SITE_URL + 'assistant.html#k=' + assistKey()      (run assistLink() to log it)
+ * The venue owner's own assistant, inside their Staygent portal (staygent.ai/crm, tab "Ask your assistant").
+ * The portal gets the key from the robot's hourly snapshot (crmInfo). The old assistant.html page now forwards to the portal.
  * and asks things like "who toured this week?", "which couples went quiet?",
  * "what did Ava ask about?", "what dates are open in June?", "draft a reply to Sam about catering".
  *
@@ -33,7 +33,7 @@ const AS_NOTE = 'Quick answer from your lead board. Full answers turn on once AI
 function asGate(k, site) {
   if (!k || k !== assistKey()) return { ok: false, error: 'Assistant key not valid' };
   useVenue(site);
-  if (!svcOn('assistant')) return { ok: false, off: true, error: 'The AI assistant is not switched on for ' + VENUE.name + ' yet. Ask ' + BRAND + ' to add it to your plan.' };
+  if (!svcOn('assistant') && !(SITE === 'willow' && loadPrefs().pkg)) return { ok: false, off: true, error: 'The AI assistant is not switched on for ' + VENUE.name + ' yet. Ask ' + BRAND + ' to add it to your plan.' }; // every package includes the assistant; svc.assistant alone is the standalone add-on
   return null;
 }
 
