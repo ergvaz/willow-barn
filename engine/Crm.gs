@@ -108,6 +108,8 @@ function crmJob(j) {
   if (j.kind === 'login_link') return crmLoginLink(P);
   if (j.kind === 'new_email' && !j.lead_id) return crmNewContact(P);
   if (j.kind === 'ask') { const t = clean(P.text, 2000); if (!t) throw new Error('The message is empty'); useVenue(''); if (!agencyAlert('request from the owner (' + clean(P.topic || 'other', 40) + ')', t + '\n\nFrom: ' + clean(P.from || '', 120) + '\nSent from their leads page.')) throw new Error('Staygent could not be reached. Try again in a minute.'); return { sent: true }; }
+  if (/^(wedding|wed_add)$/.test(j.kind)) { const out = j.kind === 'wed_add' ? crmWedAdd(P) : crmWedding(P); try { crmInfo(true); } catch (e) { Logger.log(e); } return out; }
+  if (/^cal_(add|edit|del)$/.test(j.kind)) { const out = crmCal(j.kind, P); try { crmInfo(true); } catch (e) { Logger.log(e); } return out; }
   const row = findLead(j.lead_id); if (!row) throw new Error('Lead not found');
   useVenue(siteOf(row.lead)); const l = row.lead;
   if (j.kind === 'email' || j.kind === 'new_email') {
@@ -145,6 +147,102 @@ function crmJob(j) {
   if (j.kind === 'resume') { update(row, { paused: '', needsAt: '', lastNote: 'Assistant back on (from Staygent)' }); return { paused: false }; }
   throw new Error('Unknown request ' + j.kind);
 }
+/* ---------- Booked weddings, edited by the owner in the portal (the Booked tab and the Details tab of the venue's sheet) ---------- */
+const CRM_DET = ['headcount', 'ceremony', 'caterer', 'planner', 'photographer', 'music', 'otherVendors', 'timeline', 'requests'];
+function crmDay(v) { const d = String(v || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(parse(d).getTime())) throw new Error('Pick the wedding date'); return d; }
+/* Any Booked tab row of this venue by its key (also rows with no email, which bkFind skips). */
+function crmWedFind(key) {
+  const sh = bkTab(), v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (v[i][0] && siteOf({ site: v[i][2] }) === SITE && bkKey(v[i]) === String(key)) return { sh, r: v[i], n: i + 1 };
+  return null;
+}
+/* The owner's own copy of a couple's final details (same row the couple's details form fills, so each sees the other's). */
+function crmSaveDet(key, f, d, newKey) {
+  const old = savedDetails(key), sh = detailsTab(), row = {};
+  DETAILS_TAB.forEach((c, i) => { row[c] = old ? old[c] : ''; });
+  let any = false;
+  CRM_DET.forEach(k => { if (d[k] === undefined) return; const lim = /timeline|requests/.test(k) ? 2500 : k === 'otherVendors' ? 600 : 160;
+    let v = k === 'timeline' || k === 'requests' ? String(d[k] || '').replace(/\r/g, '').trim().slice(0, lim) : clean(d[k], lim);
+    if (k === 'headcount') { const n = String(v).replace(/[^\d]/g, ''); v = n ? Math.min(5000, Number(n)) : ''; }
+    if (String(v) !== String(row[k] == null ? '' : row[k])) any = true; row[k] = v; });
+  if (!old && !CRM_DET.some(k => String(row[k] || ''))) return false; // nothing to keep
+  if (!any && !newKey && old) return false;
+  Object.assign(row, { updated: new Date(), site: SITE === 'willow' ? '' : SITE, key: String(newKey || key), couple: String(f.r[1] || ''), email: addrOf(f.r[3]), date: dayStr(f.r[0]) });
+  const vals = DETAILS_TAB.map(c => row[c] === undefined ? '' : row[c]);
+  if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([safeRow(vals)]); else sh.appendRow(safeRow(vals));
+  return true;
+}
+/* payload { key, couple, email, day, paid, paused, details:{headcount, ceremony, caterer, ..., timeline, requests}, cancel } */
+function crmWedding(P) {
+  useVenue('');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const f = crmWedFind(P.key); if (!f) throw new Error('That wedding isn\'t in the list anymore. Refresh the page.');
+    const lead = f.r[9] ? findLead(String(f.r[9])) : null;
+    if (P.cancel) {
+      f.sh.deleteRows(f.n, 1);
+      if (lead) update(lead, { status: 'Lost', outcome: '', lastNote: 'Wedding cancelled in the Staygent portal' });
+      return { cancelled: true };
+    }
+    const cells = f.r.slice(), set = (c, v) => { cells[c] = v; f.sh.getRange(f.n, c + 1).setValue(cellSafe(v)); };
+    if (P.day !== undefined && crmDay(P.day) !== dayStr(f.r[0])) set(0, crmDay(P.day));
+    if (P.couple !== undefined) { const c = clean(P.couple, 120); if (!c) throw new Error('Add the couple\'s names'); if (c !== String(f.r[1])) set(1, c); }
+    if (P.email !== undefined) { const e = clean(P.email, 120).toLowerCase(); if (e && !addrOf(e)) throw new Error('That email address doesn\'t look right'); if (e !== addrOf(f.r[3])) set(3, e); }
+    if (P.paid !== undefined && !!P.paid !== bkYes(f.r[bkCol('paid')])) set(bkCol('paid'), P.paid ? new Date() : '');
+    if (P.paused !== undefined && !!P.paused !== bkYes(f.r[bkCol('paused')])) set(bkCol('paused'), P.paused ? 'paused' : '');
+    const newKey = bkKey(cells), moved = newKey !== bkKey(f.r);
+    if (P.details || moved) crmSaveDet(bkKey(f.r), { r: cells }, P.details || {}, moved ? newKey : '');
+    if (lead) { // the couple's lead keeps the same date, names and email
+      const pt = {}; if (P.day !== undefined) pt.date = crmDay(P.day); if (P.email !== undefined && addrOf(P.email)) pt.email = addrOf(P.email);
+      if (P.details && P.details.headcount) pt.guests = String(P.details.headcount).replace(/[^\d]/g, '');
+      if (Object.keys(pt).length) update(lead, pt);
+    }
+    return { saved: true, key: newKey };
+  } finally { lock.releaseLock(); }
+}
+/* A couple who booked outside the assistant (phone, walk-in): payload { couple, email, day, paid, details } */
+function crmWedAdd(P) {
+  useVenue('');
+  const couple = clean(P.couple, 120), email = clean(P.email, 120).toLowerCase(), day = crmDay(P.day);
+  if (!couple) throw new Error('Add the couple\'s names');
+  if (email && !addrOf(email)) throw new Error('That email address doesn\'t look right');
+  const sh = bkTab(), row = [day, couple, SITE === 'willow' ? '' : SITE, email, true, true, '', '', '', ''];
+  while (row.length < BK_FIRST + BK_COLS.length) row.push('');
+  if (P.paid) row[bkCol('paid')] = new Date();
+  sh.appendRow(safeRow(row));
+  const key = bkKey(row);
+  if (P.details) crmSaveDet(key, { r: row }, P.details, '');
+  return { added: true, key };
+}
+
+/* ---------- The venue's own calendar, edited in the portal (tours are moved from the couple's page, never here) ---------- */
+function crmCalEv(id) {
+  const ev = liveEvent(CalendarApp.getDefaultCalendar(), id);
+  if (!ev) throw new Error('That calendar item is gone. Refresh the page.');
+  if (/^(tour|requested tour)/i.test(ev.getTitle() || '')) throw new Error('Move or cancel tours from the couple\'s page');
+  return ev;
+}
+/* payload { id, title, all, day, end (all-day: last day), s, e (ms), note } */
+function crmCal(kind, P) {
+  useVenue('');
+  if (kind === 'cal_del') { crmCalEv(P.id).deleteEvent(); return { deleted: true }; }
+  const title = clean(P.title, 120); if (!title) throw new Error('Give it a name');
+  if (/^(tour|requested tour)/i.test(title)) throw new Error('Book tours from the couple\'s page, so they get the confirmation');
+  let s, e;
+  if (P.all) { s = parse(crmDay(P.day)); e = P.end ? parse(crmDay(P.end)) : s; if (e < s) throw new Error('The last day is before the first day'); s = new Date(s.getFullYear(), s.getMonth(), s.getDate()); e = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1); }
+  else { s = new Date(Number(P.s)); e = new Date(Number(P.e)); if (isNaN(s.getTime()) || isNaN(e.getTime())) throw new Error('Pick a start and end time'); if (e <= s) throw new Error('The end is before the start'); }
+  const note = String(P.note || '').replace(/\r/g, '').slice(0, 2000);
+  if (kind === 'cal_add') {
+    const cal = CalendarApp.getDefaultCalendar(), ev = P.all ? cal.createAllDayEvent(title, s, e, { description: note }) : cal.createEvent(title, s, e, { description: note });
+    return { id: ev.getId() };
+  }
+  const ev = crmCalEv(P.id);
+  if (ev.getTitle() !== title) ev.setTitle(title);
+  if (P.all) ev.setAllDayDates(s, e); else ev.setTime(s, e);
+  if (P.note !== undefined) ev.setDescription(note);
+  return { id: ev.getId() };
+}
+
 /* A new email to someone who isn't a lead yet: they become one (the owner has them, so the assistant stays quiet). */
 function crmNewContact(P) {
   const email = clean(P.to, 120).toLowerCase(), body = String(P.body || '').replace(/\r/g, '').trim().slice(0, CRM_MAX_TEXT), subject = clean(P.subject, 200);
@@ -189,9 +287,11 @@ function crmInfo(force) {
       const day = bkDay(r[0]); if (!day || isNaN(day.getTime())) continue;
       const K = bkDates(day), key = bkKey(r), steps = {};
       ['welcome'].concat(BK_STEPS).forEach(st => { const c = r[bkCol(st)]; steps[st] = { at: st === 'welcome' ? 0 : K.at[st], done: ms(c), note: c instanceof Date ? '' : txt(c, 60) }; });
-      let details = false; try { details = !!savedDetails(key); } catch (e) { }
-      info.weddings.push({ day: dayStr(r[0]), couple: txt(r[1], 80), email: addrOf(r[3]), lead: txt(r[9], 40), paid: bkYes(r[bkCol('paid')]), due: K.due, details,
-        headcount: txt(r[bkCol('headcount')], 40), steps, thanks: ms(r[6]) || txt(r[6], 40), review: ms(r[7]) || txt(r[7], 40), review2: ms(r[8]) || txt(r[8], 40) });
+      let sd = null; try { sd = savedDetails(key); } catch (e) { }
+      const det = {}; if (sd) CRM_DET.forEach(k => { det[k] = String(sd[k] == null ? '' : sd[k]).slice(0, /timeline|requests/.test(k) ? 2500 : 600); });
+      let form = ''; try { form = detailsUrl(key); } catch (e) { }
+      info.weddings.push({ key, day: dayStr(r[0]), couple: txt(r[1], 80), email: addrOf(r[3]), lead: txt(r[9], 40), paid: bkYes(r[bkCol('paid')]), paused: bkYes(r[bkCol('paused')]), due: K.due, details: !!sd,
+        det, form, headcount: det.headcount || '', steps, thanks: ms(r[6]) || txt(r[6], 40), review: ms(r[7]) || txt(r[7], 40), review2: ms(r[8]) || txt(r[8], 40) });
     }
   } catch (err) { Logger.log('CRM info, weddings: ' + err); }
   try { // reviews that came in (Google, The Knot, WeddingWire)
@@ -204,7 +304,7 @@ function crmInfo(force) {
   } catch (err) { Logger.log('CRM info, reviews: ' + err); }
   try { // the venue's calendar, next 60 days (tours, events, the owner's own plans)
     const cal = CalendarApp.getDefaultCalendar(), evs = cal.getEvents(new Date(now - DAY), new Date(now + 60 * DAY));
-    evs.slice(0, 200).forEach(e => info.cal.push({ t: clean(e.getTitle(), 90), s: e.getStartTime().getTime(), e: e.getEndTime().getTime(), all: e.isAllDayEvent() }));
+    evs.slice(0, 200).forEach(e => info.cal.push({ id: e.getId(), t: clean(e.getTitle(), 90), s: e.getStartTime().getTime(), e: e.getEndTime().getTime(), all: e.isAllDayEvent(), note: clean(e.getDescription(), 300) }));
   } catch (err) { Logger.log('CRM info, calendar: ' + err); }
   try { if (useOurTimes()) info.slots = tourSlots(8); } catch (err) { Logger.log('CRM info, tour times: ' + err); }
   const pr = VENUE.pricing || {};

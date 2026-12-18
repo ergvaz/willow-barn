@@ -215,12 +215,13 @@ function makeWorld(opts) {
   const mkEv = (title, s, e, o) => {
     const ev = { id: id('ev'), title, s: s.getTime(), e: e.getTime(), o: o || {}, deleted: false };
     ev.getId = () => ev.id; ev.getTitle = () => ev.title; ev.setTitle = t => { ev.title = t; return ev; }; ev.deleteEvent = () => { ev.deleted = true; };
+    ev.setTime = (a, b) => { ev.s = a.getTime(); ev.e = b.getTime(); return ev; }; ev.setAllDayDates = (a, b) => { ev.s = a.getTime(); ev.e = b.getTime(); ev.o.allDay = true; return ev; }; ev.setDescription = d => { ev.o.description = d; return ev; };
     ev.getStartTime = () => new FakeDate(ev.s); ev.getEndTime = () => new FakeDate(ev.e); ev.isAllDayEvent = () => !!ev.o.allDay; ev.getGuestList = () => (ev.o.guests || []).map(g => ({ getEmail: () => g })); ev.getDescription = () => ev.o.description || ''; ev.getLocation = () => ev.o.location || '';
     W.events.push(ev); return ev;
   };
   const cal = {
     getEvents: (s, e) => W.events.filter(x => !x.deleted && x.s < e.getTime() && x.e > s.getTime()),
-    createEvent: mkEv,
+    createEvent: mkEv, createAllDayEvent: (t, s, e, o) => mkEv(t, s, e, Object.assign({}, o, { allDay: true })),
     // Like real Calendar: a deleted event can still come back from getEventById (it no longer shows in getEvents).
     getEventById: i => { const x = W.events.find(v => v.id === i); if (!x) throw new Error('No event ' + i); return x; }
   };
