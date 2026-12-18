@@ -157,6 +157,9 @@ begin
     update outbox set status = case when (arg->>'ok')::boolean then 'sent' else 'failed' end, result = arg->'result', error = arg->>'error', done_at = now()
       where venue_id = v and id = (arg->>'id')::uuid;
     return jsonb_build_object('ok', true);
+  elsif op = 'info' then         -- arg: the robot's hourly snapshot for the venue portal
+    update venues set info = coalesce(arg, '{}'::jsonb) where id = v;
+    return jsonb_build_object('ok', true);
   elsif op = 'brand' then        -- arg: {name, brand, engine_url, tz}
     update venues set name = coalesce(arg->>'name', name), brand = coalesce(arg->'brand', brand), engine_url = coalesce(arg->>'engine_url', engine_url), tz = coalesce(arg->>'tz', tz) where id = v;
     return jsonb_build_object('ok', true);

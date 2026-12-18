@@ -167,6 +167,29 @@ resetDb();
   ok(Number(sql(`select count(*) from leads`)) === 1 && W.msgs(a.id).length === 1, 'running it again makes no copies');
 }
 
+console.log('== venue portal: weddings, calendar and tour times reach the page; owner requests reach Staygent ==');
+resetDb();
+{
+  const W = world(true); W.load(path.join(DIR, 'Booked.gs'));
+  const r = W.post({ site: 'willow', name: 'June Park', email: 'june@example.com', date: '2027-09-18', guests: 120, message: '' });
+  const bt = W.run('bookedTab()'); bt.appendRow(['2027-09-18', 'June Park & Sam', 'willow', 'june@example.com', '', '', '', '', '', r.id]);
+  W.run('crmInfo(true)');
+  const I = JSON.parse(sql(`select info from venues where id = '${V}'`));
+  const w = (I.weddings || [])[0];
+  ok(w && w.couple === 'June Park & Sam' && w.day === '2027-09-18' && w.lead === r.id && w.due > 0 && w.steps && w.steps.week && w.steps.week.at > 0, 'booked wedding with its key dates (' + JSON.stringify(w || {}).slice(0, 120) + ')');
+  ok(Array.isArray(I.cal) && Array.isArray(I.slots) && I.tours && I.about && I.services && I.site, 'calendar, tour times, venue facts, services, website sent');
+  ok(I.about.prices && I.about.prices.length > 0, 'price list sent (' + JSON.stringify(I.about.prices || []).slice(0, 80) + ')');
+  const at0 = Number(W.props.CRM_INFO_AT); W.run('crmInfo()');
+  ok(Number(W.props.CRM_INFO_AT) === at0, 'not sent again within the hour');
+  const ME = W.run('agencyTo()'), n0 = W.sent.length;
+  const j = W.job(null, 'ask', { topic: 'website', text: 'Please change our hero photo to the barn at sunset.', from: 'owner@example.com' });
+  W.post({ api: 'crm' });
+  const m = W.sent.slice(n0).find(x => x.to === ME);
+  ok(W.jobRow(j).status === 'sent' && m && /request from the owner \(website\)/.test(m.subject) && /barn at sunset/.test(m.text), 'owner request emailed to Staygent (' + W.jobRow(j).status + ' ' + (W.jobRow(j).error || '') + ')');
+  let leak = ''; try { leak = sql(`set role anon; select venue_public('willow')::text`); } catch (e) { }
+  ok(!/weddings|june@example/.test(leak), 'the public sign-in page never sees the snapshot');
+}
+
 console.log('== wrong robot key: the run stops safely, nothing is sent ==');
 resetDb();
 {

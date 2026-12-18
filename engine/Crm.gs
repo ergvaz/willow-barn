@@ -107,6 +107,7 @@ function crmJob(j) {
   const P = j.payload || {};
   if (j.kind === 'login_link') return crmLoginLink(P);
   if (j.kind === 'new_email' && !j.lead_id) return crmNewContact(P);
+  if (j.kind === 'ask') { const t = clean(P.text, 2000); if (!t) throw new Error('The message is empty'); useVenue(''); if (!agencyAlert('request from the owner (' + clean(P.topic || 'other', 40) + ')', t + '\n\nFrom: ' + clean(P.from || '', 120) + '\nSent from their leads page.')) throw new Error('Staygent could not be reached. Try again in a minute.'); return { sent: true }; }
   const row = findLead(j.lead_id); if (!row) throw new Error('Lead not found');
   useVenue(siteOf(row.lead)); const l = row.lead;
   if (j.kind === 'email' || j.kind === 'new_email') {
@@ -171,6 +172,51 @@ function crmBrand(force) {
   P.setProperty('CRM_BRAND_DAY', day);
 }
 
+/* ---------- Everything else the venue's page shows: weddings, reviews, calendar, tour times, what the assistant knows ----------
+   Sent at most once an hour from tick (crmInfo(true) from the editor sends it now). Read-only for the page. */
+const CRM_INFO_EVERY = H;
+function crmInfo(force) {
+  if (!crmOn()) return;
+  const P = props(), now = Date.now();
+  if (!force && now - (Number(P.getProperty('CRM_INFO_AT')) || 0) < CRM_INFO_EVERY) return;
+  useVenue('');
+  const ms = v => v instanceof Date ? v.getTime() : '', txt = (v, n) => clean(v instanceof Date ? v.toISOString() : String(v == null ? '' : v), n || 80);
+  const info = { at: now, weddings: [], reviews: [], cal: [], slots: [], tours: {}, about: {}, services: {}, site: {} };
+  try { // booked couples and where each stands (welcome, balance, details, headcount, final week, thank-you, review ask)
+    const v = bookedTab().getDataRange().getValues();
+    for (let i = 1; i < v.length && info.weddings.length < 150; i++) {
+      const r = v[i]; if (!r[0] || !r[1] || (r[2] && String(r[2]) !== SITE)) continue;
+      const day = bkDay(r[0]); if (!day || isNaN(day.getTime())) continue;
+      const K = bkDates(day), key = bkKey(r), steps = {};
+      ['welcome'].concat(BK_STEPS).forEach(st => { const c = r[bkCol(st)]; steps[st] = { at: st === 'welcome' ? 0 : K.at[st], done: ms(c), note: c instanceof Date ? '' : txt(c, 60) }; });
+      let details = false; try { details = !!savedDetails(key); } catch (e) { }
+      info.weddings.push({ day: dayStr(r[0]), couple: txt(r[1], 80), email: addrOf(r[3]), lead: txt(r[9], 40), paid: bkYes(r[bkCol('paid')]), due: K.due, details,
+        headcount: txt(r[bkCol('headcount')], 40), steps, thanks: ms(r[6]) || txt(r[6], 40), review: ms(r[7]) || txt(r[7], 40), review2: ms(r[8]) || txt(r[8], 40) });
+    }
+  } catch (err) { Logger.log('CRM info, weddings: ' + err); }
+  try { // reviews that came in (Google, The Knot, WeddingWire)
+    const sh = SpreadsheetApp.openById(P.getProperty('SHEET_ID')).getSheetByName('Reviews');
+    const v = sh ? sh.getDataRange().getValues() : [];
+    for (let i = v.length - 1; i >= 1 && info.reviews.length < 40; i--) {
+      const r = v[i]; if (r[0] && String(r[0]) !== SITE && String(r[0]) !== VENUE.name) continue;
+      info.reviews.push({ at: ms(r[1]) || txt(r[1], 40), source: txt(r[2], 30), stars: Number(r[3]) || 0, who: txt(r[4], 80), text: txt(r[5], 600), link: /^https:\/\//.test(String(r[6])) ? String(r[6]).slice(0, 500) : '', draft: txt(r[7], 900) });
+    }
+  } catch (err) { Logger.log('CRM info, reviews: ' + err); }
+  try { // the venue's calendar, next 60 days (tours, events, the owner's own plans)
+    const cal = CalendarApp.getDefaultCalendar(), evs = cal.getEvents(new Date(now - DAY), new Date(now + 60 * DAY));
+    evs.slice(0, 200).forEach(e => info.cal.push({ t: clean(e.getTitle(), 90), s: e.getStartTime().getTime(), e: e.getEndTime().getTime(), all: e.isAllDayEvent() }));
+  } catch (err) { Logger.log('CRM info, calendar: ' + err); }
+  try { if (useOurTimes()) info.slots = tourSlots(8); } catch (err) { Logger.log('CRM info, tour times: ' + err); }
+  const pr = VENUE.pricing || {};
+  info.tours = { days: VENUE.tourDays || '', length: VENUE.tourLength || '', meet: VENUE.meetSpot || '', away: awayUntil() };
+  info.about = { capacity: VENUE.capacity || '', room: VENUE.mainRoom || '', address: VENUE.address || '', phone: VENUE.phone || '', deposit: pr.depositPct || '', balanceDays: pr.balanceDays || '',
+    prices: (pr.rows || []).slice(0, 8).map(x => ({ name: txt(x.name, 40), peak: Number(x.peak) || 0, off: Number(x.off) || 0 })), faq: (VENUE.faq || []).length };
+  ['assistant', 'booked', 'chat', 'gbp', 'guide', 'quote', 'reviews'].forEach(k => { try { info.services[k] = svcOn(k); } catch (e) { } });
+  info.site = { form: formLink() || '', website: ((loadPrefs().biz || {}).website) || '', book: (function () { try { return bookLink() || ''; } catch (e) { return ''; } })() };
+  crmCall('info', info);
+  P.setProperty('CRM_INFO_AT', String(now));
+}
+
 /* ---------- Switching on: copy the sheet's leads and their emails into the CRM (run once from the editor, safe to run again) ---------- */
 function crmImport() {
   if (!crmOn()) { Logger.log('Set CRM_URL, CRM_PK, CRM_VENUE and CRM_KEY in Script Properties first.'); return; }
@@ -178,7 +224,7 @@ function crmImport() {
   for (let i = 1; i < v.length; i++) { const l = leadOf(v[i], idx); if (l.id) list.push(l); }
   for (let i = 0; i < list.length; i += 50) crmCall('put', list.slice(i, i + 50).map(l => { const d = {}; COLS.forEach(c => { d[c] = l[c] instanceof Date ? l[c].toISOString() : l[c]; }); return { id: l.id, data: d }; }));
   let n = 0; list.forEach(l => { try { n += crmSyncLead(l, true); } catch (err) { Logger.log('Emails of ' + l.id + ': ' + err); } });
-  crmBrand(true);
+  crmBrand(true); try { crmInfo(true); } catch (err) { Logger.log('Info: ' + err); }
   Logger.log('Copied ' + list.length + ' leads and ' + n + ' emails into Staygent. The Leads tab is no longer used; you can keep it as a backup.');
 }
 /* ---------- Sign-in links for the CRM: made by Staygent, emailed from the venue's own address ---------- */
