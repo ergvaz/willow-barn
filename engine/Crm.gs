@@ -105,6 +105,7 @@ function crmJobs() {
 function crmHtml(body) { return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222;white-space:pre-wrap">' + esc(body).replace(/\n/g, '<br>') + '</div>'; }
 function crmJob(j) {
   const P = j.payload || {};
+  if (j.kind === 'login_link') return crmLoginLink(P);
   if (j.kind === 'new_email' && !j.lead_id) return crmNewContact(P);
   const row = findLead(j.lead_id); if (!row) throw new Error('Lead not found');
   useVenue(siteOf(row.lead)); const l = row.lead;
@@ -178,5 +179,28 @@ function crmImport() {
   let n = 0; list.forEach(l => { try { n += crmSyncLead(l, true); } catch (err) { Logger.log('Emails of ' + l.id + ': ' + err); } });
   crmBrand(true);
   Logger.log('Copied ' + list.length + ' leads and ' + n + ' emails into Staygent. The Leads tab is no longer used; you can keep it as a backup.');
+}
+/* ---------- Sign-in links for the CRM: made by Staygent, emailed from the venue's own address ---------- */
+function crmLoginLink(P) {
+  const to = clean(P.to, 120).toLowerCase(), link = String(P.link || '');
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to) || !/^https:\/\/[\w.-]+\.supabase\.co\/auth\/v1\/verify\?/.test(link)) throw new Error('Bad sign-in request');
+  useVenue('');
+  const subject = P.welcome ? 'Your leads are ready: ' + VENUE.name : 'Sign in to your leads: ' + VENUE.name;
+  const text = (P.welcome ? 'Every couple who writes to ' + VENUE.name + ' now lands in one place, and you can answer them right there.\n\n' : '') +
+    'Tap to sign in (the link works once, for one hour):\n' + link + '\n\nDidn\'t ask for this? Ignore it. Nobody can sign in without this email.';
+  const html = rvMail({ design: 'replyvow', venue: mailVenue(), kind: 'owner', pre: 'Tap to sign in. The link works once, for one hour.', badge: P.welcome ? 'Welcome' : 'Sign in', tone: 'info', title: P.welcome ? 'Your leads are ready' : 'Sign in to your leads',
+    body: (P.welcome ? 'Every couple who writes to ' + VENUE.name + ' now lands in one place, and you can answer them right there. ' : '') + 'The button works once, for one hour. Didn\'t ask for this? Ignore it.',
+    buttons: [{ label: 'Open my leads', url: link, primary: true }] });
+  sendMail(to, subject, text, html, null, false, { 'X-Staygent-By': 'login' });
+  return { sent: true };
+}
+/* Run from the editor: gives an owner (or Staygent) access to this venue's leads and emails them a first sign-in link. */
+function crmInvite(email) {
+  email = String(email || props().getProperty('CRM_INVITE') || '').trim();
+  if (!email) { Logger.log('Put the owner\'s email in Script Property CRM_INVITE, then run crmInvite again.'); return; }
+  const p = props(), r = UrlFetchApp.fetch(String(p.getProperty('CRM_URL')).replace(/\/+$/, '') + '/functions/v1/crm-auth', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: p.getProperty('CRM_PK') }, payload: JSON.stringify({ op: 'invite', venue: p.getProperty('CRM_VENUE'), key: p.getProperty('CRM_KEY'), email, back: CRM_SITE }) });
+  Logger.log(r.getResponseCode() + ' ' + r.getContentText());
+  Utilities.sleep(3000); crmJobs();
 }
 function crmLink(id) { return CRM_SITE + (id ? '#lead=' + encodeURIComponent(id) : ''); }
